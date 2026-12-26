@@ -1,0 +1,519 @@
+{
+ "format": "kotidam-design",
+ "schema_version": 1,
+ "kotidam_version": "0.0.1",
+ "exported_at": "2026-12-26T00:00:00+00:00",
+ "name": "Hostile",
+ "graph": {
+  "schema_version": 1,
+  "elements": [
+   {
+    "id": "e0",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e1",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e2",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e3",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e4",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e5",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e6",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e7",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e8",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e9",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e10",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e11",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e12",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e13",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e14",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e15",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e16",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e17",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e18",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e19",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e20",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e21",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e22",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e23",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e24",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e25",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e26",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e27",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e28",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e29",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e30",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e31",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e32",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e33",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e34",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e35",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e36",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e37",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e38",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e39",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e40",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e41",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e42",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e43",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e44",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e45",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e46",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e47",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e48",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e49",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e50",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e51",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e52",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e53",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e54",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e55",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e56",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e57",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e58",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e59",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e60",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e61",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e62",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e63",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e64",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e65",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e66",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e67",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e68",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e69",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e70",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e71",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e72",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e73",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e74",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e75",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e76",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e77",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e78",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e79",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e80",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e81",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e82",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e83",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e84",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e85",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e86",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e87",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e88",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e89",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e90",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e91",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e92",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e93",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e94",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e95",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e96",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e97",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e98",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e99",
+    "type": "process",
+    "name": "E"
+   },
+   {
+    "id": "e100",
+    "type": "process",
+    "name": "E"
+   }
+  ],
+  "boundaries": [],
+  "flows": []
+ }
+}

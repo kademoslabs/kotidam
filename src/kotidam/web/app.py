@@ -20,10 +20,22 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import kotidam
-from kotidam.ai import assistant
+from kotidam.ai import assistant, threat_review
 from kotidam.ai.adapter import ModelAdapter, NullAdapter
 from kotidam.ai.ollama import OllamaAdapter
-from kotidam.core import audit, catalogue_store, exchange, guidance, projects, sample, settings
+from kotidam.core import (
+    audit,
+    catalogue_store,
+    design,
+    design_exchange,
+    exchange,
+    guidance,
+    projects,
+    sample,
+    settings,
+    threats,
+)
+from kotidam.core.design_templates import TEMPLATES, list_templates, template_graph
 from kotidam.core.profile import Profile, questionnaire, suggest_level
 from kotidam.core.search import MAX_QUERY_CHARS, search_requirements
 from kotidam.standards import InvalidRequirementId, parse_requirement_id
@@ -103,6 +115,47 @@ class VerificationUpdate(_Strict):
     evidence: str = Field(default="", max_length=projects.MAX_TEXT)
 
 
+class DesignCreate(_Strict):
+    name: str = Field(min_length=1, max_length=projects.MAX_NAME)
+    template: str | None = Field(default=None, max_length=40)
+
+
+class DesignSave(_Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=projects.MAX_NAME)
+    graph: dict[str, Any]
+
+
+class SnapshotCreate(_Strict):
+    note: str = Field(default="", max_length=300)
+
+
+class ThreatCreate(_Strict):
+    category: str = Field(max_length=40)
+    title: str = Field(min_length=5, max_length=160)
+    description: str = Field(default="", max_length=800)
+    target_kind: Literal["element", "flow"]
+    target_id: str = Field(max_length=40)
+
+
+class ThreatReview(_Strict):
+    disposition: Literal["open", "mitigate", "accept", "not_relevant"]
+    rationale: str = Field(default="", max_length=projects.MAX_TEXT)
+    owner: str = Field(default="", max_length=80)
+    likelihood: Literal["low", "medium", "high"] | None = None
+    impact: Literal["low", "medium", "high"] | None = None
+
+
+class ThreatLink(_Strict):
+    requirement: str = Field(max_length=40)
+
+
+class TaskCreate(_Strict):
+    method: Literal["automated_test", "manual_review", "evidence_collection"]
+    description: str = Field(min_length=1, max_length=600)
+    expected_evidence: str = Field(min_length=1, max_length=600)
+    requirement: str | None = Field(default=None, max_length=40)
+
+
 class AskRequest(_Strict):
     question: str = Field(min_length=2, max_length=MAX_QUERY_CHARS)
 
@@ -148,11 +201,12 @@ def create_app(config: AppConfig) -> FastAPI:
             declared = request.headers.get("content-length", "0")
             if "transfer-encoding" in request.headers or not declared.isdigit():
                 return _error(411, "content length required")
-            limit = (
-                security.MAX_IMPORT_BYTES
-                if path == "/api/projects/import"
-                else security.MAX_BODY_BYTES
-            )
+            if path == "/api/projects/import":
+                limit = security.MAX_IMPORT_BYTES
+            elif "/designs" in path:
+                limit = design.MAX_DESIGN_BYTES
+            else:
+                limit = security.MAX_BODY_BYTES
             if int(declared) > limit:
                 return _error(413, "request body too large")
             if int(declared) and not request.headers.get("content-type", "").startswith(
@@ -185,6 +239,10 @@ def create_app(config: AppConfig) -> FastAPI:
     async def import_rejected(_: Request, exc: exchange.ImportRejected) -> JSONResponse:
         return _error(422, str(exc))
 
+    @app.exception_handler(design.DesignInvalid)
+    async def design_invalid(_: Request, exc: design.DesignInvalid) -> JSONResponse:
+        return _error(422, str(exc))
+
     @app.exception_handler(RequestValidationError)
     async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
         first = exc.errors()[0]
@@ -214,6 +272,26 @@ def create_app(config: AppConfig) -> FastAPI:
             raise projects.NotFound("no such requirement") from None
 
     RequirementIdParam = Annotated[str, Depends(requirement_id)]
+
+    def design_id(design: str) -> str:
+        if not _UUID.match(design):
+            raise projects.NotFound("design not found in this project")
+        return design
+
+    DesignId = Annotated[str, Depends(design_id)]
+
+    def threat_id(threat: str) -> str:
+        if not _UUID.match(threat):
+            raise projects.NotFound("threat not found in this project")
+        return threat
+
+    ThreatId = Annotated[str, Depends(threat_id)]
+
+    def checked_requirement(value: str) -> str:
+        try:
+            return str(parse_requirement_id(value))
+        except InvalidRequirementId:
+            raise projects.NotFound("no such requirement") from None
 
     # --- pages and static files -------------------------------------------------
 
@@ -378,5 +456,133 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.post("/api/projects/{project}/ask")
     def ask(connection: Db, pid: ProjectId, body: AskRequest) -> Any:
         return assistant.ask(connection, pid, body.question, make_adapter(connection))
+
+    # --- designs and threats ----------------------------------------------------
+
+    @app.get("/api/design-templates")
+    def design_templates() -> Any:
+        return {"templates": list_templates(), "categories": threats.CATEGORIES}
+
+    @app.get("/api/projects/{project}/designs")
+    def list_designs(connection: Db, pid: ProjectId) -> Any:
+        return design.list_designs(connection, pid)
+
+    @app.post("/api/projects/{project}/designs", status_code=201)
+    def create_design(connection: Db, pid: ProjectId, body: DesignCreate) -> Any:
+        if body.template is None:
+            graph, source = design.Graph(), ""
+        elif body.template in TEMPLATES:
+            graph, source = template_graph(body.template), f"template:{body.template}"
+        else:
+            raise projects.Invalid("unknown starter diagram")
+        return design.create_design(connection, pid, body.name, graph, source=source)
+
+    @app.post("/api/projects/{project}/designs/import", status_code=201)
+    async def import_design(request: Request, project: str) -> Any:
+        raw = await request.body()
+        connection = connect(config.database)
+        try:
+            return design_exchange.import_json(connection, project_id(project), raw)
+        finally:
+            connection.close()
+
+    @app.get("/api/projects/{project}/designs/{design}")
+    def get_design(connection: Db, pid: ProjectId, did: DesignId) -> Any:
+        return {
+            **design.get_design(connection, pid, did),
+            "summary": threats.summary(connection, pid, did),
+            "snapshots": design.list_snapshots(connection, pid, did),
+        }
+
+    @app.put("/api/projects/{project}/designs/{design}")
+    def save_design(connection: Db, pid: ProjectId, did: DesignId, body: DesignSave) -> Any:
+        graph = design.parse_graph(body.graph)
+        return design.save_design(connection, pid, did, graph, name=body.name)
+
+    @app.delete("/api/projects/{project}/designs/{design}", status_code=204)
+    def delete_design(connection: Db, pid: ProjectId, did: DesignId) -> Response:
+        design.delete_design(connection, pid, did)
+        return Response(status_code=204)
+
+    @app.post("/api/projects/{project}/designs/{design}/snapshots", status_code=201)
+    def create_snapshot(connection: Db, pid: ProjectId, did: DesignId, body: SnapshotCreate) -> Any:
+        return design.create_snapshot(connection, pid, did, body.note)
+
+    @app.get("/api/projects/{project}/designs/{design}/compare")
+    def compare_design(
+        connection: Db,
+        pid: ProjectId,
+        did: DesignId,
+        before: Annotated[int, Query(ge=1, le=100000)],
+        after: Annotated[int | None, Query(ge=1, le=100000)] = None,
+    ) -> Any:
+        return design.compare(connection, pid, did, before, after)
+
+    @app.get("/api/projects/{project}/designs/{design}/export")
+    def export_design(
+        connection: Db, pid: ProjectId, did: DesignId, format: Literal["json", "markdown"]
+    ) -> Response:
+        if format == "json":
+            body = exchange.dumps(design_exchange.export_json(connection, pid, did))
+            media, name = "application/json", "kotidam-design.json"
+        else:
+            body = design_exchange.export_markdown(connection, pid, did)
+            media, name = "text/markdown; charset=utf-8", "kotidam-design.md"
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @app.post("/api/projects/{project}/designs/{design}/ai-review")
+    def ai_review(connection: Db, pid: ProjectId, did: DesignId) -> Any:
+        return threat_review.suggest(connection, pid, did, make_adapter(connection))
+
+    @app.get("/api/projects/{project}/designs/{design}/threats")
+    def list_threats(connection: Db, pid: ProjectId, did: DesignId) -> Any:
+        return threats.list_threats(connection, pid, did)
+
+    @app.post("/api/projects/{project}/designs/{design}/threats", status_code=201)
+    def add_threat(connection: Db, pid: ProjectId, did: DesignId, body: ThreatCreate) -> Any:
+        return threats.add_threat(
+            connection, pid, did, category=body.category, title=body.title,
+            description=body.description, target_kind=body.target_kind, target_id=body.target_id,
+        )  # fmt: skip
+
+    @app.put("/api/projects/{project}/threats/{threat}/review")
+    def review_threat(connection: Db, pid: ProjectId, tid: ThreatId, body: ThreatReview) -> Any:
+        return threats.review(
+            connection, pid, tid, body.disposition, rationale=body.rationale, owner=body.owner,
+            likelihood=body.likelihood, impact=body.impact,
+        )  # fmt: skip
+
+    @app.delete("/api/projects/{project}/threats/{threat}", status_code=204)
+    def delete_threat(connection: Db, pid: ProjectId, tid: ThreatId) -> Response:
+        threats.delete_threat(connection, pid, tid)
+        return Response(status_code=204)
+
+    @app.post("/api/projects/{project}/threats/{threat}/requirements")
+    def link_requirement(connection: Db, pid: ProjectId, tid: ThreatId, body: ThreatLink) -> Any:
+        return threats.link_requirement(connection, pid, tid, checked_requirement(body.requirement))
+
+    @app.delete("/api/projects/{project}/threats/{threat}/requirements/{requirement}")
+    def unlink_requirement(
+        connection: Db, pid: ProjectId, tid: ThreatId, rid: RequirementIdParam
+    ) -> Any:
+        return threats.unlink_requirement(connection, pid, tid, rid)
+
+    @app.post("/api/projects/{project}/threats/{threat}/checks", status_code=201)
+    def add_check(connection: Db, pid: ProjectId, tid: ThreatId, body: TaskCreate) -> Any:
+        requirement = None if body.requirement is None else checked_requirement(body.requirement)
+        return threats.add_task(
+            connection, pid, tid, method=body.method, description=body.description,
+            expected_evidence=body.expected_evidence, requirement_id=requirement,
+        )  # fmt: skip
+
+    @app.delete("/api/projects/{project}/threats/{threat}/checks/{check}")
+    def delete_check(connection: Db, pid: ProjectId, tid: ThreatId, check: str) -> Any:
+        if not _UUID.match(check):
+            raise projects.NotFound("no such check")
+        return threats.delete_task(connection, pid, tid, check)
 
     return app

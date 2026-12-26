@@ -52,3 +52,31 @@ export function citation(id) {
   const [, version, local] = id.split(":");
   return `v${version}-${local}`;
 }
+
+// The same for drawings. Only attributes and text are set; nothing is parsed as markup.
+export function s(tag, attrs, ...children) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (value === false || value === null || value === undefined) continue;
+    if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
+    else element.setAttribute(name, String(value));
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    element.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return element;
+}
+
+export function fail(error) {
+  return h("p", { class: "error", role: "alert" }, error.message || String(error));
+}
+
+export function field(label, control, help) {
+  return h("label", {}, label, help ? h("span", { class: "help" }, help) : null, control);
+}
+
+export function select(options, current, attrs) {
+  return h("select", attrs || {}, options.map(([value, text]) =>
+    h("option", { value, selected: value === current }, text)));
+}

@@ -33,6 +33,19 @@ You then get your requirements list:
 
 The numbers are a working record. They are not a certificate or a statement of compliance.
 
+### Design and threats
+
+On a project page, **Design and threats** lets you draw how the application fits together. Start from the closest of three examples, or from an empty page.
+
+- **Parts** are people, services, data stores, outside services and AI models. **Data flows** are arrows between them. A **trust boundary** groups parts that trust each other, for example "our systems" or "the internet".
+- Select a part or an arrow to answer a few questions about it: is it encrypted, does it carry sensitive data, and so on. **Not sure yet** is always allowed; Kotidam then assumes the cautious answer and lists what the diagram does not say.
+- **Save diagram** updates **What could go wrong**: a list suggested by fixed rules. For each item decide whether you will reduce the risk, accept it, or whether it does not apply, and write why. Reducing or accepting a risk also needs an owner and how likely and how bad it would be.
+- Link the requirements that deal with a threat and say how you will check them.
+- If you later change the diagram, decisions that depended on the changed part are marked **Needs another look**. Nothing stays approved by accident.
+- **Save a snapshot** keeps a fixed copy so you can compare later. The summary downloads as Markdown; the design file downloads as JSON and can be opened in another project.
+
+If the optional AI assistant is on, **Ask for more ideas** asks the local model for further threats. They arrive labelled as unchecked AI suggestions; you decide about them like any other.
+
 If you open a new browser tab, or you are signed out after 30 minutes without activity, run `uv run kotidam open` for a new link.
 
 ## Everyday commands

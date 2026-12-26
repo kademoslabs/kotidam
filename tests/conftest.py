@@ -120,3 +120,6 @@ def client(anonymous: TestClient, home: runtime.Home) -> TestClient:
     token = anonymous.post("/api/session", json={"code": code}).json()["token"]
     anonymous.headers["Authorization"] = f"Bearer {token}"
     return anonymous
+
+
+from .test_ai import ollama  # noqa: E402, F401  (shared fake model server fixture)

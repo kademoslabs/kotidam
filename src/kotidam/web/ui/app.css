@@ -27,6 +27,8 @@ h1 { font-size: 1.6rem; margin: 0 0 8px; }
 h2 { font-size: 1.2rem; margin: 28px 0 8px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 p { margin: 0 0 12px; }
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
 .muted { color: var(--muted); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 16px; margin: 0 0 12px; }
@@ -73,3 +75,57 @@ legend { font-weight: 600; padding: 0; }
   margin: 12px 0; }
 .steps { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
 [hidden] { display: none !important; }
+.gap-top { margin-top: 10px; }
+.link-card { display: block; text-decoration: none; color: var(--text); }
+.link-card:hover { border-color: var(--accent); }
+.starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+  margin-bottom: 12px; }
+.starter { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px; }
+.starter span { font-size: .9rem; }
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px;
+  align-items: start; margin-bottom: 12px; }
+@media (max-width: 800px) { .workbench { grid-template-columns: 1fr; } }
+main:has(.workbench) { max-width: 1280px; }
+.canvas { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  overflow: auto; }
+.diagram { display: block; width: 100%; min-width: 620px; touch-action: none; user-select: none; }
+.savebar { padding: 10px 12px; border-top: 1px solid var(--line); }
+.unsaved { color: var(--warn); font-weight: 600; }
+.editor { margin: 0; font-size: .95rem; }
+.editor h3 { margin-top: 0; }
+.editor hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.editor button { padding: 5px 10px; }
+.linkish { border: 0; background: none; color: var(--accent); padding: 0 6px 0 0;
+  text-decoration: underline; }
+.diagram text { fill: var(--text); font-size: 12px; pointer-events: none; }
+.diagram .part { cursor: grab; outline: none; }
+.diagram .part rect { fill: var(--soft); stroke: var(--muted); stroke-width: 1.5; }
+.diagram .part.person rect { fill: var(--panel); }
+.diagram .part.external rect { stroke-dasharray: 2 3; }
+.diagram .part.ai_model rect { stroke: var(--accent); stroke-width: 2; }
+.diagram .part.store rect { stroke-width: 3; }
+.diagram .part .name { font-weight: 600; font-size: 13px; }
+.diagram .part .kind, .diagram .flow text { fill: var(--muted); font-size: 11px; }
+.diagram .flow { cursor: pointer; outline: none; }
+.diagram .flow line { stroke: var(--muted); stroke-width: 1.5; }
+.diagram .flow .hit { stroke: transparent; stroke-width: 14; }
+.diagram .flow.risky line:not(.hit) { stroke: var(--bad); stroke-dasharray: 6 4; }
+.diagram .arrowhead { fill: context-stroke; }
+.diagram .boundary { cursor: pointer; outline: none; }
+.diagram .boundary rect { fill: none; stroke: var(--warn); stroke-width: 1.5;
+  stroke-dasharray: 8 6; pointer-events: stroke; }
+.diagram .boundary text { fill: var(--warn); font-weight: 600; pointer-events: auto; }
+.diagram .selected rect, .diagram .selected line:not(.hit) { stroke: var(--accent);
+  stroke-width: 3; }
+.diagram g:focus-visible rect, .diagram g:focus-visible line:not(.hit) { stroke: var(--accent);
+  stroke-width: 3; }
+.diagram .empty { fill: var(--muted); font-size: 14px; }
+.found { display: flex; gap: 10px; align-items: baseline; padding: 6px 0;
+  border-top: 1px solid var(--line); }
+.found button { padding: 3px 10px; flex: none; }
+.notice.warn { border-left: 4px solid var(--warn); }
+.tag.decision-mitigate, .tag.decision-accept { color: var(--good); border-color: var(--good); }
+.tag.decision-open { color: var(--warn); border-color: var(--warn); }
+.tag.decision-not_relevant { color: var(--muted); }
+details > summary { cursor: pointer; font-weight: 600; }
+.help { display: block; font-weight: 400; }

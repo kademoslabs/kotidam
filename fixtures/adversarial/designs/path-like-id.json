@@ -1,0 +1,19 @@
+{
+ "format": "kotidam-design",
+ "schema_version": 1,
+ "kotidam_version": "0.0.1",
+ "exported_at": "2026-12-26T00:00:00+00:00",
+ "name": "Hostile",
+ "graph": {
+  "schema_version": 1,
+  "elements": [
+   {
+    "id": "../../etc/passwd",
+    "type": "process",
+    "name": "A"
+   }
+  ],
+  "boundaries": [],
+  "flows": []
+ }
+}

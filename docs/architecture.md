@@ -139,7 +139,7 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestone M1, all inside one Python package (`src/kotidam`):
+Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
 
 | Part | Where | What it does |
 |---|---|---|
@@ -153,5 +153,7 @@ Built in milestone M1, all inside one Python package (`src/kotidam`):
 | Export and import | `core/exchange.py` | Markdown and JSON; imports are validated as untrusted input |
 | Web application | `web/` | Loopback-only API and UI with the local security profile and one-time sign-in |
 | AI assistant | `ai/` | Optional explanation by a local model, checked against the catalogue |
+| Designs | `core/design.py`, `core/design_templates.py`, `core/design_exchange.py`, `web/ui/design.js` | Versioned data-flow diagrams, snapshots and comparison, safe import and export; see [ADR-014](adr/ADR-014-design-diagram-format-and-editor.md) |
+| Threats | `core/threats.py`, `ai/threat_review.py` | Rule-based suggestions, human decisions, links to requirements and planned checks, re-opening on design change, optional labelled AI ideas; see [ADR-015](adr/ADR-015-threat-suggestions-and-review.md) |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).

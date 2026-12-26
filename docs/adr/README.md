@@ -21,5 +21,7 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-011](ADR-011-ui-without-a-build-step.md) | The M1 UI has no build step (supersedes part of ADR-006 for M1) | Accepted |
 | [ADR-012](ADR-012-deterministic-applicability-rules.md) | Applicability is decided by fixed rules; uncertainty stays visible | Accepted |
 | [ADR-013](ADR-013-optional-local-ai-assistant.md) | The AI assistant is optional, local, tool-less and checked | Accepted |
+| [ADR-014](ADR-014-design-diagram-format-and-editor.md) | Designs are a small versioned graph, edited without new dependencies | Accepted |
+| [ADR-015](ADR-015-threat-suggestions-and-review.md) | Threats are suggested by fixed rules, decided by people, re-opened on change | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

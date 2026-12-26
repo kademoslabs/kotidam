@@ -1,11 +1,8 @@
 import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
-import { LABELS, citation, download, h, show, tag } from "/ui/dom.js";
+import { designPage, designsPanel } from "/ui/design.js";
+import { LABELS, citation, download, fail, h, show, tag } from "/ui/dom.js";
 
 let meta = null;
-
-function fail(error) {
-  return h("p", { class: "error", role: "alert" }, error.message || String(error));
-}
 
 function signedOutPage(message) {
   document.getElementById("sign-out").hidden = true;
@@ -157,10 +154,12 @@ async function projectPage(id) {
   const view = { filter: "applicable", detail: null, askResult: null };
   let project;
   let requirements;
+  let designs;
 
   async function load() {
-    [project, requirements] = await Promise.all([
-      api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/requirements`)]);
+    [project, requirements, designs] = await Promise.all([
+      api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/requirements`),
+      designsPanel(id)]);
   }
 
   async function exportAs(format) {
@@ -322,6 +321,7 @@ async function projectPage(id) {
         h("div", { class: "tile" }, h("b", {}, v.pass), "met, with evidence"),
         h("div", { class: "tile" }, h("b", {}, v.not_assessed), "not assessed yet")),
       h("p", { class: "muted" }, "These numbers are a working record, not a statement of compliance."),
+      designs,
       askPanel(),
       h("h2", {}, "Requirements"),
       h("div", { class: "row", role: "group", "aria-label": "Filter requirements" },
@@ -362,7 +362,9 @@ async function route() {
     }
     const path = location.hash.replace(/^#/, "") || "/";
     const project = /^\/p\/([0-9a-f-]{36})$/.exec(path);
+    const design = /^\/p\/([0-9a-f-]{36})\/d\/([0-9a-f-]{36})$/.exec(path);
     if (path === "/new") wizardPage();
+    else if (design) await designPage(design[1], design[2]);
     else if (project) await projectPage(project[1]);
     else await homePage();
   } catch (error) {

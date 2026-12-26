@@ -1,0 +1,31 @@
+{
+ "format": "threat-dragon",
+ "schema_version": 1,
+ "kotidam_version": "0.0.1",
+ "exported_at": "2026-12-26T00:00:00+00:00",
+ "name": "Hostile",
+ "graph": {
+  "schema_version": 1,
+  "elements": [
+   {
+    "id": "a",
+    "type": "process",
+    "name": "A"
+   },
+   {
+    "id": "b",
+    "type": "store",
+    "name": "B"
+   }
+  ],
+  "boundaries": [],
+  "flows": [
+   {
+    "id": "f",
+    "source": "a",
+    "target": "b",
+    "name": "x"
+   }
+  ]
+ }
+}

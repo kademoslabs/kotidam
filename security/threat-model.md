@@ -115,6 +115,9 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
 | T-50 | A decision cannot be traced to who made it, when and on what evidence | R | Audit events for approvals, suppressions and risk acceptance, tied to snapshots | `asvs:5.0.0:V16.3.3` | Built for M1 decisions (audit events); approvals M4 |
+| T-52 | A design changes and an earlier threat decision silently stays approved | R, T | Each decision stores a fingerprint of the design it depends on; a change marks it "needs another look" and marks linked evidence out of date (ADR-015) | — | Built (M2) |
+| T-53 | A hostile design file makes Kotidam fetch something, or smuggles in approved reviews | T, I | Strict schema with unknown fields refused, size and count limits, no references followed, reviews never imported | `asvs:5.0.0:V2.2.1` | Built (M2) |
+| T-54 | An AI model invents parts of the architecture or marks a threat as dealt with | T, R | Targets restricted to identifiers in the diagram; replies schema-checked; suggestions stored undecided and labelled; model cannot decide, link or edit | `aisvs:1.01:C7.1.1` | Built (M2) |
 | T-51 | The project claims more than it has verified | R | Control matrices list unverified requirements; release wording rules forbid compliance claims | — | Built |
 
 ## Assumptions
