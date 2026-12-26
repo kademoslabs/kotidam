@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="name">
+<title id="name">KOTIDAM</title>
+<rect width="512" height="512" fill="#081521"/>
+<g transform="translate(256 258) scale(1.04)"><g id="shield">
+<path fill="#56E4C1" d="M0 -194L-156 -130V-8C-156 75 -92 142 0 194V171C-80 123 -136 65 -136 -8V-116L0 -172Z"/>
+<path fill="#3786DF" d="M0 -194L156 -130V-8C156 75 92 142 0 194V171C80 123 136 65 136 -8V-116L0 -172Z"/>
+<path fill="#56E4C1" d="M-94 -112H-50V-12L38 -100H100L-50 50V80H-94Z"/>
+<path fill="#3786DF" d="M-24 36L8 4L104 100L73 133Z"/>
+<g fill="none" stroke-width="6">
+<g stroke="#56E4C1">
+<path d="M-54 -47L-1 -100H7" transform="translate(0 -14)"/>
+<circle cx="19" cy="-114" r="12"/>
+<path d="M-48 39L-2 85L-22 105"/>
+<circle cx="-30.5" cy="113.5" r="12"/>
+</g>
+<g stroke="#3786DF">
+<path d="M22 25L58 -11H96"/>
+<circle cx="108" cy="-11" r="12"/>
+</g>
+</g>
+</g>
+</g>
+
+</svg>
