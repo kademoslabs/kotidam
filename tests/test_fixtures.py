@@ -30,7 +30,7 @@ def test_every_fixture_file_is_listed(manifest: dict[str, Any]) -> None:
     listed |= set(manifest["demo_project"]["other_files"])
     listed |= {entry["path"] for entry in manifest["adversarial"]}
     on_disk = {
-        str(path.relative_to(FIXTURES))
+        path.relative_to(FIXTURES).as_posix()  # the manifest uses forward slashes
         for path in FIXTURES.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     }

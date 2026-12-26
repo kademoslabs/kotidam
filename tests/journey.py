@@ -145,8 +145,10 @@ def run(home: Path) -> dict[str, Any]:
             [*base, "stop"], capture_output=True, text=True, encoding="utf-8", check=False
         )
         report["stop"] = stopped.returncode
-        # The server cleans up and then ends through the stop signal it was sent.
-        report["server_stopped"] = server.wait(timeout=15) in (0, -15)
+        # The server cleans up and then ends through the stop signal it was sent. On Windows
+        # there is no such signal: the process is ended at once and reports the number 15.
+        ended = (0, -15, 15) if sys.platform == "win32" else (0, -15)
+        report["server_stopped"] = server.wait(timeout=15) in ended
         report["run_files_left"] = sorted(p.name for p in (home / "run").iterdir())
     finally:
         if server.poll() is None:
