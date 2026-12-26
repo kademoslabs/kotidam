@@ -26,14 +26,14 @@ sections:
   V2.3: {applicability: applicable, milestone: M1, rationale: "Review and approval workflows must be enforced in order on the server."}
   V2.4: {applicability: applicable, milestone: M1, rationale: "Model calls and scan jobs are expensive and must be bounded."}
   V3.2: {applicability: applicable, milestone: M1, rationale: "API responses and exported files must not be rendered as active content by the browser."}
-  V3.3: {applicability: applicable, milestone: M1, rationale: "The session is carried in a cookie."}
+  V3.3: {applicability: not_applicable, rationale: "Kotidam sets no cookies. The session token is sent in the Authorization header and kept in the browser tab only (ADR-010)."}
   V3.4: {applicability: applicable, milestone: M1, rationale: "The UI is a browser application and relies on security response headers."}
   V3.5: {applicability: applicable, milestone: M1, rationale: "A malicious web page open in the same browser is the main threat to a loopback service."}
   V3.7: {applicability: applicable, milestone: M1, rationale: "The UI uses client-side technologies and must not redirect to other origins."}
   V4.1: {applicability: applicable, milestone: M1, rationale: "The UI talks to a local HTTP API."}
   V4.2: {applicability: applicable, milestone: M1, rationale: "The application server parses HTTP messages directly, with no proxy in front."}
   V4.3: {applicability: not_applicable, rationale: "Kotidam does not use GraphQL."}
-  V4.4: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether job progress uses WebSockets. Not applicable if the design uses polling or server-sent events."}
+  V4.4: {applicability: not_applicable, rationale: "Kotidam does not use WebSockets; the UI makes ordinary requests. Revisit if live job progress is added."}
   V5.1: {applicability: applicable, milestone: M1, rationale: "Import and export of files is a core feature and needs documented limits."}
   V5.2: {applicability: applicable, milestone: M1, rationale: "Users import standards packs, diagrams and scan results."}
   V5.3: {applicability: applicable, milestone: M1, rationale: "Imported files and evidence are stored in the data directory."}
@@ -93,8 +93,6 @@ sections:
   V17.3: {applicability: not_applicable, rationale: "Kotidam does not use WebRTC."}
 
 overrides:
-  V3.3.1: {applicability: unknown, milestone: M1, rationale: "The Secure cookie attribute on a plain-HTTP loopback origin behaves differently across browsers. To be settled by spike R1.4."}
-  V3.3.3: {applicability: unknown, milestone: M1, rationale: "The __Host- cookie prefix requires the Secure attribute; depends on the outcome for V3.3.1."}
   V3.4.1: {applicability: not_applicable, rationale: "Strict-Transport-Security has no effect without TLS; see the documented exception under V12.1."}
   V6.1.2: {applicability: not_applicable, rationale: "A context-specific word list is for user-chosen passwords, which Kotidam does not have."}
   V6.3.3: {applicability: unknown, milestone: M1, rationale: "Level 2 expects multi-factor authentication. Whether possession of a secret readable only by the signed-in operating-system user is acceptable for a single-user loopback tool needs a security reviewer decision."}
@@ -116,3 +114,35 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_standards.py::test_altered_file_is_refused - pinned standards are verified with SHA-256."
+  V1.2.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_exchange.py::test_search_syntax_cannot_be_injected and tests/test_rules.py::test_hostile_text_is_stored_as_data_and_limited - all SQL is parameterised."
+  V2.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_unknown_fields_and_values_are_refused - every API body is checked against a closed schema of allowed values."
+  V2.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_unknown_fields_and_values_are_refused - validation runs on the server, independent of the UI."
+  V3.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text - the UI inserts text with DOM text nodes only."
+  V5.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_oversized_and_non_json_bodies_are_refused and tests/test_exchange.py::test_import_rejects_oversize_and_adversarial_files"
+  V7.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session - tokens are checked by the server on every API request."
+  V7.2.3:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/sessions.py - session tokens come from secrets.token_urlsafe(32), a CSPRNG; only their SHA-256 is held."
+  V7.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_sign_out_ends_the_session and ::test_sessions_time_out_and_sign_out_works"

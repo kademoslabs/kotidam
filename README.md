@@ -13,36 +13,41 @@
 
 ## Project status
 
-**Pre-alpha. There is nothing to install or use yet.** Milestone M0 (research and foundations) has produced the architecture, the threat model, the pinned security standards and two research prototypes. No privacy or security property described here should be relied on until a release says it has been tested.
+**Early alpha (milestone M1).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. Threat modelling, scanning and triage are not built yet. It has had no independent security review; do not rely on it for anything important yet.
 
 What Kotidam is designed to be:
 
 - **Local.** It runs on your own computer. No account, no cloud service, no data leaving the machine.
 - **Guided.** One path: Start → Plan → Design → Check → Fix → Learn → Review.
 - **Grounded.** Built on OWASP ASVS 5.0.0 and OWASP AISVS 1.01, quoted exactly and never invented.
-- **AI-optional.** Everything works without an AI model. A model may suggest; a person decides.
+- **AI-optional.** Everything works without an AI model. A model may explain; a person decides.
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings its own Python) and a web browser.
+
+```bash
+git clone https://github.com/kademoslabs/kotidam.git
+cd kotidam
+uv sync
+uv run kotidam start
+```
+
+Your browser opens on a page served from your own computer. Choose **Look at a sample project** to explore, or **Start a new project** and answer the questions. "Not sure" is always an acceptable answer.
+
+Stop with `Ctrl+C`. If something looks wrong, run `uv run kotidam doctor`. More in [Getting started](docs/getting-started.md).
 
 ## Documentation
 
 | | |
 |---|---|
+| [Getting started](docs/getting-started.md) | Install, use, back up and remove |
 | [Roadmap](docs/ROADMAP.md) | Where the project is going |
 | [Architecture](docs/architecture.md) | How it is designed |
 | [Threat model](security/threat-model.md) and [security assurance](security/README.md) | How Kotidam applies the standards to itself |
 | [Decision records](docs/adr/README.md) | What was decided and why |
 | [Contributing](CONTRIBUTING.md) and [development setup](docs/development-setup.md) | How to work on it |
 | [Security policy](SECURITY.md) | How to report a vulnerability privately |
-
-## Try the research prototype
-
-For contributors only. It shows a placeholder page served from your own machine; none of the features exist yet.
-
-```bash
-uv sync
-uv run python -m spikes.local_ui
-```
-
-Then open <http://127.0.0.1:8787>.
 
 ## Licence
 

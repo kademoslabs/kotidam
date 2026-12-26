@@ -55,24 +55,24 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-01 | A website uses DNS rebinding to make the browser treat Kotidam as its own origin and read project data | S, I | Answer only exact `Host` values; refuse the rest | — (OWASP testing guidance on DNS rebinding) | Spiked |
-| T-02 | A website submits a forged write request (CSRF) | T | Require own `Origin` on every write, plus a CSRF token; no CORS; `SameSite=Strict` cookie | `asvs:5.0.0:V3.5.1`, `V3.5.3`, `V3.4.2` | Origin check spiked; token planned M1 |
-| T-03 | The service is reachable from the network after a configuration mistake | I, E | Refuse to start on a non-loopback address; never offer a "listen on all interfaces" switch | — (basis of the exception to `asvs:5.0.0:V12.2.1`) | Spiked |
-| T-04 | Another local process or user connects to the port | S, I | Session required for every request; one-time bootstrap code exchanged for a cookie; nothing secret in URLs or process arguments | `asvs:5.0.0:V7.2.1`, `V6.5.1`, `V14.2.1` | Planned M1 |
-| T-05 | Hostile text (a finding, a file name, model output) runs as script in the UI | T, E | Strict Content-Security-Policy with no inline code; output encoding; markdown rendered through a safe subset | `asvs:5.0.0:V3.4.3`, `V1.2.1`, `V3.2.2` | Policy spiked; rendering planned M1 |
-| T-06 | The page loads fonts, scripts or images from elsewhere and leaks usage | I | Self-contained UI bundle; policy forbids remote sources; build check for external URLs | `asvs:5.0.0:V14.2.3` | Spiked |
-| T-07 | Interactive API documentation or debug mode exposes internals | I | Documentation endpoints and debug mode disabled | `asvs:5.0.0:V13.4.2`, `V13.4.5` | Spiked |
+| T-01 | A website uses DNS rebinding to make the browser treat Kotidam as its own origin and read project data | S, I | Answer only exact `Host` values; refuse the rest | — (OWASP testing guidance on DNS rebinding) | Built |
+| T-02 | A website submits a forged write request (CSRF) | T | Require own `Origin` on every write, plus a CSRF token; no CORS; `SameSite=Strict` cookie | `asvs:5.0.0:V3.5.1`, `V3.5.3`, `V3.4.2` | Built |
+| T-03 | The service is reachable from the network after a configuration mistake | I, E | Refuse to start on a non-loopback address; never offer a "listen on all interfaces" switch | — (basis of the exception to `asvs:5.0.0:V12.2.1`) | Built |
+| T-04 | Another local process or user connects to the port | S, I | Session required for every request; one-time code exchanged for a session token held in the browser tab and sent in a header (no cookie); the code travels in the URL fragment, which is never sent to the server, and is kept out of process arguments | `asvs:5.0.0:V7.2.1`, `V6.5.1`, `V14.2.1` | Built |
+| T-05 | Hostile text (a finding, a file name, model output) runs as script in the UI | T, E | Strict Content-Security-Policy with no inline code; output encoding; markdown rendered through a safe subset | `asvs:5.0.0:V3.4.3`, `V1.2.1`, `V3.2.2` | Built (UI builds pages from text nodes only); real-browser test open |
+| T-06 | The page loads fonts, scripts or images from elsewhere and leaks usage | I | Self-contained UI bundle; policy forbids remote sources; build check for external URLs | `asvs:5.0.0:V14.2.3` | Built |
+| T-07 | Interactive API documentation or debug mode exposes internals | I | Documentation endpoints and debug mode disabled | `asvs:5.0.0:V13.4.2`, `V13.4.5` | Built |
 
 ### Files and storage
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-10 | An import reads or writes outside the project folder (path traversal, symbolic links) | I, T | Resolve every path and check it is inside the project root; refuse links that leave it | `asvs:5.0.0:V5.3.2` | Planned M1; fixture ready |
-| T-11 | A huge or deeply nested file exhausts memory or CPU | D | Limits on size, depth and time, enforced by Kotidam and not left to the parser | `asvs:5.0.0:V5.2.1`, `V15.2.2` | Planned M1/M3; fixture ready |
+| T-10 | An import reads or writes outside the project folder (path traversal, symbolic links) | I, T | Resolve every path and check it is inside the project root; refuse links that leave it | `asvs:5.0.0:V5.3.2` | Partly built: M1 reads only files the user names on the command line; project folder import is M2 |
+| T-11 | A huge or deeply nested file exhausts memory or CPU | D | Limits on size, depth and time, enforced by Kotidam and not left to the parser | `asvs:5.0.0:V5.2.1`, `V15.2.2` | Built for M1 inputs (size caps, strict schemas, depth failures caught); scanner inputs M3 |
 | T-12 | An imported file makes Kotidam fetch a URL (remote schema, external reference) | I | Parsers never resolve remote references | `asvs:5.0.0:V1.3.6`, `V13.2.4` | Planned M3; fixture ready |
-| T-13 | SQL injection through project data or search text | T, I | Parameterised queries only; search text is never interpreted as query syntax | `asvs:5.0.0:V1.2.4` | Spiked for search |
-| T-14 | Another local user reads the database or secrets | I | Owner-only data folder and files; start-up refuses weaker permissions | `asvs:5.0.0:V13.3.2`, `V14.2.4` | Planned M1 |
-| T-15 | Secrets end up in logs, exports or sample files | I | Structured logging with redaction; tests search output for secret-shaped text | `asvs:5.0.0:V16.2.5` | Planned M1 |
+| T-13 | SQL injection through project data or search text | T, I | Parameterised queries only; search text is never interpreted as query syntax | `asvs:5.0.0:V1.2.4` | Built |
+| T-14 | Another local user reads the database or secrets | I | Owner-only data folder and files; start-up refuses weaker permissions | `asvs:5.0.0:V13.3.2`, `V14.2.4` | Built |
+| T-15 | Secrets end up in logs, exports or sample files | I | Structured logging with redaction; tests search output for secret-shaped text | `asvs:5.0.0:V16.2.5` | Partly built: no request or secret logging exists; redaction applies to model input; log tests M2 |
 | T-16 | Unsafe deserialisation of YAML or other formats | E | Safe loaders only; no pickle | `asvs:5.0.0:V1.5.2` | Built for YAML |
 
 ### Standards and supply chain
@@ -84,21 +84,21 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-22 | A malicious or vulnerable dependency | T, E | Small dependency budget; lockfile with hashes; audit in CI; update cool-down; register of purpose, licence and network behaviour | `asvs:5.0.0:V15.1.2`, `V15.2.1` | Built |
 | T-23 | CI is abused to steal secrets or publish a tampered release | T, E | The pipeline holds no secrets, contexts or deploy keys; secrets are not passed to builds of fork pull requests; no third-party pipeline components (orbs); tools are downloaded at pinned versions and verified by checksum | `aisvs:1.01:AC.12.1`, `AC.12.3` | Built; not yet run on CircleCI |
 | T-24 | A secret is committed | I | Secret scan of full history in CI; fixtures use one documented fake value | — | Built |
-| T-25 | A model, scanner, rule pack or update is tampered with | T, E | Verify by digest or signature before use; approved list; never download at runtime | `aisvs:1.01:C6.1.2`, `C6.1.3`, `C3.1.3` | Planned M1/M3 |
+| T-25 | A model, scanner, rule pack or update is tampered with | T, E | Verify by digest or signature before use; approved list; never download at runtime | `aisvs:1.01:C6.1.2`, `C6.1.3`, `C3.1.3` | Partly built: model must already be installed and its digest is recorded per run; approved-digest list M2 |
 
 ### AI boundary
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-30 | Text in a repository, document or scan result instructs the model (indirect prompt injection) | T, E | Treat all such text as data; give the model no tools and no authority, so a successful injection can change only a suggestion that a human reviews | `aisvs:1.01:C2.1.3`, `C2.1.6`, `C9.3.5` | Planned M1; fixtures ready |
+| T-30 | Text in a repository, document or scan result instructs the model (indirect prompt injection) | T, E | Treat all such text as data; give the model no tools and no authority, so a successful injection can change only a suggestion that a human reviews | `aisvs:1.01:C2.1.3`, `C2.1.6`, `C9.3.5` | Built for the M1 assistant (no tools, no authority, replies validated) |
 | T-31 | The model invents a requirement identifier or a source | T | Resolve every emitted identifier against the catalogue; citations come from retrieval metadata, not from the model; reject the whole answer on failure | `aisvs:1.01:C7.4.2`, `C7.1.1` | Identifier resolution built; rest planned M1 |
-| T-32 | The model's suggestion is taken as a decision (auto-suppression, auto-verification) | E, R | Suggestions and human decisions are separate records; no code path lets a suggestion change a status or a gate | `aisvs:1.01:C9.5.3`, `C9.2.1`, `C7.1.3` | Planned M1/M4 |
-| T-33 | Secrets or another project's data reach the model | I | Redact before sending; filter retrieval by project in the query itself | `aisvs:1.01:C8.2.1`, `C5.2.2`, `C9.5.4` | Planned M1 |
-| T-34 | The AI path silently uses a remote service | I | Adapter accepts loopback endpoints only; no remote fallback exists in the code | `asvs:5.0.0:V13.2.4` | Planned M1 |
-| T-35 | Model output rendered in the UI triggers a request or runs script | I, E | Rendered as text or a safe markdown subset; policy blocks remote loads | `aisvs:1.01:C7.3.3` | Planned M1 |
-| T-36 | Model output is written into trusted knowledge and poisons later answers | T | Model output is never written to the knowledge base; only reviewed, attributed records are | `aisvs:1.01:C8.2.3` | Planned M1 |
-| T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Planned M1 |
-| T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Planned M1 |
+| T-32 | The model's suggestion is taken as a decision (auto-suppression, auto-verification) | E, R | Suggestions and human decisions are separate records; no code path lets a suggestion change a status or a gate | `aisvs:1.01:C9.5.3`, `C9.2.1`, `C7.1.3` | Built for M1 (model output is never written to decision tables) |
+| T-33 | Secrets or another project's data reach the model | I | Redact before sending; filter retrieval by project in the query itself | `aisvs:1.01:C8.2.1`, `C5.2.2`, `C9.5.4` | Built (redaction; retrieval limited to the project's standards and level) |
+| T-34 | The AI path silently uses a remote service | I | Adapter accepts loopback endpoints only; no remote fallback exists in the code | `asvs:5.0.0:V13.2.4` | Built |
+| T-35 | Model output rendered in the UI triggers a request or runs script | I, E | Rendered as text or a safe markdown subset; policy blocks remote loads | `aisvs:1.01:C7.3.3` | Built (rendered as text only) |
+| T-36 | Model output is written into trusted knowledge and poisons later answers | T | Model output is never written to the knowledge base; only reviewed, attributed records are | `aisvs:1.01:C8.2.3` | Built (model output is not stored) |
+| T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Partly built: time and size limits and an off-switch; no concurrency limit yet |
+| T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Built |
 
 ### Scanner execution (from M3)
 
@@ -114,7 +114,7 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-50 | A decision cannot be traced to who made it, when and on what evidence | R | Audit events for approvals, suppressions and risk acceptance, tied to snapshots | `asvs:5.0.0:V16.3.3` | Planned M1/M4 |
+| T-50 | A decision cannot be traced to who made it, when and on what evidence | R | Audit events for approvals, suppressions and risk acceptance, tied to snapshots | `asvs:5.0.0:V16.3.3` | Built for M1 decisions (audit events); approvals M4 |
 | T-51 | The project claims more than it has verified | R | Control matrices list unverified requirements; release wording rules forbid compliance claims | — | Built |
 
 ## Assumptions

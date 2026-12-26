@@ -31,10 +31,10 @@ Scope: the local single-user profile. Status: **proposed, not yet reviewed by a 
 
 | Standard | Level 2 requirements | Applicable | Not applicable | Unknown | Verified |
 |---|---:|---:|---:|---:|---:|
-| ASVS 5.0.0 | 253 | 157 | 84 | 12 | 1 |
-| AISVS 1.01 | 167 | 83 | 77 | 7 | 0 |
+| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 9 |
+| AISVS 1.01 | 167 | 83 | 77 | 7 | 2 |
 
-Almost nothing is verified because almost nothing is built. That is the honest starting point: each milestone moves requirements from `not_assessed` to `pass` with evidence.
+Few requirements are verified yet. Milestone M1 verified the first ones that its code and tests can prove; each milestone moves more from `not_assessed` to `pass` with evidence. A requirement without recorded evidence is never counted as met.
 
 **This is not a compliance claim.** Kotidam is not certified against any standard and is not affiliated with OWASP.
 

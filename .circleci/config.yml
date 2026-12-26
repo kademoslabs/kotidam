@@ -80,6 +80,16 @@ jobs:
           command: uv run pytest -rs
 
       - run:
+          name: Build the package and check an installed copy works on its own
+          command: |
+            uv build --wheel -o /tmp/dist
+            cd /tmp
+            uv run --no-project --isolated --with /tmp/dist/kotidam-*.whl \
+              kotidam --home /tmp/kotidam-home init --sample
+            uv run --no-project --isolated --with /tmp/dist/kotidam-*.whl \
+              kotidam --home /tmp/kotidam-home doctor
+
+      - run:
           name: Audit dependencies for known vulnerabilities
           command: uv audit --locked --preview-features audit-command
 

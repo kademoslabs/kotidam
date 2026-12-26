@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** baseline agreed in milestone M0. Nothing described here beyond the research spikes is built yet. Decisions are recorded in the [ADRs](adr/README.md); threats in the [threat model](../security/threat-model.md).
+**Status:** baseline agreed in milestone M0. Milestone M1 has built the parts listed under [What exists today](#what-exists-today); everything else is design. Decisions are recorded in the [ADRs](adr/README.md); threats in the [threat model](../security/threat-model.md).
 
 ## What Kotidam is
 
@@ -136,3 +136,22 @@ Rules that hold across all of them:
 | Standards | Pinned, checksummed, fully qualified identifiers | [ADR-007](adr/ADR-007-standards-pinning-and-identifiers.md) |
 | Assurance target | ASVS level 2 with AISVS level 2 | [ADR-008](adr/ADR-008-assurance-target.md) |
 | Platforms | Linux x86-64 first | [ADR-009](adr/ADR-009-supported-platforms.md) |
+
+## What exists today
+
+Built in milestone M1, all inside one Python package (`src/kotidam`):
+
+| Part | Where | What it does |
+|---|---|---|
+| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
+| Data folder | `paths.py` | One owner-only folder; refuses to use files other users can read |
+| Storage | `storage/` | SQLite with forward-only, checksummed migrations; backup and restore |
+| Standards | `standards/`, `core/catalogue_store.py` | Verifies the pinned files and imports them once; a published version is never rewritten |
+| Projects and rules | `core/profile.py`, `core/rules.py`, `core/projects.py` | Questionnaire, deterministic applicability rules, decisions, verification, audit events |
+| Search | `core/search.py` | Keyword search over requirements with everyday-word synonyms |
+| Guidance packs | `core/guidance.py`, `guidance/` | Plain-language help shown beside, never instead of, the standard's text |
+| Export and import | `core/exchange.py` | Markdown and JSON; imports are validated as untrusted input |
+| Web application | `web/` | Loopback-only API and UI with the local security profile and one-time sign-in |
+| AI assistant | `ai/` | Optional explanation by a local model, checked against the catalogue |
+
+The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).

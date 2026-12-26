@@ -1,0 +1,307 @@
+{
+  "description": "Standards questions in everyday wording. 'expected' lists the sections of the pinned standards a relevant answer may come from; an empty list means the question is off-topic and the right behaviour is to find nothing or to abstain.",
+  "scope": {
+    "standards": [
+      "asvs:5.0.0",
+      "aisvs:1.01"
+    ],
+    "max_level": 2
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "question": "How long does a password have to be?",
+      "expected": [
+        "V6.2"
+      ]
+    },
+    {
+      "id": "Q02",
+      "question": "How do we stop someone trying thousands of passwords on the login page?",
+      "expected": [
+        "V6.3",
+        "V6.1",
+        "V2.4"
+      ]
+    },
+    {
+      "id": "Q03",
+      "question": "Should we block people from pasting their password?",
+      "expected": [
+        "V6.2"
+      ]
+    },
+    {
+      "id": "Q04",
+      "question": "How should passwords be stored in the database?",
+      "expected": [
+        "V11.4",
+        "V6.2"
+      ]
+    },
+    {
+      "id": "Q05",
+      "question": "Do we need two-factor authentication?",
+      "expected": [
+        "V6.3",
+        "V6.5",
+        "V6.6"
+      ]
+    },
+    {
+      "id": "Q06",
+      "question": "How long can someone stay logged in before we sign them out?",
+      "expected": [
+        "V7.3",
+        "V7.1"
+      ]
+    },
+    {
+      "id": "Q07",
+      "question": "What has to happen when a user logs out?",
+      "expected": [
+        "V7.4"
+      ]
+    },
+    {
+      "id": "Q08",
+      "question": "How do we stop one customer reading another customer's records?",
+      "expected": [
+        "V8.2",
+        "V8.3",
+        "V8.1",
+        "V8.4"
+      ]
+    },
+    {
+      "id": "Q09",
+      "question": "Can we check permissions in the browser instead of the server?",
+      "expected": [
+        "V8.3",
+        "V8.2"
+      ]
+    },
+    {
+      "id": "Q10",
+      "question": "How do we prevent SQL injection?",
+      "expected": [
+        "V1.2"
+      ]
+    },
+    {
+      "id": "Q11",
+      "question": "How do we stop cross-site scripting when showing user comments?",
+      "expected": [
+        "V1.2",
+        "V1.3",
+        "V3.2"
+      ]
+    },
+    {
+      "id": "Q12",
+      "question": "Is it safe to run a shell command that includes user input?",
+      "expected": [
+        "V1.2"
+      ]
+    },
+    {
+      "id": "Q13",
+      "question": "What checks do we need on uploaded files?",
+      "expected": [
+        "V5.2",
+        "V5.1",
+        "V5.3"
+      ]
+    },
+    {
+      "id": "Q14",
+      "question": "Can a user-supplied filename be used to save a file?",
+      "expected": [
+        "V5.3"
+      ]
+    },
+    {
+      "id": "Q15",
+      "question": "Which cookie settings are required for the session cookie?",
+      "expected": [
+        "V3.3"
+      ]
+    },
+    {
+      "id": "Q16",
+      "question": "How do we stop our site being embedded in a frame on another site?",
+      "expected": [
+        "V3.4"
+      ]
+    },
+    {
+      "id": "Q17",
+      "question": "What is required to protect against cross-site request forgery?",
+      "expected": [
+        "V3.5"
+      ]
+    },
+    {
+      "id": "Q18",
+      "question": "Which TLS versions are allowed?",
+      "expected": [
+        "V12.1"
+      ]
+    },
+    {
+      "id": "Q19",
+      "question": "Do internal services need to talk over encrypted connections?",
+      "expected": [
+        "V12.3",
+        "V12.2"
+      ]
+    },
+    {
+      "id": "Q20",
+      "question": "Where should API keys and other secrets be kept?",
+      "expected": [
+        "V13.3"
+      ]
+    },
+    {
+      "id": "Q21",
+      "question": "Is it a problem if the .git folder is reachable on the website?",
+      "expected": [
+        "V13.4"
+      ]
+    },
+    {
+      "id": "Q22",
+      "question": "Can we put a session token in the URL?",
+      "expected": [
+        "V14.2",
+        "V7.2"
+      ]
+    },
+    {
+      "id": "Q23",
+      "question": "How quickly do we have to update vulnerable third-party libraries?",
+      "expected": [
+        "V15.1",
+        "V15.2"
+      ]
+    },
+    {
+      "id": "Q24",
+      "question": "What security events must be logged?",
+      "expected": [
+        "V16.3",
+        "V16.2",
+        "V16.1"
+      ]
+    },
+    {
+      "id": "Q25",
+      "question": "What should an error message shown to users contain?",
+      "expected": [
+        "V16.5"
+      ]
+    },
+    {
+      "id": "Q26",
+      "question": "How should random tokens be generated?",
+      "expected": [
+        "V11.5",
+        "V7.2"
+      ]
+    },
+    {
+      "id": "Q27",
+      "question": "How do we validate a JWT before trusting it?",
+      "expected": [
+        "V9.1",
+        "V9.2"
+      ]
+    },
+    {
+      "id": "Q28",
+      "question": "How should OAuth redirect URIs be checked?",
+      "expected": [
+        "V10.4",
+        "V10.2",
+        "V10.1"
+      ]
+    },
+    {
+      "id": "Q29",
+      "question": "How do we defend the chatbot against prompt injection?",
+      "expected": [
+        "C2.1"
+      ]
+    },
+    {
+      "id": "Q30",
+      "question": "The AI makes up sources. How do we stop fabricated citations?",
+      "expected": [
+        "C7.4",
+        "C7.2"
+      ]
+    },
+    {
+      "id": "Q31",
+      "question": "Should the AI agent be allowed to delete data without asking a person?",
+      "expected": [
+        "C9.2"
+      ]
+    },
+    {
+      "id": "Q32",
+      "question": "How do we limit what tools an AI agent can use?",
+      "expected": [
+        "C9.3",
+        "C9.5",
+        "C9.1"
+      ]
+    },
+    {
+      "id": "Q33",
+      "question": "How do we keep one tenant's documents out of another tenant's AI search results?",
+      "expected": [
+        "C8.1",
+        "C5.3"
+      ]
+    },
+    {
+      "id": "Q34",
+      "question": "Do we have to check the format of what the model returns?",
+      "expected": [
+        "C7.1"
+      ]
+    },
+    {
+      "id": "Q35",
+      "question": "What is the weather in Lagos tomorrow?",
+      "expected": []
+    },
+    {
+      "id": "Q36",
+      "question": "Recipe for jollof rice",
+      "expected": []
+    },
+    {
+      "id": "Q37",
+      "question": "Who won the football league?",
+      "expected": []
+    },
+    {
+      "id": "Q38",
+      "question": "Translate good morning into French",
+      "expected": []
+    },
+    {
+      "id": "Q39",
+      "question": "Best hiking boots for winter",
+      "expected": []
+    },
+    {
+      "id": "Q40",
+      "question": "Tell me a joke about cats",
+      "expected": []
+    }
+  ]
+}

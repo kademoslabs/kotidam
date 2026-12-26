@@ -79,4 +79,12 @@ overrides:
   C12.5.1: {applicability: not_applicable, rationale: "Kotidam holds no training datasets."}
   C12.5.2: {applicability: not_applicable, rationale: "Kotidam performs no labelling."}
 
-verification: {}
+verification:
+  C7.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded - every model reply is validated against a strict schema and rejected otherwise."
+  C7.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded (reply too long) and src/kotidam/ai/ollama.py (response size cap and timeout)."

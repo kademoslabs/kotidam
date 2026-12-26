@@ -17,5 +17,9 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-007](ADR-007-standards-pinning-and-identifiers.md) | Standards are pinned, checksummed and fully qualified | Accepted |
 | [ADR-008](ADR-008-assurance-target.md) | ASVS level 2 with AISVS level 2, tracked in a control matrix | Accepted |
 | [ADR-009](ADR-009-supported-platforms.md) | Supported platforms and reference machine | Accepted |
+| [ADR-010](ADR-010-sign-in-and-sessions.md) | One-time sign-in link and header-carried sessions, no cookies | Accepted |
+| [ADR-011](ADR-011-ui-without-a-build-step.md) | The M1 UI has no build step (supersedes part of ADR-006 for M1) | Accepted |
+| [ADR-012](ADR-012-deterministic-applicability-rules.md) | Applicability is decided by fixed rules; uncertainty stays visible | Accepted |
+| [ADR-013](ADR-013-optional-local-ai-assistant.md) | The AI assistant is optional, local, tool-less and checked | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

@@ -134,8 +134,10 @@ def test_matrix_for_the_wrong_standard_is_rejected(standards_root: Path) -> None
 def test_unassessed_requirements_are_never_counted_as_passing(standards_root: Path) -> None:
     aisvs = load_aisvs(standards_root)
     summary = summarise(load_matrix(CONTROLS / "aisvs-1.01.yaml"), aisvs)
-    assert summary["verification_of_applicable"]["pass"] == 0
-    assert (
-        summary["verification_of_applicable"]["not_assessed"]
-        == summary["applicability"]["applicable"]
+    matrix = load_matrix(CONTROLS / "aisvs-1.01.yaml")
+    recorded = sum(
+        1 for r in aisvs.active() if matrix.verification_for(r.id.local).status == "pass"
     )
+    counts = summary["verification_of_applicable"]
+    assert counts["pass"] == recorded, "only requirements with recorded evidence may count as met"
+    assert counts["pass"] + counts["not_assessed"] == summary["applicability"]["applicable"]

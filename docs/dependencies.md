@@ -16,6 +16,9 @@ Last reviewed: 26 December 2026. `uv audit` reported no known vulnerabilities in
 | Package | Purpose | Licence | Network behaviour |
 |---|---|---|---|
 | PyYAML | Read the control matrix files, using the safe loader only | MIT | None |
+| FastAPI (with Starlette, Pydantic, pydantic_core, annotated-types, annotated-doc, typing-inspection) | Web framework for the local API; Pydantic validates every request body and import file | MIT; BSD-3-Clause (Starlette) | Listens only where told to. No outbound connection observed in the egress tests |
+| opentelemetry-api | Pulled in by FastAPI. Defines tracing interfaces only; with no exporter installed it records and sends nothing | Apache-2.0 | None observed. **To watch:** an exporter package must never be added |
+| uvicorn (with click, h11) | Runs the web application | BSD-3-Clause; MIT (h11) | Listens on the loopback address given |
 
 ## Development only (never shipped)
 
@@ -25,22 +28,17 @@ Last reviewed: 26 December 2026. `uv audit` reported no known vulnerabilities in
 | mypy (with mypy_extensions, pathspec, librt, ast_serialize, typing_extensions) | Static type checking | MIT; MPL-2.0 (pathspec); PSF-2.0 (typing_extensions) | None |
 | pytest (with pluggy, iniconfig, packaging, Pygments) | Test runner | MIT; Apache-2.0 or BSD-2-Clause (packaging); BSD-2-Clause (Pygments) | None |
 | types-PyYAML | Type information for PyYAML | Apache-2.0 | None |
+| httpx (with httpcore, anyio, certifi, idna) | Test client | BSD-3-Clause; MIT (anyio); MPL-2.0 (certifi) | Used in-process by tests only |
 | hatchling | Builds the package | MIT | None |
 
-## Research spikes only (candidates for M1, not yet approved for the product)
-
-| Package | Purpose | Licence | Network behaviour |
-|---|---|---|---|
-| FastAPI (with Starlette, Pydantic, pydantic_core, annotated-types, annotated-doc, typing-inspection) | Web framework used by the local UI spike | MIT; BSD-3-Clause (Starlette) | Listens only where told to. No outbound connection observed in the egress tests |
-| opentelemetry-api | Pulled in by FastAPI. Defines tracing interfaces only; with no exporter installed it records and sends nothing | Apache-2.0 | None observed. **To watch:** an exporter package must never be added |
-| uvicorn (with click, h11) | Runs the web application | BSD-3-Clause; MIT (h11) | Listens on the loopback address given |
-| httpx (with httpcore, anyio, certifi, idna) | Test client for the spike | BSD-3-Clause; MIT (anyio); MPL-2.0 (certifi) | Used in-process by tests only |
+The browser UI has **no** JavaScript dependencies (see ADR-011).
 
 ## External tools (not Python dependencies)
 
 | Tool | Version | Purpose | Licence | Notes |
 |---|---|---|---|---|
 | uv | 0.14.0 | Python and dependency management | Apache-2.0 or MIT | Network use at install time only. In CI it is downloaded and verified by SHA-256 |
+| Ollama | user-installed, optional | Runs a local language model if the user switches the assistant on | MIT | Never installed, started or updated by Kotidam. Contacted on `127.0.0.1` only; Kotidam never asks it to download a model |
 | Gitleaks | 8.30.1 | Secret scanning in CI | MIT | Downloaded in CI and verified by SHA-256 |
 | CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs, contexts or project secrets. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
 
