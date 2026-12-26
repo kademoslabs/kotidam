@@ -1,0 +1,118 @@
+# Kotidam's own control matrix for OWASP ASVS 5.0.0.
+#
+# Scope: the local single-user profile (browser UI and CLI on one workstation,
+# bound to loopback). A team or server profile needs its own matrix.
+#
+# Status: PROPOSED. Decisions are made per section, with per-requirement
+# overrides where a section is mixed. They need review by a security reviewer
+# before `review_status` may change to `reviewed`.
+#
+# Requirements with no entry under `verification` are `not_assessed`.
+# This file makes no compliance claim.
+standard: asvs
+version: "5.0.0"
+target_level: 2
+profile: local-single-user
+review_status: proposed
+
+sections:
+  V1.1: {applicability: applicable, milestone: M1, rationale: "Standards text, imported scan results and model output are all decoded and displayed."}
+  V1.2: {applicability: applicable, milestone: M1, rationale: "SQL storage, HTML output and, from M3, scanner process execution are all injection targets."}
+  V1.3: {applicability: applicable, milestone: M1, rationale: "Untrusted markdown, file names and scanner messages are rendered in the browser."}
+  V1.4: {applicability: not_applicable, rationale: "Kotidam is written in Python and TypeScript and contains no unmanaged code of its own. Revisit if a native extension is added."}
+  V1.5: {applicability: applicable, milestone: M1, rationale: "JSON, YAML and later SARIF and CycloneDX files from untrusted sources are parsed."}
+  V2.1: {applicability: applicable, milestone: M1, rationale: "Validation rules and workflow limits must be documented for the API and importers."}
+  V2.2: {applicability: applicable, milestone: M1, rationale: "Every API input and imported file is untrusted and validated on the server."}
+  V2.3: {applicability: applicable, milestone: M1, rationale: "Review and approval workflows must be enforced in order on the server."}
+  V2.4: {applicability: applicable, milestone: M1, rationale: "Model calls and scan jobs are expensive and must be bounded."}
+  V3.2: {applicability: applicable, milestone: M1, rationale: "API responses and exported files must not be rendered as active content by the browser."}
+  V3.3: {applicability: applicable, milestone: M1, rationale: "The session is carried in a cookie."}
+  V3.4: {applicability: applicable, milestone: M1, rationale: "The UI is a browser application and relies on security response headers."}
+  V3.5: {applicability: applicable, milestone: M1, rationale: "A malicious web page open in the same browser is the main threat to a loopback service."}
+  V3.7: {applicability: applicable, milestone: M1, rationale: "The UI uses client-side technologies and must not redirect to other origins."}
+  V4.1: {applicability: applicable, milestone: M1, rationale: "The UI talks to a local HTTP API."}
+  V4.2: {applicability: applicable, milestone: M1, rationale: "The application server parses HTTP messages directly, with no proxy in front."}
+  V4.3: {applicability: not_applicable, rationale: "Kotidam does not use GraphQL."}
+  V4.4: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether job progress uses WebSockets. Not applicable if the design uses polling or server-sent events."}
+  V5.1: {applicability: applicable, milestone: M1, rationale: "Import and export of files is a core feature and needs documented limits."}
+  V5.2: {applicability: applicable, milestone: M1, rationale: "Users import standards packs, diagrams and scan results."}
+  V5.3: {applicability: applicable, milestone: M1, rationale: "Imported files and evidence are stored in the data directory."}
+  V5.4: {applicability: applicable, milestone: M1, rationale: "Exports are downloaded through the browser."}
+  V6.1: {applicability: applicable, milestone: M1, rationale: "The local sign-in path and its brute-force limits must be documented."}
+  V6.2: {applicability: not_applicable, rationale: "There are no user-chosen passwords. The local profile authenticates with a random per-install secret readable only by the operating-system user."}
+  V6.3: {applicability: applicable, milestone: M1, rationale: "Guessing of the bootstrap secret must be limited, and there must be no default account or undocumented sign-in path."}
+  V6.4: {applicability: applicable, milestone: M1, rationale: "The one-time bootstrap code is a system-generated activation code."}
+  V6.5: {applicability: applicable, milestone: M1, rationale: "The one-time bootstrap code is treated as an out-of-band code: random, single use and short lived."}
+  V6.6: {applicability: applicable, milestone: M1, rationale: "The bootstrap code is delivered out of band, from the CLI to the browser, and must be bound to one exchange."}
+  V6.8: {applicability: not_applicable, rationale: "The local profile has no identity provider. Applies to a future team profile."}
+  V7.1: {applicability: applicable, milestone: M1, rationale: "Session lifetime and limits must be documented."}
+  V7.2: {applicability: applicable, milestone: M1, rationale: "The server issues and verifies opaque session tokens."}
+  V7.3: {applicability: applicable, milestone: M1, rationale: "Sessions need inactivity and absolute timeouts."}
+  V7.4: {applicability: applicable, milestone: M1, rationale: "Stopping the service or signing out must end the session on the server."}
+  V7.5: {applicability: applicable, milestone: M1, rationale: "The user must be able to see and end sessions."}
+  V7.6: {applicability: not_applicable, rationale: "There is no federated sign-in in the local profile."}
+  V8.1: {applicability: applicable, milestone: M1, rationale: "Project scope is an authorisation boundary and its rules must be documented."}
+  V8.2: {applicability: applicable, milestone: M1, rationale: "Every record belongs to a project, and access is checked per object."}
+  V8.3: {applicability: applicable, milestone: M1, rationale: "Authorisation is enforced on the server, never in the UI alone."}
+  V8.4: {applicability: applicable, milestone: M1, rationale: "Projects are isolated from each other in storage and retrieval."}
+  V9.1: {applicability: not_applicable, rationale: "Sessions use opaque server-side tokens; no self-contained tokens such as JWTs are issued or accepted (ADR-006)."}
+  V9.2: {applicability: not_applicable, rationale: "Sessions use opaque server-side tokens; no self-contained tokens such as JWTs are issued or accepted (ADR-006)."}
+  V10.1: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.2: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.3: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.4: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.5: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.6: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V10.7: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
+  V11.1: {applicability: applicable, milestone: M1, rationale: "A short inventory of secrets, digests and signatures in use must be kept."}
+  V11.2: {applicability: applicable, milestone: M1, rationale: "Only the standard library and vetted libraries are used for cryptography; none is written in-house."}
+  V11.3: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether Kotidam encrypts its own data at rest or relies on operating-system protection."}
+  V11.4: {applicability: applicable, milestone: M0, rationale: "SHA-256 digests protect the integrity of pinned standards, and later of knowledge packs and evidence."}
+  V11.5: {applicability: applicable, milestone: M1, rationale: "Session tokens, bootstrap codes and CSRF tokens must be unguessable."}
+  V11.6: {applicability: unknown, milestone: M6, rationale: "Depends on the signing design for releases and offline packs."}
+  V12.1: {applicability: not_applicable, rationale: "Documented exception: the local profile serves plain HTTP on the loopback interface only and has no TLS listener. Compensating controls are the loopback-only bind and Host and Origin checks. Requires security reviewer sign-off; applies in full to any team profile."}
+  V12.2: {applicability: not_applicable, rationale: "Documented exception: the service is not external facing; it refuses to bind to a non-loopback address. Applies in full to any team profile."}
+  V12.3: {applicability: applicable, milestone: M1, rationale: "The explicit update and import command connects outward and must use TLS with certificate validation."}
+  V13.1: {applicability: applicable, milestone: M0, rationale: "All communication needs are documented; at runtime there are none beyond loopback."}
+  V13.2: {applicability: applicable, milestone: M1, rationale: "Connections to the local model runtime and scanners must be least privilege and restricted by an allowlist."}
+  V13.3: {applicability: applicable, milestone: M1, rationale: "The install secret and session secrets must be stored with least privilege."}
+  V13.4: {applicability: applicable, milestone: M1, rationale: "The packaged application must not expose debug modes, API documentation endpoints or source metadata."}
+  V14.1: {applicability: applicable, milestone: M0, rationale: "Source code, findings and secrets handled by Kotidam are classified in the architecture document."}
+  V14.2: {applicability: applicable, milestone: M1, rationale: "Sensitive data must stay out of URLs, caches and third parties."}
+  V14.3: {applicability: applicable, milestone: M1, rationale: "The browser must not cache or persist project data."}
+  V15.1: {applicability: applicable, milestone: M0, rationale: "Dependency remediation time frames, an SBOM and a list of expensive operations must be documented."}
+  V15.2: {applicability: applicable, milestone: M0, rationale: "Dependencies are kept within the documented update time frames and unneeded functionality is not shipped."}
+  V15.3: {applicability: applicable, milestone: M1, rationale: "API handlers must return only needed fields and resist mass assignment and type confusion."}
+  V16.1: {applicability: applicable, milestone: M1, rationale: "The local logs and audit events must be inventoried."}
+  V16.2: {applicability: applicable, milestone: M1, rationale: "Audit events need consistent metadata and must not contain secrets."}
+  V16.3: {applicability: applicable, milestone: M1, rationale: "Sign-in, authorisation failures and security control failures are security events."}
+  V16.4: {applicability: applicable, milestone: M1, rationale: "Logs contain untrusted text and must resist injection and tampering."}
+  V16.5: {applicability: applicable, milestone: M1, rationale: "Errors must be generic to the client and must fail closed."}
+  V17.1: {applicability: not_applicable, rationale: "Kotidam does not use WebRTC."}
+  V17.2: {applicability: not_applicable, rationale: "Kotidam does not use WebRTC."}
+  V17.3: {applicability: not_applicable, rationale: "Kotidam does not use WebRTC."}
+
+overrides:
+  V3.3.1: {applicability: unknown, milestone: M1, rationale: "The Secure cookie attribute on a plain-HTTP loopback origin behaves differently across browsers. To be settled by spike R1.4."}
+  V3.3.3: {applicability: unknown, milestone: M1, rationale: "The __Host- cookie prefix requires the Secure attribute; depends on the outcome for V3.3.1."}
+  V3.4.1: {applicability: not_applicable, rationale: "Strict-Transport-Security has no effect without TLS; see the documented exception under V12.1."}
+  V6.1.2: {applicability: not_applicable, rationale: "A context-specific word list is for user-chosen passwords, which Kotidam does not have."}
+  V6.3.3: {applicability: unknown, milestone: M1, rationale: "Level 2 expects multi-factor authentication. Whether possession of a secret readable only by the signed-in operating-system user is acceptable for a single-user loopback tool needs a security reviewer decision."}
+  V6.4.3: {applicability: not_applicable, rationale: "There is no password to reset; a new bootstrap code is issued from the CLI."}
+  V6.4.4: {applicability: not_applicable, rationale: "There are no multi-factor authenticators to lose in the local profile."}
+  V6.6.1: {applicability: not_applicable, rationale: "No codes are delivered by telephone or SMS."}
+  V7.1.3: {applicability: not_applicable, rationale: "There is no federated identity system in the local profile."}
+  V7.4.2: {applicability: not_applicable, rationale: "There are no user accounts to disable or delete in the single-user profile."}
+  V7.5.1: {applicability: not_applicable, rationale: "There are no account attributes such as an email address or password to change."}
+  V11.4.2: {applicability: not_applicable, rationale: "No passwords are stored."}
+  V12.3.3: {applicability: not_applicable, rationale: "Documented exception: the only internal HTTP connection is to the model runtime on the loopback interface of the same host."}
+  V12.3.4: {applicability: not_applicable, rationale: "Documented exception: there are no TLS connections between internal services in the local profile."}
+  V13.3.1: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether an owner-only file meets the intent of a secrets management solution on a workstation, or whether the operating-system keyring is needed."}
+  V15.3.4: {applicability: not_applicable, rationale: "There is no proxy or middleware layer in front of the service."}
+  V16.4.3: {applicability: not_applicable, rationale: "Sending logs to a separate system conflicts with the no-outbound-connection rule of the local profile. Applies to a team profile."}
+
+verification:
+  V11.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_standards.py::test_altered_file_is_refused - pinned standards are verified with SHA-256."

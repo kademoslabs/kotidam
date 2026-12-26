@@ -39,7 +39,7 @@ Setup steps are in [development setup](../development-setup.md).
 
 - `.venv/` is ignored by git.
 - CI uses the same pinned Python version.
-- M0 decides the minimum Python version supported for end users, and whether dependencies are locked with hashes.
+- Supported Python versions for end users are 3.12, 3.13 and 3.14, tested in CI (see ADR-006). Dependencies are locked with hashes in `uv.lock`.
 
 ## Revisit triggers and rollback strategy
 

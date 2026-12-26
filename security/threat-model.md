@@ -1,0 +1,145 @@
+# Threat model
+
+**Version:** 0.1 (milestone M0) · **Scope:** the local single-user profile · **Status:** proposed, awaiting independent review
+
+This model is updated whenever a trust boundary, data flow or component changes. Architecture terms are defined in [the architecture document](../docs/architecture.md).
+
+## What we protect
+
+| Asset | Why it matters |
+|---|---|
+| The user's source code, findings and threat models | Proprietary, and a map of where the user's software is weak |
+| Secrets found in scanned code | Directly exploitable |
+| The integrity of security decisions | A wrong "verified" or a silent suppression leaves a real weakness in production |
+| The integrity of the standards catalogue | A changed or invented requirement misleads every project |
+| The privacy promise | Users choose Kotidam because nothing leaves their machine |
+| The user's machine | Kotidam runs third-party scanners and parses hostile files |
+
+## Who might attack
+
+| Actor | Capability |
+|---|---|
+| **A malicious website** open in the user's browser | Can send requests to `127.0.0.1` and try DNS rebinding; cannot read responses across origins unless we let it |
+| **A hostile repository or file** the user analyses | Controls source code, comments, file names, scan results and documents, including text aimed at an AI model |
+| **Another local user or process** | Can connect to loopback ports and read world-readable files |
+| **A compromised dependency, model, scanner, rule pack or update** | Runs with Kotidam's privileges, or feeds it false data |
+| **A hostile contributor** | Submits a malicious change or abuses CI |
+| **The AI model itself** | Not malicious, but unreliable and steerable by any text it reads |
+
+Out of scope for this profile: an attacker who already controls the user's operating-system account, and network attackers against a server deployment (there is none).
+
+## Data flows
+
+```mermaid
+flowchart LR
+    web["Other websites<br/>(untrusted)"] -. "forged requests" .-> api
+    browser["User's browser"] -->|"1. HTTP, loopback"| api["Kotidam service"]
+    cli["CLI"] -->|"2. local call"| api
+    files["Imported files and repositories<br/>(untrusted)"] -->|"3. parse"| api
+    api -->|"4. read and write"| db[("Data folder")]
+    api -->|"5. minimised context"| model["Local model<br/>(optional)"]
+    model -->|"6. untrusted text"| api
+    api -->|"7. fixed command"| scanner["Scanner<br/>(M3, isolated)"]
+    scanner -->|"8. untrusted results"| api
+    upstream["Upstream releases"] -->|"9. explicit update only"| api
+    api -. "no route at runtime" .-x internet["Internet"]
+```
+
+## Threats and controls
+
+STRIDE categories: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure, **D**enial of service, **E**levation of privilege.
+
+Status: **Spiked** = shown to work in an M0 research spike with tests; **Built** = in the product with tests; **Planned** = required by the named milestone.
+
+### Local web boundary
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-01 | A website uses DNS rebinding to make the browser treat Kotidam as its own origin and read project data | S, I | Answer only exact `Host` values; refuse the rest | — (OWASP testing guidance on DNS rebinding) | Spiked |
+| T-02 | A website submits a forged write request (CSRF) | T | Require own `Origin` on every write, plus a CSRF token; no CORS; `SameSite=Strict` cookie | `asvs:5.0.0:V3.5.1`, `V3.5.3`, `V3.4.2` | Origin check spiked; token planned M1 |
+| T-03 | The service is reachable from the network after a configuration mistake | I, E | Refuse to start on a non-loopback address; never offer a "listen on all interfaces" switch | — (basis of the exception to `asvs:5.0.0:V12.2.1`) | Spiked |
+| T-04 | Another local process or user connects to the port | S, I | Session required for every request; one-time bootstrap code exchanged for a cookie; nothing secret in URLs or process arguments | `asvs:5.0.0:V7.2.1`, `V6.5.1`, `V14.2.1` | Planned M1 |
+| T-05 | Hostile text (a finding, a file name, model output) runs as script in the UI | T, E | Strict Content-Security-Policy with no inline code; output encoding; markdown rendered through a safe subset | `asvs:5.0.0:V3.4.3`, `V1.2.1`, `V3.2.2` | Policy spiked; rendering planned M1 |
+| T-06 | The page loads fonts, scripts or images from elsewhere and leaks usage | I | Self-contained UI bundle; policy forbids remote sources; build check for external URLs | `asvs:5.0.0:V14.2.3` | Spiked |
+| T-07 | Interactive API documentation or debug mode exposes internals | I | Documentation endpoints and debug mode disabled | `asvs:5.0.0:V13.4.2`, `V13.4.5` | Spiked |
+
+### Files and storage
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-10 | An import reads or writes outside the project folder (path traversal, symbolic links) | I, T | Resolve every path and check it is inside the project root; refuse links that leave it | `asvs:5.0.0:V5.3.2` | Planned M1; fixture ready |
+| T-11 | A huge or deeply nested file exhausts memory or CPU | D | Limits on size, depth and time, enforced by Kotidam and not left to the parser | `asvs:5.0.0:V5.2.1`, `V15.2.2` | Planned M1/M3; fixture ready |
+| T-12 | An imported file makes Kotidam fetch a URL (remote schema, external reference) | I | Parsers never resolve remote references | `asvs:5.0.0:V1.3.6`, `V13.2.4` | Planned M3; fixture ready |
+| T-13 | SQL injection through project data or search text | T, I | Parameterised queries only; search text is never interpreted as query syntax | `asvs:5.0.0:V1.2.4` | Spiked for search |
+| T-14 | Another local user reads the database or secrets | I | Owner-only data folder and files; start-up refuses weaker permissions | `asvs:5.0.0:V13.3.2`, `V14.2.4` | Planned M1 |
+| T-15 | Secrets end up in logs, exports or sample files | I | Structured logging with redaction; tests search output for secret-shaped text | `asvs:5.0.0:V16.2.5` | Planned M1 |
+| T-16 | Unsafe deserialisation of YAML or other formats | E | Safe loaders only; no pickle | `asvs:5.0.0:V1.5.2` | Built for YAML |
+
+### Standards and supply chain
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-20 | Standards content is altered, or a development build is imported by mistake | T | Pin by tag; verify SHA-256 of every file; refuse missing, changed or extra files; assert published requirement counts | `asvs:5.0.0:V11.4.1` | Built |
+| T-21 | A requirement identifier is invented, ambiguous or from the wrong version | T | Fully qualified identifiers; strict parsing; every identifier resolved against the catalogue; removed requirements kept as tombstones | — | Built |
+| T-22 | A malicious or vulnerable dependency | T, E | Small dependency budget; lockfile with hashes; audit in CI; update cool-down; register of purpose, licence and network behaviour | `asvs:5.0.0:V15.1.2`, `V15.2.1` | Built |
+| T-23 | CI is abused to steal secrets or publish a tampered release | T, E | The pipeline holds no secrets, contexts or deploy keys; secrets are not passed to builds of fork pull requests; no third-party pipeline components (orbs); tools are downloaded at pinned versions and verified by checksum | `aisvs:1.01:AC.12.1`, `AC.12.3` | Built; not yet run on CircleCI |
+| T-24 | A secret is committed | I | Secret scan of full history in CI; fixtures use one documented fake value | — | Built |
+| T-25 | A model, scanner, rule pack or update is tampered with | T, E | Verify by digest or signature before use; approved list; never download at runtime | `aisvs:1.01:C6.1.2`, `C6.1.3`, `C3.1.3` | Planned M1/M3 |
+
+### AI boundary
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-30 | Text in a repository, document or scan result instructs the model (indirect prompt injection) | T, E | Treat all such text as data; give the model no tools and no authority, so a successful injection can change only a suggestion that a human reviews | `aisvs:1.01:C2.1.3`, `C2.1.6`, `C9.3.5` | Planned M1; fixtures ready |
+| T-31 | The model invents a requirement identifier or a source | T | Resolve every emitted identifier against the catalogue; citations come from retrieval metadata, not from the model; reject the whole answer on failure | `aisvs:1.01:C7.4.2`, `C7.1.1` | Identifier resolution built; rest planned M1 |
+| T-32 | The model's suggestion is taken as a decision (auto-suppression, auto-verification) | E, R | Suggestions and human decisions are separate records; no code path lets a suggestion change a status or a gate | `aisvs:1.01:C9.5.3`, `C9.2.1`, `C7.1.3` | Planned M1/M4 |
+| T-33 | Secrets or another project's data reach the model | I | Redact before sending; filter retrieval by project in the query itself | `aisvs:1.01:C8.2.1`, `C5.2.2`, `C9.5.4` | Planned M1 |
+| T-34 | The AI path silently uses a remote service | I | Adapter accepts loopback endpoints only; no remote fallback exists in the code | `asvs:5.0.0:V13.2.4` | Planned M1 |
+| T-35 | Model output rendered in the UI triggers a request or runs script | I, E | Rendered as text or a safe markdown subset; policy blocks remote loads | `aisvs:1.01:C7.3.3` | Planned M1 |
+| T-36 | Model output is written into trusted knowledge and poisons later answers | T | Model output is never written to the knowledge base; only reviewed, attributed records are | `aisvs:1.01:C8.2.3` | Planned M1 |
+| T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Planned M1 |
+| T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Planned M1 |
+
+### Scanner execution (from M3)
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-40 | A scanner, or code it analyses, reads host files or credentials | I, E | Read-only snapshot; no host credentials; no container socket; isolation verified per operating system | `aisvs:1.01:C9.3.1` | Planned M3 |
+| T-41 | A scanner sends code or telemetry out | I | No network for scanner runs, enforced by the operating system, not by a scanner setting | `aisvs:1.01:C9.1.1` | Planned M3; technique spiked |
+| T-42 | Command injection through scanner arguments | E | Fixed manifests; typed arguments passed as a list; no shell | `asvs:5.0.0:V1.2.5` | Planned M3 |
+| T-43 | A failed, partial or missing scan is shown as clean | T, R | Distinct states for success, partial, failed, cancelled and stale | — | Planned M3 |
+| T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Planned M3; fixtures ready |
+
+### Accountability
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-50 | A decision cannot be traced to who made it, when and on what evidence | R | Audit events for approvals, suppressions and risk acceptance, tied to snapshots | `asvs:5.0.0:V16.3.3` | Planned M1/M4 |
+| T-51 | The project claims more than it has verified | R | Control matrices list unverified requirements; release wording rules forbid compliance claims | — | Built |
+
+## Assumptions
+
+- The user's operating-system account is not compromised.
+- The browser enforces the same-origin policy and Content-Security-Policy.
+- Loopback traffic is not visible to other machines.
+- Unprivileged isolation is available on the platforms we claim to support for scanning; where it is not, scanning is import-only.
+
+## How the controls are tested
+
+| Property | Test today |
+|---|---|
+| Unknown `Host` refused, cross-origin writes refused, security headers on every response | `spikes/local_ui/test_app.py` |
+| Refusal to listen off loopback | `spikes/local_ui/test_app.py` |
+| No outbound connection while serving | In-process connection recorder, and a run inside an empty network namespace, both in `spikes/local_ui/test_app.py` |
+| Standards integrity, counts and identifier rules | `tests/test_standards.py` |
+| Control matrix consistency | `tests/test_controls.py` |
+| Search text cannot inject query syntax | `spikes/fts5/test_search.py` |
+| Fixtures are synthetic and complete | `tests/test_fixtures.py` |
+
+## Open questions
+
+1. No second reviewer has examined this model.
+2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
+3. Scanner isolation is undecided between rootless containers and lighter process sandboxing; the choice depends on per-platform tests (M3).
+4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
+5. Windows and macOS behaviour is untested.

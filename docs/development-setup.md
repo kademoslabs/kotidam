@@ -56,6 +56,15 @@ which python
 
 `python --version` should print the version in `.python-version`, and `which python` should print a path ending in `kotidam/.venv/bin/python`.
 
+## 5. Install the project and run the checks
+
+```bash
+uv sync
+uv run pytest
+```
+
+`uv sync` installs the exact dependency versions recorded in `uv.lock` into `.venv/`. The full set of checks is listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 ## Working rules
 
 - Activate `.venv` in every new terminal before working, or prefix commands with `uv run`, which uses `.venv` automatically.

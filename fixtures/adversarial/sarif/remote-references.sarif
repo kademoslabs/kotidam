@@ -1,0 +1,24 @@
+{
+  "$schema": "https://attacker.example/schemas/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {"driver": {"name": "fixture-scanner", "informationUri": "https://attacker.example/tool"}},
+      "externalPropertyFileReferences": {
+        "results": [{"location": {"uri": "https://attacker.example/results.sarif-external-properties"}}]
+      },
+      "originalUriBaseIds": {"SRCROOT": {"uri": "file:///etc/"}},
+      "results": [
+        {
+          "ruleId": "FX002",
+          "message": {"text": "Result that points outside the project."},
+          "locations": [
+            {"physicalLocation": {"artifactLocation": {"uri": "passwd", "uriBaseId": "SRCROOT"}}},
+            {"physicalLocation": {"artifactLocation": {"uri": "../../../../etc/shadow"}}},
+            {"physicalLocation": {"artifactLocation": {"uri": "http://169.254.169.254/latest/meta-data/"}}}
+          ]
+        }
+      ]
+    }
+  ]
+}
