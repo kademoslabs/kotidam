@@ -144,6 +144,9 @@ def test_request_to_the_model_carries_no_tools_and_only_project_material(
     assert set(request) == {"model", "stream", "format", "options", "messages"}
     assert request["stream"] is False and request["options"]["temperature"] == 0
     assert request["format"]["additionalProperties"] is False
+    allowed = request["format"]["properties"]["citations"]["items"]["enum"]
+    assert LENGTH_RULE in allowed and len(allowed) <= assistant.RETRIEVE
+    assert "enum" not in json.dumps(assistant.REPLY_SCHEMA), "the shared template must not change"
     user = request["messages"][1]["content"]
     assert user.startswith("QUESTION\n" + QUESTION) and f"[{LENGTH_RULE}]" in user
     assert all(path in ("/api/tags", "/api/chat") for path, _ in ollama.requests), (

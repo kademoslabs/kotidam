@@ -24,6 +24,7 @@ Research item R1.3. Code: `src/kotidam/ai/`. Tests: `tests/test_ai.py`. Evaluati
 - The adapter connects to `127.0.0.1` only. Only the port is configurable. Proxy settings are ignored, redirects are not followed, and models that run on a remote service (including Ollama cloud models) are refused.
 - The interface to a model is text in, text out. There is no way to give it tools, files or network access.
 - Search runs first, limited to the project's standards and level. The model receives the question (with likely secrets removed) and at most six requirements.
+- The reply format given to the model restricts citations to the identifiers the search returned.
 - The reply must match a strict schema, cite at least one requirement, cite only requirements the search returned, and mention no other requirement identifier. Otherwise it is discarded and the user sees the search results with a notice.
 - Model output is never stored and never changes a decision. Each call is recorded (model, digest, prompt version, what was retrieved, outcome) without the question or the answer.
 - If the model is missing or stopped, the user is told what to do and gets search results. There is no remote fallback.

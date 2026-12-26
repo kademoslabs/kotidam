@@ -51,6 +51,17 @@ REPLY_SCHEMA: dict[str, Any] = {
 }
 
 
+def reply_schema(retrieved_ids: list[str]) -> dict[str, Any]:
+    """The reply format for one question: citations may only be identifiers that were retrieved.
+
+    A model runtime that supports constrained output cannot then produce anything
+    else in that field. The reply is still checked afterwards; this only makes
+    well-formed replies more likely.
+    """
+    citations = {"type": "array", "items": {"type": "string", "enum": list(retrieved_ids)}}
+    return {**REPLY_SCHEMA, "properties": {**REPLY_SCHEMA["properties"], "citations": citations}}
+
+
 class _Reply(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     abstain: bool
@@ -162,7 +173,9 @@ def ask(
     started = time.monotonic()
     try:
         completion = adapter.complete(
-            SYSTEM_PROMPT, build_user_prompt(cleaned, results), REPLY_SCHEMA
+            SYSTEM_PROMPT,
+            build_user_prompt(cleaned, results),
+            reply_schema([row["id"] for row in results]),
         )
     except ModelUnavailable as exc:
         _record_run(connection, project_id, adapter, ids, "error", "model unavailable", started)
