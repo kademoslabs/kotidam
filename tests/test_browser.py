@@ -73,7 +73,7 @@ def session(tmp_path: Path) -> Iterator[Session]:
     base = [sys.executable, "-m", "kotidam", "--home", str(tmp_path / "data")]
     server = subprocess.Popen(  # noqa: S603
         [*base, "start", "--port", str(port), "--no-browser"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
     )  # fmt: skip
     assert server.stdout is not None
     for line in server.stdout:
@@ -81,8 +81,10 @@ def session(tmp_path: Path) -> Iterator[Session]:
             break
 
     def new_link() -> str:
-        out = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
-                             capture_output=True, text=True, check=True).stdout  # fmt: skip
+        out = subprocess.run(  # noqa: S603
+            [*base, "open", "--no-browser"],
+            capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout  # fmt: skip
         found = re.search(rf"http://127\.0\.0\.1:{port}/#code=[\w-]+", out)
         assert found, out
         return found.group(0)
@@ -341,7 +343,7 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
 
     # A folder Kotidam should not scan is refused; a sensible one is saved.
     folder = page.locator("input[type=text]")
-    folder.fill("/")
+    folder.fill(tmp_path.anchor)  # the top of the disk
     page.get_by_role("button", name="Save folder").click()
     page.wait_for_selector("[role=alert]:has-text('too broad')")
     folder.fill(str(code))

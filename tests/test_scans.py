@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ HOSTILE = REPO / "fixtures" / "adversarial" / "sarif"
 # The documented fake value planted in the demo project, read from there rather than repeated.
 FAKE_SECRET = (
     (REPO / "fixtures/demo-project/notes_api/app.py")
-    .read_text()
+    .read_text(encoding="utf-8")
     .split('EXPORT_API_KEY = "')[1]
     .split('"')[0]
 )
@@ -67,7 +68,9 @@ def test_recorded_gitleaks_output() -> None:
 
 def test_recorded_semgrep_output_matches_the_planted_weaknesses() -> None:
     parsed = scan_formats.parse((RECORDED / "semgrep.sarif").read_bytes())
-    source = (REPO / "fixtures/demo-project/notes_api/app.py").read_text().splitlines()
+    source = (
+        (REPO / "fixtures/demo-project/notes_api/app.py").read_text(encoding="utf-8").splitlines()
+    )
     found = {f.rule_id: f for f in parsed.findings}
     expected = {
         "kotidam.python.debug-enabled": ("debug-enabled", "CWE-489", "medium"),
@@ -416,7 +419,7 @@ def test_only_a_sensible_project_folder_is_accepted(
     project.mkdir()
     (project / "a.py").write_text("x = 1\n")
     for bad, reason in (
-        ("", "full path"), ("relative/path", "full path"), ("/", "too broad"),
+        ("", "full path"), ("relative/path", "full path"), (tmp_path.anchor, "too broad"),
         (str(Path.home()), "too broad"), (str(Path.home().parent), "too broad"),
         (str(tmp_path / "missing"), "does not exist"), (str(project / "a.py"), "not a folder"),
         (str(kotidam_home), "overlaps"), (str(kotidam_home / "run"), "overlaps"),
@@ -426,13 +429,23 @@ def test_only_a_sensible_project_folder_is_accepted(
             sources.set_source(db, pid, bad, kotidam_home)
     assert sources.get_source(db, pid) is None
     link = tmp_path / "link"
-    link.symlink_to(project)
+    try:
+        link.symlink_to(project, target_is_directory=True)
+    except OSError:  # Windows without the right to create links
+        link = project
     assert sources.set_source(db, pid, str(link), kotidam_home) == {"path": str(project.resolve())}
     assert sources.get_source(db, pid) == str(project.resolve())
     sources.clear_source(db, pid)
     assert sources.get_source(db, pid) is None
 
 
+# The private copy is only made where scanners can run, which needs these system features.
+needs_copy = pytest.mark.skipif(
+    not hasattr(os, "O_NOFOLLOW"), reason="scanners are not run on this system"
+)
+
+
+@needs_copy
 def test_the_private_copy_leaves_out_links_history_and_large_files(tmp_path: Path) -> None:
     secret = tmp_path / "outside-secret.txt"
     secret.write_text("TOP-SECRET-OUTSIDE")
@@ -470,6 +483,7 @@ def test_the_private_copy_leaves_out_links_history_and_large_files(tmp_path: Pat
     assert snapshot.take(source, changed).digest != taken.digest
 
 
+@needs_copy
 def test_an_oversized_folder_is_copied_in_part_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

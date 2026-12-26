@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import textwrap
 import time
 from pathlib import Path
@@ -121,7 +122,7 @@ def test_the_source_folder_is_checked_and_unknown_tools_are_refused(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pid = _project(client)
-    for bad in ("/", "relative", str(Path.home()), str(tmp_path / "missing")):
+    for bad in (tmp_path.anchor, "relative", str(Path.home()), str(tmp_path / "missing")):
         assert client.put(f"/api/projects/{pid}/source", json={"path": bad}).status_code == 422
     assert (
         client.put(f"/api/projects/{pid}/source", json={"path": "x", "follow": True}).status_code
@@ -256,9 +257,10 @@ def test_scan_commands_import_list_and_export(
     target = tmp_path / "out.sarif"
     assert _run(home, "scan", "export", name, "--format", "sarif", "-o", str(target)) == 0
     assert _run(home, "scan", "export", name, "--format", "sarif", "-o", str(target)) == 2
-    assert len(json.loads(target.read_text())["runs"][0]["results"]) == 12
-    assert target.stat().st_mode & 0o777 == 0o600
-    assert _run(home, "scan", "folder", name, "/") == 2
+    assert len(json.loads(target.read_text(encoding="utf-8"))["runs"][0]["results"]) == 12
+    if os.name == "posix":
+        assert target.stat().st_mode & 0o777 == 0o600
+    assert _run(home, "scan", "folder", name, tmp_path.anchor) == 2, "the whole disk"
     assert _run(home, "scan", "folder", name) == 0
     assert "No source folder is set" in capsys.readouterr().out.splitlines()[-1]
     assert _run(home, "scan", "run", name, "--check", "gitleaks") == 2, "no folder chosen yet"

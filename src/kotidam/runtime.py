@@ -217,7 +217,7 @@ def diagnose(root: Path | None = None) -> list[Check]:
         paths.check_private(home.root)
         checks.append(Check("Data folder", True, f"{home.root} (private to you)"))
     except paths.InsecurePermissions as exc:
-        checks.append(Check("Data folder", False, str(exc), f"chmod 700 '{home.root}'"))
+        checks.append(Check("Data folder", False, str(exc), paths.privacy_fix(home.root)))
 
     if home.database.exists():
         try:

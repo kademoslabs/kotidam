@@ -62,7 +62,7 @@ def run(home: Path) -> dict[str, Any]:
     base = [sys.executable, "-m", "kotidam", "--home", str(home)]
     server = subprocess.Popen(  # noqa: S603
         [*base, "start", "--port", str(port), "--no-browser"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
     )  # fmt: skip
     report: dict[str, Any] = {}
     try:
@@ -141,7 +141,9 @@ def run(home: Path) -> dict[str, Any]:
         again = re.search(r"#code=([\w-]+)", opened.stdout)
         report["second_link"] = bool(again) and again.group(1) != code if again else False
         report["outside_reachable"] = _outside_reachable()
-        stopped = subprocess.run([*base, "stop"], capture_output=True, text=True, check=False)  # noqa: S603
+        stopped = subprocess.run(  # noqa: S603
+            [*base, "stop"], capture_output=True, text=True, encoding="utf-8", check=False
+        )
         report["stop"] = stopped.returncode
         # The server cleans up and then ends through the stop signal it was sent.
         report["server_stopped"] = server.wait(timeout=15) in (0, -15)

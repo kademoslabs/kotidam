@@ -155,4 +155,4 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
 3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
-5. Windows and macOS behaviour is untested.
+5. Windows and macOS behaviour is untested on real machines. On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).

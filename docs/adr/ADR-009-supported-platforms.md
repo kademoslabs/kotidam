@@ -34,8 +34,8 @@ Claiming broad support early helps adoption but would be untested. Claiming only
 | Linux x86-64 | Reference platform. So far tested only under WSL2 |
 | Windows through WSL2 | Works for everything in M0; to be confirmed as supported in M1 |
 | Linux on bare metal or a virtual machine | Expected to work; untested |
-| macOS (Apple silicon) | Untested. Not claimed |
-| Windows without WSL2 | Untested. Not claimed |
+| macOS (Apple silicon) | Everything except running scanners is written to work. **Not yet run on a Mac**; not claimed until it has been. Scanners: import only |
+| Windows without WSL2 | Everything except running scanners is written to work. **Not yet run on Windows**; not claimed until it has been. Scanners: import only (or use WSL2) |
 
 Performance figures are always reported with the machine they were measured on. Reference machine A is well above a typical laptop, so its timings must not be presented as typical.
 
@@ -53,3 +53,16 @@ Performance figures are always reported with the machine they were measured on. 
 ## Revisit triggers and rollback strategy
 
 Revisit whenever a platform is added, and whenever a platform-specific isolation mechanism changes.
+
+## Update, cross-platform pass (after M3)
+
+The code was reviewed for assumptions that hold only on Linux, and changed where they were found:
+
+- **Line endings.** `.gitattributes` stops Git rewriting line endings on checkout. Without it, a Windows checkout changes the bytes of the pinned standards and migrations, and their checksum verification fails.
+- **Private data folder on Windows.** Windows has no owner-only permission bits. Kotidam does not read or change Windows access lists; it requires the data folder to be inside the user's own profile folder, which Windows keeps private, and refuses a folder elsewhere. This is weaker evidence than the check on Linux and macOS, and is stated as such.
+- **Port check on Windows.** The "is this port free" test no longer uses an option that, on Windows, lets a program bind a port already in use.
+- **Output encoding.** The command line prints UTF-8 on every system, so an export sent to a file on Windows does not stop on characters the older Windows encoding cannot represent.
+- **`kotidam stop` on Windows** ends the server at once instead of asking it to finish. SQLite is designed to survive that; leftover run files are removed by the stop command.
+- **Running scanners** stays Linux-only ([ADR-016](ADR-016-scanner-sandbox-and-tool-broker.md)). Elsewhere the Checks page says why and importing works.
+
+None of this has been run on macOS or Windows yet. The steps are in [development setup](../development-setup.md#testing-on-macos-and-windows). The table above changes to "supported" only when those runs pass and are recorded.

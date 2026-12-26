@@ -7,6 +7,7 @@ readable by anyone else.
 
 from __future__ import annotations
 
+import ntpath
 import os
 import stat
 import sys
@@ -48,13 +49,43 @@ def ensure_private_dir(path: Path) -> Path:
     return path
 
 
+def inside_windows_profile(path: str, profile: str) -> bool:
+    """Whether a Windows path lies in the given user-profile folder.
+
+    Compares the paths as Windows does: case is ignored and either slash counts.
+    Works on text alone, so it can be tested on any system.
+    """
+    if not profile:
+        return False
+    target = ntpath.normcase(ntpath.normpath(path))
+    base = ntpath.normcase(ntpath.normpath(profile))
+    try:
+        return ntpath.commonpath([target, base]) == base
+    except ValueError:  # different drives, or a mix of full and partial paths
+        return False
+
+
+def privacy_fix(path: Path) -> str:
+    """What to tell someone whose data folder is not private."""
+    if os.name == "posix":
+        return f"chmod {'700' if path.is_dir() else '600'} '{path}'"
+    return "Keep Kotidam's data inside your own user folder: start it without --home."
+
+
 def check_private(path: Path) -> None:
     """Fail if ``path`` is owned by someone else or accessible to group or others.
 
-    On Windows the per-user profile folder is already private, and POSIX mode
-    bits do not exist, so the check is skipped there.
+    Windows has no such permission bits. There, Windows itself keeps each
+    person's user folder private, so the check is that the path is inside it.
+    Kotidam does not read or change Windows access lists.
     """
     if os.name != "posix":
+        profile = os.environ.get("USERPROFILE") or str(Path.home())
+        if not inside_windows_profile(os.path.realpath(path), os.path.realpath(profile)):
+            raise InsecurePermissions(
+                f"{path} is outside your user folder ({profile}), so Kotidam cannot tell "
+                "whether other people on this computer can read it. " + privacy_fix(path)
+            )
         return
     info = path.stat()
     if info.st_uid != os.getuid():
@@ -62,13 +93,14 @@ def check_private(path: Path) -> None:
     if stat.S_IMODE(info.st_mode) & 0o077:
         raise InsecurePermissions(
             f"{path} is accessible to other users (mode {stat.S_IMODE(info.st_mode):o}). "
-            f"Fix with: chmod {'700' if path.is_dir() else '600'} '{path}'"
+            f"Fix with: {privacy_fix(path)}"
         )
 
 
 def write_private_file(path: Path, data: bytes) -> None:
     """Write a file that is owner-only from the moment it is created."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, PRIVATE_FILE_MODE)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(path, flags, PRIVATE_FILE_MODE)
     with os.fdopen(descriptor, "wb") as handle:
         handle.write(data)
     if os.name == "posix":

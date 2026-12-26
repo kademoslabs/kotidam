@@ -151,3 +151,35 @@ def test_restore_refuses_a_file_that_is_not_a_kotidam_database(tmp_path: Path) -
         with pytest.raises(MigrationError):
             restore_database(bad, database)
     assert schema_version(connect(database)) == 3
+
+
+# --- Windows: privacy comes from the user folder, not from permission bits ----------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "inside"),
+    [
+        (r"C:\Users\ana\AppData\Local\kotidam", True),
+        (r"c:\users\ANA\appdata\local\kotidam\run", True),
+        ("C:/Users/ana/AppData/Local/kotidam", True),
+        (r"C:\Users\ana", True),
+        (r"C:\Users\anabel\kotidam", False),
+        (r"C:\Users\ana\..\bo\kotidam", False),
+        (r"C:\Users\Public\kotidam", False),
+        (r"D:\kotidam", False),
+        (r"\\server\share\kotidam", False),
+        (r"C:\kotidam", False),
+        ("kotidam", False),
+    ],
+)
+def test_windows_data_folder_must_be_inside_the_user_folder(path: str, inside: bool) -> None:
+    assert paths.inside_windows_profile(path, r"C:\Users\ana") is inside
+    assert paths.inside_windows_profile(path, "") is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_on_windows_a_folder_outside_the_user_folder_is_refused(tmp_path: Path) -> None:
+    paths.check_private(paths.ensure_private_dir(tmp_path / "home"))
+    outside = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Temp" / "kotidam-test"
+    with pytest.raises(paths.InsecurePermissions, match="outside your user folder"):
+        paths.check_private(outside)

@@ -63,7 +63,12 @@ def _prepared(args: argparse.Namespace) -> tuple[runtime.Home, sqlite3.Connectio
 
 def _port_is_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name == "posix":
+            # Lets a port be reused straight after a restart. On Windows the same option
+            # would let us "bind" a port another program is using, so it is left off there.
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        elif hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         try:
             probe.bind((security.DEFAULT_HOST, port))
         except OSError:
@@ -163,6 +168,8 @@ def cmd_stop(args: argparse.Namespace) -> int:
         _say("Kotidam is not running.")
         return 0
     # The instance id was confirmed over HTTP, so this pid is our own server.
+    # On Windows this ends the process at once rather than asking it to finish; the
+    # database is built to survive that, and the leftover files are cleared below.
     os.kill(record["pid"], signal.SIGTERM)
     for _ in range(50):
         if runtime.health(record["port"], timeout=0.5) is None:
@@ -639,8 +646,23 @@ _EXPECTED = (
 )
 
 
+def _use_utf8_output() -> None:
+    """Print in UTF-8 everywhere.
+
+    When output is sent to a file or another program on Windows, Python would
+    otherwise use an older encoding that cannot represent every character in
+    the standards, and an export would stop halfway with an error.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            with contextlib.suppress(ValueError, OSError):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line. Returns the process exit code."""
+    _use_utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "handler", None):

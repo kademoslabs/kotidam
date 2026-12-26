@@ -22,7 +22,9 @@ def check_folder(text: str, kotidam_home: Path) -> Path:
         raise projects.Invalid("give the full path of the folder that holds the source code")
     path = Path(text).expanduser()
     if not path.is_absolute():
-        raise projects.Invalid("give the full path, starting from the top (for example /home/…)")
+        raise projects.Invalid(
+            "give the full path, starting from the top (for example /home/you/my-app)"
+        )
     try:
         real = path.resolve(strict=True)
     except OSError:

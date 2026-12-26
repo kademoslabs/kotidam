@@ -16,7 +16,7 @@ uv run kotidam start
 
 `uv sync` downloads Kotidam's dependencies once. After that, nothing needs the internet.
 
-Tested on Linux (including WSL2). macOS and Windows are expected to work but have not been verified yet.
+Tested on Linux (including WSL2). macOS and Windows are written to work for everything except running scanners (import their results instead), but this has not yet been confirmed on real machines. On Windows, keep Kotidam's data in its default place inside your user folder.
 
 ## First use
 
