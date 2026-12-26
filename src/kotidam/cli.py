@@ -1,0 +1,506 @@
+"""The ``kotidam`` command.
+
+``kotidam start`` is the only command a new user needs: it prepares the data
+folder on first use, starts the local server and opens the browser.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import os
+import shutil
+import signal
+import socket
+import sqlite3
+import sys
+import time
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+import kotidam
+from kotidam import paths, runtime
+from kotidam.core import design, design_exchange, exchange, guidance, projects, sample, settings
+from kotidam.core.catalogue_store import CatalogueConflict
+from kotidam.standards import ManifestError
+from kotidam.storage import MigrationError, backup_database, restore_database
+from kotidam.web import security
+
+
+class CliError(Exception):
+    """A problem to show the user as one plain sentence."""
+
+
+def _say(text: str = "") -> None:
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
+
+
+def _home(args: argparse.Namespace) -> Path | None:
+    return Path(args.home).expanduser() if args.home else None
+
+
+def _prepared(args: argparse.Namespace) -> tuple[runtime.Home, sqlite3.Connection]:
+    home, connection, notes = runtime.prepare(_home(args))
+    for note in notes:
+        _say(note)
+    return home, connection
+
+
+def _port_is_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((security.DEFAULT_HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def _find_project(connection: sqlite3.Connection, wanted: str) -> str:
+    """Resolve a project by id, or by name when exactly one project has that name."""
+    matches = [
+        p["id"]
+        for p in projects.list_projects(connection)
+        if p["id"] == wanted or p["name"].casefold() == wanted.casefold()
+    ]
+    if len(matches) != 1:
+        raise CliError(
+            f"No single project matches '{wanted}'. Run 'kotidam projects' to see names and ids."
+        )
+    return str(matches[0])
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    home, connection = _prepared(args)
+    if args.sample:
+        project = sample.create_sample_project(connection)
+        _say(f"Created the sample project '{project['name']}'")
+    connection.close()
+    _say(f"Kotidam is ready. Data folder: {home.root}")
+    _say("Next: kotidam start")
+    return 0
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from kotidam.web.app import AppConfig, create_app
+
+    host = security.require_loopback(args.host)
+    home, connection = _prepared(args)
+    connection.close()
+    existing = runtime.running_server(home)
+    if existing:
+        raise CliError(
+            f"Kotidam is already running on port {existing['port']}. "
+            "Run 'kotidam open' for a new sign-in link, or 'kotidam stop' to stop it."
+        )
+    if not _port_is_free(args.port):
+        raise CliError(
+            f"Port {args.port} is in use by another program. "
+            f"Try another: kotidam start --port {args.port + 1}"
+        )
+    runtime.clear_server(home)
+    config = AppConfig(database=home.database, run_dir=home.run_dir, port=args.port)
+    app = create_app(config)
+    runtime.write_server(home, args.port, config.instance_id)
+    url = runtime.sign_in_url(home, args.port)
+    _say(f"Kotidam {kotidam.__version__} is running on this computer only.")
+    _say()
+    _say("Open this link in your browser (it works once, for the next 5 minutes):")
+    _say(f"  {url}")
+    _say()
+    _say("Press Ctrl+C to stop.")
+    if not args.no_browser:
+        runtime.open_browser(home, url)
+    try:
+        uvicorn.run(
+            app,
+            host=host,
+            port=args.port,
+            access_log=False,
+            server_header=False,
+            log_level="warning",
+        )
+    finally:
+        runtime.clear_server(home)
+    return 0
+
+
+def cmd_open(args: argparse.Namespace) -> int:
+    home = runtime.Home(_home(args) or paths.default_home())
+    record = runtime.running_server(home)
+    if record is None:
+        raise CliError("Kotidam is not running. Start it with 'kotidam start'.")
+    url = runtime.sign_in_url(home, record["port"])
+    _say("Open this link in your browser (it works once, for the next 5 minutes):")
+    _say(f"  {url}")
+    if not args.no_browser:
+        runtime.open_browser(home, url)
+    return 0
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    home = runtime.Home(_home(args) or paths.default_home())
+    record = runtime.running_server(home)
+    if record is None:
+        runtime.clear_server(home)
+        _say("Kotidam is not running.")
+        return 0
+    # The instance id was confirmed over HTTP, so this pid is our own server.
+    os.kill(record["pid"], signal.SIGTERM)
+    for _ in range(50):
+        if runtime.health(record["port"], timeout=0.5) is None:
+            break
+        time.sleep(0.1)
+    else:
+        raise CliError(f"The server (process {record['pid']}) did not stop.")
+    runtime.clear_server(home)
+    _say("Kotidam has stopped. Everyone is signed out.")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    checks = runtime.diagnose(_home(args))
+    for check in checks:
+        _say(f"[{'ok' if check.ok else 'PROBLEM'}] {check.name}: {check.detail}")
+        if not check.ok and check.fix:
+            _say(f"         Fix: {check.fix}")
+    home = runtime.Home(_home(args) or paths.default_home())
+    if home.database.exists():
+        with contextlib.suppress(sqlite3.Error):
+            connection = sqlite3.connect(f"file:{home.database}?mode=ro", uri=True)
+            connection.row_factory = sqlite3.Row
+            try:
+                from kotidam.web.app import adapter_from_settings
+
+                status = adapter_from_settings(connection).status()
+            finally:
+                connection.close()
+            state = "ok" if (status.ready or not status.enabled) else "PROBLEM"
+            _say(f"[{state}] AI assistant: {status.detail}")
+    _say()
+    _say("This report was produced on your computer and sent nowhere.")
+    return 0 if all(check.ok for check in checks) else 1
+
+
+def cmd_projects(args: argparse.Namespace) -> int:
+    _, connection = _prepared(args)
+    listing = projects.list_projects(connection)
+    connection.close()
+    if not listing:
+        _say("No projects yet. Run 'kotidam start' and create one in the browser.")
+    for project in listing:
+        counts = project["summary"]["applicability"]
+        _say(
+            f"{project['id']}  {project['name']}  (level {project['target_level']}; "
+            f"{counts['applicable']} apply, {counts['unknown']} to decide)"
+        )
+    return 0
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    _, connection = _prepared(args)
+    try:
+        project_id = _find_project(connection, args.project)
+        if args.format == "json":
+            text = exchange.dumps(exchange.export_json(connection, project_id))
+        else:
+            text = exchange.export_markdown(connection, project_id)
+    finally:
+        connection.close()
+    if args.output:
+        target = Path(args.output).expanduser()
+        if target.exists() and not args.force:
+            raise CliError(f"{target} already exists. Add --force to replace it.")
+        paths.write_private_file(target, text.encode("utf-8"))
+        _say(f"Wrote {target}")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    source = Path(args.file).expanduser()
+    if not source.is_file():
+        raise CliError(f"{source} is not a file.")
+    if source.stat().st_size > exchange.MAX_IMPORT_BYTES:
+        raise CliError("That file is too large to be a Kotidam export.")
+    _, connection = _prepared(args)
+    try:
+        project = exchange.import_json(connection, source.read_bytes())
+    finally:
+        connection.close()
+    _say(f"Imported '{project['name']}' as a new project ({project['id']}).")
+    return 0
+
+
+def _find_design(connection: sqlite3.Connection, project_id: str, wanted: str) -> str:
+    """Resolve a design by id, or by name when exactly one design in the project has that name."""
+    matches = [
+        d["id"]
+        for d in design.list_designs(connection, project_id)
+        if d["id"] == wanted or d["name"].casefold() == wanted.casefold()
+    ]
+    if len(matches) != 1:
+        raise CliError(
+            f"No single design matches '{wanted}'. Run 'kotidam design list PROJECT' to see them."
+        )
+    return str(matches[0])
+
+
+def cmd_design(args: argparse.Namespace) -> int:
+    text = None
+    if args.design_command == "import":
+        source = Path(args.file).expanduser()
+        if not source.is_file():
+            raise CliError(f"{source} is not a file.")
+        if source.stat().st_size > design.MAX_DESIGN_BYTES:
+            raise CliError("That file is too large to be a Kotidam design.")
+    _, connection = _prepared(args)
+    try:
+        project_id = _find_project(connection, args.project)
+        if args.design_command == "list":
+            listing = design.list_designs(connection, project_id)
+            if not listing:
+                _say("No designs yet. Run 'kotidam start' and draw one in the browser.")
+            for item in listing:
+                _say(
+                    f"{item['id']}  {item['name']}  ({item['threats']} threats; "
+                    f"{item['open_threats']} to review, {item['stale_threats']} need another look)"
+                )
+        elif args.design_command == "import":
+            try:
+                result = design_exchange.import_json(connection, project_id, source.read_bytes())
+            except design.DesignInvalid as exc:
+                raise CliError(f"That file was not imported: {exc}") from exc
+            created = result["design"]
+            _say(f"Imported '{created['name']}' as a new design ({created['id']}).")
+            for note in result["not_imported"]:
+                _say(note)
+        else:
+            design_id = _find_design(connection, project_id, args.design)
+            if args.format == "json":
+                text = exchange.dumps(
+                    design_exchange.export_json(connection, project_id, design_id)
+                )
+            else:
+                text = design_exchange.export_markdown(connection, project_id, design_id)
+    finally:
+        connection.close()
+    if text is not None:
+        if args.output:
+            target = Path(args.output).expanduser()
+            if target.exists() and not args.force:
+                raise CliError(f"{target} already exists. Add --force to replace it.")
+            paths.write_private_file(target, text.encode("utf-8"))
+            _say(f"Wrote {target}")
+        else:
+            sys.stdout.write(text)
+    return 0
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    home, connection = _prepared(args)
+    if args.file:
+        target = Path(args.file).expanduser()
+    else:
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        target = home.backups / f"kotidam-{stamp}.sqlite3"
+    try:
+        backup_database(connection, target)
+    finally:
+        connection.close()
+    _say(f"Backup written to {target}")
+    _say("It contains all your projects. Keep it somewhere only you can read.")
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    home = runtime.Home(_home(args) or paths.default_home())
+    if runtime.running_server(home):
+        raise CliError("Stop Kotidam first: kotidam stop")
+    source = Path(args.file).expanduser()
+    if not source.is_file():
+        raise CliError(f"{source} is not a file.")
+    for directory in (home.root, home.run_dir, home.backups):
+        paths.ensure_private_dir(directory)
+    previous = restore_database(source, home.database)
+    _say(f"Restored from {source}")
+    if previous.exists():
+        _say(f"The data that was replaced is kept at {previous}")
+    return 0
+
+
+def cmd_pack(args: argparse.Namespace) -> int:
+    _, connection = _prepared(args)
+    try:
+        if args.pack_command == "list":
+            for pack in guidance.list_packs(connection):
+                _say(
+                    f"{pack['id']} {pack['version']}  {pack['title']}  "
+                    f"({pack['entries']} entries, {pack['licence']}, from {pack['source']})"
+                )
+        elif args.pack_command == "import":
+            result = guidance.import_pack(connection, Path(args.file).expanduser())
+            state = "installed" if result["changed"] else "already installed"
+            _say(f"{result['id']} {result['version']} {state} ({result['entries']} entries).")
+        else:
+            removed = guidance.remove_pack(connection, args.id)
+            _say(f"Removed {args.id} and its {removed} guidance entries.")
+    finally:
+        connection.close()
+    return 0
+
+
+def cmd_ai(args: argparse.Namespace) -> int:
+    from kotidam.ai.ollama import OllamaAdapter, valid_model_name
+    from kotidam.web.app import adapter_from_settings
+
+    _, connection = _prepared(args)
+    try:
+        if args.ai_command == "enable":
+            if not valid_model_name(args.model):
+                raise CliError(
+                    f"'{args.model}' is not a model that runs on this computer. "
+                    "Cloud models are not supported."
+                )
+            status = OllamaAdapter(args.model, args.port).status()
+            if not status.ready:
+                raise CliError(status.detail)
+            settings.put(connection, settings.AI_MODEL, args.model)
+            settings.put(connection, settings.AI_PORT, str(args.port))
+            settings.put(connection, settings.AI_ENABLED, "true")
+            _say(f"The AI assistant is on, using the local model {args.model}.")
+            _say("It explains requirements. It never decides anything for you.")
+        elif args.ai_command == "disable":
+            settings.put(connection, settings.AI_ENABLED, "false")
+            _say("The AI assistant is off.")
+        else:
+            _say(adapter_from_settings(connection).status().detail)
+    finally:
+        connection.close()
+    return 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    home = runtime.Home(_home(args) or paths.default_home())
+    if not home.root.exists():
+        _say("There is no Kotidam data to delete.")
+        return 0
+    if runtime.running_server(home):
+        raise CliError("Stop Kotidam first: kotidam stop")
+    if not home.database.exists():
+        raise CliError(f"{home.root} does not look like a Kotidam data folder; nothing deleted.")
+    if not args.yes:
+        _say(f"This deletes every project, backup and setting in {home.root}.")
+        if input("Type 'delete' to continue: ").strip() != "delete":
+            _say("Nothing was deleted.")
+            return 1
+    shutil.rmtree(home.root)
+    _say(f"Deleted {home.root}. To remove the program itself: uv tool uninstall kotidam")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="kotidam",
+        description="A private, local-first application security workspace.",
+        epilog="New here? Just run: kotidam start",
+    )
+    parser.add_argument("--version", action="version", version=f"kotidam {kotidam.__version__}")
+    parser.add_argument("--home", help="data folder to use (default: your private app-data folder)")
+    commands = parser.add_subparsers(dest="command", metavar="command")
+
+    def add(
+        name: str, handler: Callable[[argparse.Namespace], int], text: str
+    ) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=text, description=text)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    start = add("start", cmd_start, "Start Kotidam and open it in your browser")
+    start.add_argument("--port", type=int, default=security.DEFAULT_PORT)
+    start.add_argument("--host", default=security.DEFAULT_HOST, help=argparse.SUPPRESS)
+    start.add_argument("--no-browser", action="store_true", help="only print the sign-in link")
+    opener = add("open", cmd_open, "Get a new sign-in link for the running server")
+    opener.add_argument("--no-browser", action="store_true", help="only print the sign-in link")
+    add("stop", cmd_stop, "Stop the running server")
+    add("doctor", cmd_doctor, "Check that everything is set up correctly")
+    init = add("init", cmd_init, "Prepare the data folder without starting the server")
+    init.add_argument("--sample", action="store_true", help="also create the sample project")
+    add("projects", cmd_projects, "List your projects")
+    export = add("export", cmd_export, "Export a project's requirements record")
+    export.add_argument("project", help="project name or id")
+    export.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    export.add_argument("--output", "-o", help="file to write (default: print)")
+    export.add_argument("--force", action="store_true", help="replace an existing file")
+    importer = add("import", cmd_import, "Create a project from an exported JSON file")
+    importer.add_argument("file")
+    designs = add("design", cmd_design, "List, export or import a project's designs")
+    design_commands = designs.add_subparsers(dest="design_command", required=True)
+    design_list = design_commands.add_parser("list", help="show a project's designs")
+    design_list.add_argument("project", help="project name or id")
+    design_export = design_commands.add_parser("export", help="write a design and its threats")
+    design_export.add_argument("project", help="project name or id")
+    design_export.add_argument("design", help="design name or id")
+    design_export.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    design_export.add_argument("--output", "-o", help="file to write (default: print)")
+    design_export.add_argument("--force", action="store_true", help="replace an existing file")
+    design_import = design_commands.add_parser("import", help="add a design from a JSON file")
+    design_import.add_argument("project", help="project name or id")
+    design_import.add_argument("file")
+    backup = add("backup", cmd_backup, "Save a copy of all your data")
+    backup.add_argument("file", nargs="?", help="where to write it (default: the backups folder)")
+    restore = add("restore", cmd_restore, "Replace your data with a backup")
+    restore.add_argument("file")
+    pack = add("pack", cmd_pack, "Manage plain-language guidance packs")
+    pack_commands = pack.add_subparsers(dest="pack_command", required=True)
+    pack_commands.add_parser("list", help="show installed packs")
+    pack_import = pack_commands.add_parser("import", help="install a pack from a local file")
+    pack_import.add_argument("file")
+    pack_remove = pack_commands.add_parser("remove", help="remove a pack and its guidance")
+    pack_remove.add_argument("id")
+    ai = add("ai", cmd_ai, "Switch the optional local AI assistant on or off")
+    ai_commands = ai.add_subparsers(dest="ai_command", required=True)
+    ai_commands.add_parser("status", help="show whether the assistant can be used")
+    ai_enable = ai_commands.add_parser("enable", help="use a model already installed in Ollama")
+    ai_enable.add_argument("--model", required=True, help="a name shown by 'ollama list'")
+    ai_enable.add_argument("--port", type=int, default=settings.DEFAULT_AI_PORT)
+    ai_commands.add_parser("disable", help="switch the assistant off")
+    uninstall = add("uninstall", cmd_uninstall, "Delete all Kotidam data from this computer")
+    uninstall.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    return parser
+
+
+_EXPECTED = (
+    CliError,
+    security.NonLoopbackBind,
+    paths.InsecurePermissions,
+    MigrationError,
+    ManifestError,
+    CatalogueConflict,
+    projects.NotFound,
+    projects.Invalid,
+    exchange.ImportRejected,
+    guidance.PackError,
+    FileExistsError,
+)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the command line. Returns the process exit code."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, "handler", None):
+        parser.print_help()
+        return 0
+    try:
+        return int(args.handler(args))
+    except _EXPECTED as exc:
+        sys.stderr.write(f"kotidam: {exc}\n")
+        return 2
+    except KeyboardInterrupt:
+        return 130

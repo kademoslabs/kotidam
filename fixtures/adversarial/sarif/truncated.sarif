@@ -1,0 +1,7 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {"driver": {"name": "fixture-scanner"}},
+      "results": [
+        {"ruleId": "FX001", "message": {"text": "cut off mid

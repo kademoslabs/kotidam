@@ -1,0 +1,71 @@
+# Dependency and licence register
+
+Every dependency needs a reason to exist. This register records what each one is for, its licence and whether it talks to the network. It is reviewed before each release against `uv.lock`.
+
+Last reviewed: 26 December 2026. `uv audit` reported no known vulnerabilities in the locked set.
+
+## Dependency budget
+
+- A runtime dependency is added only when writing the code ourselves would be riskier or clearly more work than maintaining the dependency.
+- Each addition is reviewed for licence, maintenance, transitive dependencies, telemetry and update checks.
+- Versions are locked in `uv.lock` with hashes. Updates arrive through reviewed pull requests after a seven-day cool-down.
+- **Remediation time frames** for a dependency with a publicly known vulnerability that affects Kotidam: critical or high within 7 days, medium within 30 days, low at the next release.
+
+## Runtime (shipped with the package)
+
+| Package | Purpose | Licence | Network behaviour |
+|---|---|---|---|
+| PyYAML | Read the control matrix files, using the safe loader only | MIT | None |
+| FastAPI (with Starlette, Pydantic, pydantic_core, annotated-types, annotated-doc, typing-inspection) | Web framework for the local API; Pydantic validates every request body and import file | MIT; BSD-3-Clause (Starlette) | Listens only where told to. No outbound connection observed in the egress tests |
+| opentelemetry-api | Pulled in by FastAPI. Defines tracing interfaces only; with no exporter installed it records and sends nothing | Apache-2.0 | None observed. **To watch:** an exporter package must never be added |
+| uvicorn (with click, h11) | Runs the web application | BSD-3-Clause; MIT (h11) | Listens on the loopback address given |
+
+## Development only (never shipped)
+
+| Package | Purpose | Licence | Network behaviour |
+|---|---|---|---|
+| ruff | Formatting and linting, including security lint rules | MIT | None |
+| mypy (with mypy_extensions, pathspec, librt, ast_serialize, typing_extensions) | Static type checking | MIT; MPL-2.0 (pathspec); PSF-2.0 (typing_extensions) | None |
+| pytest (with pluggy, iniconfig, packaging, Pygments) | Test runner | MIT; Apache-2.0 or BSD-2-Clause (packaging); BSD-2-Clause (Pygments) | None |
+| types-PyYAML | Type information for PyYAML | Apache-2.0 | None |
+| httpx (with httpcore, anyio, certifi, idna) | Test client | BSD-3-Clause; MIT (anyio); MPL-2.0 (certifi) | Used in-process by tests only |
+| hatchling | Builds the package | MIT | None |
+
+The browser UI has **no** JavaScript dependencies (see ADR-011).
+
+## External tools (not Python dependencies)
+
+| Tool | Version | Purpose | Licence | Notes |
+|---|---|---|---|---|
+| uv | 0.14.0 | Python and dependency management | Apache-2.0 or MIT | Network use at install time only. In CI it is downloaded and verified by SHA-256 |
+| Ollama | user-installed, optional | Runs a local language model if the user switches the assistant on | MIT | Never installed, started or updated by Kotidam. Contacted on `127.0.0.1` only; Kotidam never asks it to download a model |
+| Gitleaks | 8.30.1 | Secret scanning in CI | MIT | Downloaded in CI and verified by SHA-256 |
+| CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs, contexts or project secrets. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
+
+## Standards content
+
+| Content | Version | Licence |
+|---|---|---|
+| OWASP ASVS | 5.0.0 | CC BY-SA 4.0 |
+| OWASP AISVS | 1.01 | CC BY-SA 4.0 |
+
+See [`standards/README.md`](../standards/README.md).
+
+## Candidates reviewed but not yet adopted
+
+Licences as declared on each project's repository on 26 December 2026. None of these is bundled or redistributed. Each needs its own review before adoption.
+
+| Project | Possible use | Licence | Note |
+|---|---|---|---|
+| Semgrep CE (engine) | Static analysis, M3 | LGPL-2.1 | Invoked as a separate program, not linked |
+| Semgrep community rules | Rule packs, M3 | Custom rules licence | **Redistribution terms must be reviewed before any rule is bundled** |
+| Trivy | Dependency scanning and SBOM, M3 | Apache-2.0 | Vulnerability database is downloaded separately |
+| Gitleaks | Secret detection, M3 | MIT | |
+| Ollama | Local model runtime, M1 | MIT | Model weights each carry their own licence |
+| llama.cpp | Alternative local model runtime | MIT | |
+| OWASP Threat Dragon | Threat modelling reference, M2 | Apache-2.0 | |
+| OWASP pytm | Threat modelling as code, M2 | Not machine-detected; check the repository | |
+| DefectDojo | Finding import and deduplication reference, M3–M4 | BSD-3-Clause | |
+| OWASP SecurityRAT | Requirements automation reference | Not machine-detected; check the repository | Last pushed August 2025 |
+| OWASP Secure Coding Dojo | Education content reference, M5 | Apache-2.0 | |
+| OWASP Cheat Sheet Series | Education content, M5 | CC BY-SA 4.0 | Same share-alike handling as the standards |

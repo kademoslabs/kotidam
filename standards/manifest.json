@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "retrieved": "2026-12-26",
+  "standards": [
+    {
+      "id": "asvs",
+      "name": "OWASP Application Security Verification Standard",
+      "version": "5.0.0",
+      "licence": "CC-BY-SA-4.0",
+      "source": "https://github.com/OWASP/ASVS",
+      "tag": "v5.0.0_release",
+      "download": "https://github.com/OWASP/ASVS/releases/download/v5.0.0_release/OWASP_Application_Security_Verification_Standard_5.0.0_en.json",
+      "expected": {
+        "requirements": 345,
+        "by_level": {
+          "1": 70,
+          "2": 183,
+          "3": 92
+        }
+      },
+      "files": [
+        {
+          "path": "asvs/5.0.0/OWASP_Application_Security_Verification_Standard_5.0.0_en.json",
+          "sha256": "bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35"
+        }
+      ]
+    },
+    {
+      "id": "aisvs",
+      "name": "OWASP Artificial Intelligence Security Verification Standard",
+      "version": "1.01",
+      "licence": "CC-BY-SA-4.0",
+      "source": "https://github.com/OWASP/AISVS",
+      "tag": "v1.01",
+      "commit": "3ae3af45c363467b8ad823ef79219236e67ca22f",
+      "download": "https://github.com/OWASP/AISVS/tree/v1.01/1.01/en",
+      "expected": {
+        "requirements": 213,
+        "by_level": {
+          "1": 57,
+          "2": 110,
+          "3": 46
+        },
+        "removed": [
+          "C10.2.6"
+        ],
+        "appendix_c": 69
+      },
+      "files": [
+        {
+          "path": "aisvs/1.01/0x10-C01-Training-Data-Integrity-and-Traceability.md",
+          "sha256": "e64d06d2e7c8369abf81398c3328d807f2783323742ec8e1f14b0c113ad45c31"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C02-Input-Validation.md",
+          "sha256": "052da432dfac079753c21d0ac4759c8c726895d4d7d1dbfd32a422233d820267"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C03-Model-Lifecycle-Management.md",
+          "sha256": "42c1c85db8647916aefe1e0dbd7519f521afc6560fe36f04f33e9c571e04d245"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C04-Infrastructure.md",
+          "sha256": "7392bc02a5562bdb80be84300150338ccb0fa1322d578d40ec555ff92e9fef39"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C05-Access-Control-and-Identity.md",
+          "sha256": "db9d91763d3334434c0d3311b4ac850f6d14b7d445bb7c93106b9d72740c892c"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C06-Supply-Chain.md",
+          "sha256": "0be1968583b0fbce23718358a0e4a3ba305e80f875e380dd5cad00e63c6123cd"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C07-Model-Behavior.md",
+          "sha256": "53f85b0a8a5b8f80c768a89f8534b340ed87f1ddc2149d1b7e31a79ee08eb4cd"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C08-Memory-Embeddings-and-Vector-Database.md",
+          "sha256": "c96b723e9f97906285634fe1934d29985c06013eaa23a7245bf7534a76b1e22d"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C09-Orchestration-and-Agentic-Action.md",
+          "sha256": "3fb06db96906119bbb6a49a5374859c996ac92ede411696a1331d062f04b5dbe"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C10-MCP-Security.md",
+          "sha256": "7f272d79c7944515196b6f4059fb0851cc645b8ca2f4e959ee972214df351f62"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C11-Adversarial-Robustness.md",
+          "sha256": "19440eb4595e63e6104fe645e1ace583088417f79406ff059f8d5fbacbe0273c"
+        },
+        {
+          "path": "aisvs/1.01/0x10-C12-Monitoring-and-Logging.md",
+          "sha256": "34af7c7decb16a20a45f6613907670d4a5f21cd6f3f64756c4900134c8dcb143"
+        },
+        {
+          "path": "aisvs/1.01/0x92-Appendix-C_AI_for_Code_Generation.md",
+          "sha256": "4ac26aee7c578f38d00562be683e107dd87a4845d11543f4eb9368d57be6dff0"
+        }
+      ]
+    }
+  ]
+}

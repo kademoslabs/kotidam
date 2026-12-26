@@ -1,1 +1,13 @@
+# Private working notes (milestone plans, explanation.md)
 .docs/
+
+# Python virtual environments — all work happens inside .venv
+.venv/
+venv/
+
+# Python build and cache output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

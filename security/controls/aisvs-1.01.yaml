@@ -1,0 +1,94 @@
+# Kotidam's own control matrix for OWASP AISVS 1.01 (chapters C1 to C12).
+#
+# Scope: the local single-user profile with the optional local model.
+# Kotidam uses third-party open-weight models through a local runtime. It does
+# not train or fine-tune models, and the model is given no tools.
+#
+# AISVS level 2 is applied together with ASVS level 2 (see asvs-5.0.0.yaml).
+#
+# Status: PROPOSED. Needs review by a security reviewer.
+# Requirements with no entry under `verification` are `not_assessed`.
+# This file makes no compliance claim.
+standard: aisvs
+version: "1.01"
+target_level: 2
+profile: local-single-user
+review_status: proposed
+
+sections:
+  C1.1: {applicability: not_applicable, rationale: "Kotidam does not train or fine-tune models and holds no training data."}
+  C1.2: {applicability: not_applicable, rationale: "Kotidam does not label or annotate training data."}
+  C1.3: {applicability: not_applicable, rationale: "Kotidam does not train or fine-tune models and holds no training data."}
+  C2.1: {applicability: applicable, milestone: M1, rationale: "Repository content, scanner output and retrieved documents reach the model and can carry injected instructions."}
+  C2.2: {applicability: unknown, milestone: M1, rationale: "Whether harmful-content classification of prompts is proportionate for a single-user local tool is to be decided with the threat model in M1."}
+  C3.1: {applicability: applicable, milestone: M1, rationale: "Only approved models, recorded with origin and digest, may be loaded."}
+  C3.2: {applicability: applicable, milestone: M1, rationale: "Each candidate model, in the quantised form actually used, is evaluated before approval."}
+  C3.3: {applicability: not_applicable, rationale: "Kotidam does not operate a model serving deployment with rollouts; the user installs one local model."}
+  C3.4: {applicability: not_applicable, rationale: "There are no training environments and no separate deployment environments; a local install is a single environment."}
+  C3.5: {applicability: not_applicable, rationale: "Kotidam does not fine-tune models."}
+  C4.1: {applicability: applicable, milestone: M1, rationale: "The model runs in a separate local runtime process and only data-only weight formats are accepted."}
+  C4.2: {applicability: not_applicable, rationale: "Accelerator firmware on the user's workstation is outside the project's control."}
+  C4.3: {applicability: not_applicable, rationale: "There is no central infrastructure and no fleet of edge devices."}
+  C5.2: {applicability: applicable, milestone: M1, rationale: "Retrieval and model context are restricted to the current project by the application, not by the model."}
+  C5.3: {applicability: not_applicable, rationale: "The local profile serves one user. Applies to a future team profile."}
+  C6.1: {applicability: applicable, milestone: M1, rationale: "Models come from approved sources, are verified by digest and pass acceptance tests before approval."}
+  C6.2: {applicability: applicable, milestone: M6, rationale: "An inventory of approved models and their components is kept and shipped with releases."}
+  C7.1: {applicability: applicable, milestone: M1, rationale: "Model output is validated against a strict schema and bounded in length; an unreadable answer never causes an action."}
+  C7.2: {applicability: applicable, milestone: M1, rationale: "Answers that cannot be grounded in the catalogue are replaced by an abstention."}
+  C7.3: {applicability: applicable, milestone: M1, rationale: "Model output must not leak the system prompt or trigger outbound requests when rendered."}
+  C7.4: {applicability: applicable, milestone: M1, rationale: "Citations are taken from retrieval metadata and every cited requirement identifier is resolved against the catalogue."}
+  C8.1: {applicability: applicable, milestone: M1, rationale: "The retrieval index is scoped by project and its provenance tags are immutable."}
+  C8.2: {applicability: applicable, milestone: M1, rationale: "Secrets are removed before indexing, and model output is never written into the trusted knowledge base."}
+  C8.3: {applicability: applicable, milestone: M1, rationale: "Knowledge packs can be removed together with their derived records."}
+  C9.1: {applicability: applicable, milestone: M1, rationale: "Model calls have token and time budgets; from M3 scanner runs have resource limits."}
+  C9.2: {applicability: applicable, milestone: M4, rationale: "The model cannot perform any action; every security-relevant decision needs explicit human approval."}
+  C9.3: {applicability: applicable, milestone: M3, rationale: "Scanners run through a broker with fixed manifests, schema-validated output and isolation from model output."}
+  C9.4: {applicability: not_applicable, rationale: "There are no autonomous agents acting as principals; the model produces suggestions only, recorded in model-run records."}
+  C9.5: {applicability: applicable, milestone: M1, rationale: "Access decisions are made by application logic and never by the model, and no secret enters model context."}
+  C9.6: {applicability: applicable, milestone: M1, rationale: "AI can be switched off at any time and all core workflows continue without it."}
+  C10.1: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
+  C10.2: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
+  C10.3: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
+  C10.4: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
+  C11.1: {applicability: applicable, milestone: M1, rationale: "Approved models are checked against the vendor's safety documentation and an adversarial test suite on every model change."}
+  C11.2: {applicability: not_applicable, rationale: "Kotidam trains no model on sensitive data and exposes no inference endpoint to other principals."}
+  C11.3: {applicability: not_applicable, rationale: "The models are public open-weight models; there is no proprietary model to extract."}
+  C11.4: {applicability: unknown, milestone: M4, rationale: "Whether runtime anomaly detection on inputs is proportionate for a single-user local tool is to be decided with the triage threat model."}
+  C12.1: {applicability: applicable, milestone: M1, rationale: "Every model call is recorded locally with model, prompt template version and retrieval sources."}
+  C12.2: {applicability: applicable, milestone: M4, rationale: "Suspected prompt injection is detected and shown to the user locally; there is no external alerting."}
+  C12.3: {applicability: applicable, milestone: M4, rationale: "Rates of rejected and ungrounded answers are tracked through the evaluation harness."}
+  C12.4: {applicability: applicable, milestone: M4, rationale: "Human approvals and use of the AI off-switch are written to the audit log."}
+  C12.5: {applicability: applicable, milestone: M1, rationale: "Model changes and every ingested knowledge document are recorded with source and time."}
+
+overrides:
+  C2.2.3: {applicability: not_applicable, rationale: "Kotidam accepts text input only; no image, audio or video reaches the model."}
+  C7.3.1: {applicability: unknown, milestone: M1, rationale: "Harmful-content classification of responses: same open question as section C2.2."}
+  C8.2.2: {applicability: not_applicable, rationale: "The baseline uses keyword search and has no vector embeddings (ADR-006). Revisit if embeddings are adopted."}
+  C9.1.3: {applicability: not_applicable, rationale: "There are no multi-agent swarms; the single off-switch is covered by C9.6.1."}
+  C9.2.5: {applicability: not_applicable, rationale: "The model has no ability to modify prompts, tools or configuration."}
+  C9.2.6: {applicability: not_applicable, rationale: "The model plans no actions, so there are no planned high-risk actions to review."}
+  C9.2.7: {applicability: not_applicable, rationale: "The model plans no actions, so there are no planned high-risk actions to review."}
+  C9.5.2: {applicability: not_applicable, rationale: "The model does not act on a user's behalf against other services."}
+  C9.5.5: {applicability: not_applicable, rationale: "There is no delegation between agents."}
+  C9.5.7: {applicability: not_applicable, rationale: "There is no delegation between agents."}
+  C11.1.4: {applicability: unknown, milestone: M1, rationale: "Kotidam cannot harden third-party model weights; whether architectural controls satisfy this requirement needs reviewer judgement."}
+  C11.3.2: {applicability: applicable, milestone: M1, rationale: "Raw model output never leaves the backend unvalidated."}
+  C11.3.5: {applicability: applicable, milestone: M1, rationale: "Sampling parameters are fixed by the application and not taken from the browser."}
+  C12.3.1: {applicability: unknown, milestone: M4, rationale: "Input drift monitoring may not be meaningful for a single local user; to be decided in M4."}
+  C12.4.1: {applicability: not_applicable, rationale: "There are no autonomous action triggers."}
+  C12.5.1: {applicability: not_applicable, rationale: "Kotidam holds no training datasets."}
+  C12.5.2: {applicability: not_applicable, rationale: "Kotidam performs no labelling."}
+
+verification:
+  C7.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded and tests/test_design_web.py::test_malformed_ai_replies_add_nothing - every model reply is validated against a strict schema and rejected otherwise."
+  C7.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded (reply too long) and src/kotidam/ai/ollama.py (response size cap and timeout)."
+  C7.1.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design_web.py::test_malformed_ai_replies_add_nothing (an unreadable reply adds no threat) and tests/test_ai.py::test_untrustworthy_replies_are_discarded (an unreadable answer is replaced by search results). Model output never triggers any other action."

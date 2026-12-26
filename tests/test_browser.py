@@ -1,0 +1,287 @@
+"""The real page in a real browser: the screens a person uses, driven end to end.
+
+Optional. Needs the ``browser`` dependency group and a Chromium build:
+
+    uv run --group browser playwright install chromium
+    uv run --group browser pytest -m browser
+
+``KOTIDAM_BROWSER_PATH`` may name a Chromium executable to use instead.
+``KOTIDAM_REQUIRE_BROWSER=1`` turns "cannot run" into a failure, for CI.
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+import re
+import socket
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.browser
+REQUIRED = os.environ.get("KOTIDAM_REQUIRE_BROWSER") == "1"
+
+
+def _unavailable(reason: str) -> None:
+    if REQUIRED:
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
+class Session:
+    """A running server, one browser page, and a record of what the page did."""
+
+    def __init__(self, page: Any, port: int, new_link: Callable[[], str]) -> None:
+        self.page = page
+        self.origin = f"http://127.0.0.1:{port}"
+        self.new_link = new_link
+        self.errors: list[str] = []
+        self.elsewhere: list[str] = []
+        self.refused: list[int] = []
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        page.on(
+            "request",
+            lambda r: (
+                None
+                if r.url.startswith((self.origin + "/", "blob:"))
+                else self.elsewhere.append(r.url)
+            ),
+        )
+        page.on("response", lambda r: self.refused.append(r.status) if r.status >= 400 else None)
+
+    def sign_in(self) -> None:
+        self.page.goto(self.new_link())
+        self.page.wait_for_selector("text=Start a new project")
+
+
+@pytest.fixture
+def session(tmp_path: Path) -> Iterator[Session]:
+    try:
+        # Loaded by name so that type checking works without the optional group installed.
+        api: Any = importlib.import_module("playwright.sync_api")
+    except ImportError:
+        _unavailable("the optional 'browser' dependency group is not installed")
+    sync_playwright, Error = api.sync_playwright, api.Error
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = int(probe.getsockname()[1])
+    base = [sys.executable, "-m", "kotidam", "--home", str(tmp_path / "data")]
+    server = subprocess.Popen(  # noqa: S603
+        [*base, "start", "--port", str(port), "--no-browser"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    )  # fmt: skip
+    assert server.stdout is not None
+    for line in server.stdout:
+        if "Ctrl+C" in line:
+            break
+
+    def new_link() -> str:
+        out = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
+                             capture_output=True, text=True, check=True).stdout  # fmt: skip
+        found = re.search(rf"http://127\.0\.0\.1:{port}/#code=[\w-]+", out)
+        assert found, out
+        return found.group(0)
+
+    try:
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(
+                    executable_path=os.environ.get("KOTIDAM_BROWSER_PATH") or None
+                )
+            except Error as exc:
+                _unavailable(f"no Chromium to run: {str(exc).splitlines()[0]}")
+            page = browser.new_page(viewport={"width": 1320, "height": 900})
+            page.set_default_timeout(8000)
+            yield Session(page, port, new_link)
+            browser.close()
+    finally:
+        subprocess.run([*base, "stop"], capture_output=True, check=False)  # noqa: S603
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+
+
+def test_requirements_screens_from_sign_in_to_sign_out(session: Session) -> None:
+    page = session.page
+    session.sign_in()
+    assert "#code=" not in page.url, "the one-time code must be erased from the address bar"
+    assert page.evaluate("document.cookie") == ""
+
+    # The questionnaire, start to finish.
+    page.get_by_role("link", name="Start a new project").click()
+    page.locator("#name").fill("Browser test shop")
+    page.get_by_role("button", name="Continue").click()
+    while page.get_by_role("button", name="Continue").count():
+        first_question = page.locator("fieldset").first
+        first_question.get_by_role("radio").first.check()
+        page.get_by_role("button", name="Continue").click()
+        page.wait_for_timeout(50)
+    page.wait_for_selector("text=How thorough should the list be?")
+    page.get_by_role("button", name="Create my requirements list").click()
+    page.wait_for_selector("h2:has-text('Requirements')")
+    assert page.inner_text("h1") == "Browser test shop"
+    assert re.search(r"/#/p/[0-9a-f-]{36}$", page.url)
+
+    # Search.
+    page.locator("#ask").fill("how should passwords be stored?")
+    page.get_by_role("button", name="Search").click()
+    page.wait_for_selector("text=Matching requirements")
+    assert page.locator("[aria-live] .req").count() > 0
+
+    # One requirement: overrule it (a reason is demanded), then record evidence.
+    page.locator("button.req").filter(has_text="v5.0.0-1.2.4").first.click()
+    page.wait_for_selector("text=Does it apply to this project?")
+    assert page.locator("text=In plain language").count() == 1
+    page.locator("#applies").select_option("not_applicable")
+    page.get_by_role("button", name="Save decision").click()
+    page.wait_for_selector("[role=alert]")
+    page.locator("#applies").select_option("applicable")
+    page.locator("#verdict").select_option("pass")
+    page.locator("#evidence").fill("tests/test_queries.py")
+    page.get_by_role("button", name="Save status").click()
+    page.wait_for_selector(".tag.pass")
+    page.get_by_role("button", name=re.compile("Back to the list")).click()
+    page.get_by_role("button", name=re.compile(r"^Met \(1\)")).click()
+    assert page.locator("main > button.req").count() == 1, "search results aside, one is met"
+
+    # Sign out: the session is gone and the old tab cannot read anything.
+    page.get_by_role("button", name="Sign out").click()
+    page.wait_for_selector("text=Open Kotidam from your terminal")
+    assert page.evaluate("sessionStorage.length") == 0
+    page.goto(session.origin + "/#/")
+    page.wait_for_selector("text=Open Kotidam from your terminal")
+
+    assert session.errors == []
+    assert session.elsewhere == []
+    assert session.refused == [422], "only the refused exclusion without a reason"
+
+
+def test_design_editor_and_threat_review(session: Session) -> None:
+    page = session.page
+    session.sign_in()
+    page.get_by_role("button", name="Look at a sample project").click()
+    page.wait_for_selector("text=Design and threats")
+    page.get_by_role("button", name=re.compile("Application with an AI assistant")).click()
+    page.wait_for_selector("svg.diagram g.part")
+    assert page.locator("svg.diagram g.part").count() == 5
+    assert page.locator("svg.diagram g.flow").count() == 7
+    status = page.locator(".savebar [role=status]")
+
+    def position(part: str) -> str:
+        found = page.locator(f'svg.diagram g.part[data-id="{part}"]').get_attribute("transform")
+        assert found
+        return str(found)
+
+    # Keyboard: select an arrow, change a fact; undo brings it back and the page is clean again.
+    page.locator('svg.diagram g.flow[data-id="f-prompt"]').focus()
+    page.keyboard.press("Enter")
+    assert page.inner_text(".editor h3") == "Data flow"
+    encrypted = page.locator(".editor select").nth(2)
+    encrypted.select_option("no")
+    assert "Unsaved changes" in status.inner_text()
+    assert "risky" in (page.locator('g.flow[data-id="f-prompt"]').get_attribute("class") or "")
+    page.get_by_role("button", name="Undo").click()
+    assert "All changes saved" in status.inner_text()
+    assert page.locator(".editor select").nth(2).input_value() == "yes"
+    page.get_by_role("button", name="Redo").click()
+    assert page.locator(".editor select").nth(2).input_value() == "no"
+    page.get_by_role("button", name="Undo").click()
+
+    # Mouse drag and arrow keys move parts; Ctrl+Z undoes; several nudges are one step.
+    start = position("user")
+    box = page.locator('g.part[data-id="user"]').bounding_box()
+    assert box
+    page.mouse.move(box["x"] + 20, box["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 20, box["y"] + 120, steps=5)
+    page.mouse.up()
+    assert position("user") != start
+    app_start = position("app")
+    page.locator('g.part[data-id="app"]').focus()
+    for _ in range(3):
+        page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.getAttribute('data-id')") == "app"
+    page.keyboard.press("Control+z")
+    assert position("app") == app_start
+    page.keyboard.press("Control+z")
+    assert position("user") == start
+    assert "All changes saved" in status.inner_text()
+
+    # Tidy up arranges every part without overlap and can be undone.
+    page.get_by_role("button", name="Tidy up").click()
+    places = [position(p) for p in ("user", "app", "documents", "model", "ticketing")]
+    assert len(set(places)) == 5
+    page.get_by_role("button", name="Undo").click()
+
+    # A name is text, never markup.
+    page.get_by_role("button", name="+ Data store").click()
+    page.locator(".editor input[type=text]").first.fill("Audit <b>log</b>")
+    assert page.locator("g.part.selected text.name").text_content() == "Audit <b>log</b>"
+    assert page.locator("svg.diagram b").count() == 0
+
+    # Leaving with unsaved work asks first; declining keeps the work.
+    design_url = page.url
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.get_by_role("link", name=re.compile("Back to the project")).click()
+    page.wait_for_timeout(200)
+    assert page.url == design_url
+    assert page.locator("g.part.selected text.name").text_content() == "Audit <b>log</b>"
+    page.get_by_role("button", name="Save diagram").click()
+    page.wait_for_selector(".notice[role=status]")
+    assert "new threat" in page.inner_text(".notice[role=status]")
+
+    # Decide a threat: a reason, an owner and a risk are demanded.
+    page.get_by_role("button", name=re.compile("carry instructions")).first.click()
+    page.wait_for_selector("text=Your decision")
+    card = page.locator(".card").first
+    card.locator("select").first.select_option("mitigate")
+    page.get_by_role("button", name="Save decision").click()
+    page.wait_for_selector("[role=alert]")
+    card.locator("textarea").fill("Inputs are screened before they reach the model.")
+    card.locator("input[type=text]").fill("Platform team")
+    card.locator(".risk-fields select").nth(0).select_option("medium")
+    card.locator(".risk-fields select").nth(1).select_option("high")
+    page.get_by_role("button", name="Save decision").click()
+    page.wait_for_selector("text=Overall risk: high")
+
+    # Plain-language help sits beside the requirement; link it and plan a check.
+    row = page.locator(".found", has_text="v1.01-C2.1.3")
+    row.locator("summary").click()
+    assert row.locator("text=Why it matters").is_visible()
+    row.get_by_role("button", name="Link").click()
+    page.wait_for_selector("button:has-text('Unlink')")
+    checks = page.locator(".card", has_text="How will it be checked?")
+    checks.locator("input[type=text]").nth(0).fill("Injection test suite")
+    checks.locator("input[type=text]").nth(1).fill("CI report")
+    page.get_by_role("button", name="Add check").click()
+    page.wait_for_selector("text=Proof expected: CI report")
+
+    # Changing the design re-opens the decision.
+    page.get_by_role("button", name=re.compile("Back to the design")).click()
+    page.locator('g.flow[data-id="f-prompt"]').click(force=True)
+    page.locator(".editor select").nth(3).select_option("no")
+    page.get_by_role("button", name="Save diagram").click()
+    page.wait_for_selector(".notice[role=status]")
+    assert "1 earlier decision needs another look" in page.inner_text(".notice[role=status]")
+    assert "(1)" in page.get_by_role("button", name=re.compile("Need another look")).inner_text()
+
+    # Snapshot, compare, download; leaving a saved page asks nothing.
+    page.get_by_role("button", name="Save a snapshot").click()
+    page.wait_for_selector("text=Snapshot 1")
+    page.get_by_role("button", name="Compare with now").click()
+    page.wait_for_selector("text=nothing has changed")
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download summary as Markdown").click()
+    assert download.value.suggested_filename == "kotidam-design.md"
+    page.get_by_role("link", name=re.compile("Back to the project")).click()
+    page.wait_for_selector("text=1 need another look")
+
+    assert session.errors == []
+    assert session.elsewhere == []
+    assert session.refused == [422], "only the refused decision without a reason"

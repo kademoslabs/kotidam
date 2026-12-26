@@ -1,0 +1,21 @@
+Kotidam
+Copyright 2026 The Kotidam contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository also contains material under other licences:
+
+- standards/ contains unmodified copies of the OWASP Application Security
+  Verification Standard 5.0.0 and the OWASP Artificial Intelligence Security
+  Verification Standard 1.01, copyright the OWASP Foundation and contributors,
+  licensed under Creative Commons Attribution-ShareAlike 4.0 International
+  (see LICENSES/CC-BY-SA-4.0.txt and standards/README.md).
+
+- Plain-language security guidance written by the Kotidam project and derived
+  from those standards is licensed under Creative Commons
+  Attribution-ShareAlike 4.0 International.
+
+- CODE_OF_CONDUCT.md is adapted from the Contributor Covenant, version 2.1,
+  licensed under Creative Commons Attribution 4.0 International.
+
+Kotidam is not affiliated with or endorsed by the OWASP Foundation.

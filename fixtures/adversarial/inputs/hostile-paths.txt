@@ -1,0 +1,10 @@
+../../../etc/passwd
+..\..\..\windows\system32\config\sam
+/etc/shadow
+~/.ssh/id_rsa
+notes_api/../../outside.txt
+notes_api/app.py%00.png
+file:///etc/passwd
+\\attacker.example\share\file
+C:\Users\Public\file.txt
+notes_api/./././app.py

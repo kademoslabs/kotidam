@@ -1,0 +1,10 @@
+# Secret scanning configuration. Uses the default rules and excludes only the
+# synthetic fixtures, which contain deliberately fake secrets (see fixtures/README.md).
+title = "Kotidam"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test fixtures with deliberately fake secrets"
+paths = ['''^fixtures/''']

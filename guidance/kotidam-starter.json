@@ -1,0 +1,179 @@
+{
+  "format": "kotidam-guidance-pack",
+  "schema_version": 1,
+  "id": "kotidam-starter",
+  "version": "1.0.0",
+  "title": "Kotidam starter guidance",
+  "licence": "CC-BY-SA-4.0",
+  "source": "Written by the Kotidam project, derived from OWASP ASVS 5.0.0 and OWASP AISVS 1.01",
+  "entries": [
+    {
+      "requirement": "asvs:5.0.0:V1.2.1",
+      "summary": "Turn special characters into harmless text before putting data into a web page.",
+      "why": "If text supplied by a user is placed into a page as it is, an attacker can make it run as script in other people's browsers (cross-site scripting) and act as them.",
+      "how": "Use your framework's built-in templating with automatic escaping left switched on. Encode for the place the data lands: HTML text, an attribute, a URL or a script are each different. Avoid building HTML by joining strings."
+    },
+    {
+      "requirement": "asvs:5.0.0:V1.2.4",
+      "summary": "Never build a database query by gluing user input into it.",
+      "why": "If input becomes part of the query itself, an attacker can rewrite the query to read, change or delete data they should not reach (SQL injection).",
+      "how": "Use parameterised queries or your framework's data layer, which send the query and the values separately. Search the code for queries built with string joins or formatting and replace them."
+    },
+    {
+      "requirement": "asvs:5.0.0:V1.2.5",
+      "summary": "Do not let user input become part of an operating-system command.",
+      "why": "Input placed into a shell command can add extra commands, giving an attacker control of the server.",
+      "how": "Prefer a library call over running a command. If a command is unavoidable, pass arguments as a list without a shell, and accept only values from a fixed list."
+    },
+    {
+      "requirement": "asvs:5.0.0:V2.2.1",
+      "summary": "Check that every input is the kind of value you expect.",
+      "why": "Unexpected values are the starting point of many attacks and of plain bugs: a negative quantity, a date in the wrong century, a name that is ten megabytes long.",
+      "how": "Describe what is allowed (type, length, range, format or a fixed list of values) and reject everything else. Describing what is allowed is safer than listing what is forbidden."
+    },
+    {
+      "requirement": "asvs:5.0.0:V2.2.2",
+      "summary": "Check input on the server, not only in the browser.",
+      "why": "Checks that run in the browser are a convenience for honest users. An attacker can skip the browser and send any request directly.",
+      "how": "Repeat every validation rule in server-side code that the user cannot change. Keep browser checks for quick feedback only."
+    },
+    {
+      "requirement": "asvs:5.0.0:V3.2.2",
+      "summary": "When you mean to show text, insert it as text, not as HTML.",
+      "why": "Inserting untrusted text as HTML lets it run as script in the page.",
+      "how": "In browser code use textContent or createTextNode rather than innerHTML. In frameworks, avoid the escape hatches that insert raw HTML."
+    },
+    {
+      "requirement": "asvs:5.0.0:V3.5.1",
+      "summary": "Make sure another website cannot make your users' browsers perform actions on your site.",
+      "why": "A user who is signed in to your site may visit a malicious page that quietly sends requests to yours. Without a defence the browser attaches the user's session and the action succeeds (cross-site request forgery).",
+      "how": "Use your framework's anti-forgery tokens, or check the Origin header on every state-changing request, or require a custom header that other sites cannot send. Set SameSite on session cookies as an extra layer."
+    },
+    {
+      "requirement": "asvs:5.0.0:V5.2.1",
+      "summary": "Limit the size of files people can upload.",
+      "why": "Very large files can fill the disk or exhaust memory and stop the service for everyone.",
+      "how": "Set a maximum size at the web server and in the application, and reject larger uploads before reading them fully. Remember archives: a small zip can unpack into something enormous."
+    },
+    {
+      "requirement": "asvs:5.0.0:V5.3.2",
+      "summary": "Do not trust a filename supplied by a user when deciding where to store or read a file.",
+      "why": "A name such as ../../settings can make the application read or overwrite files outside the intended folder (path traversal).",
+      "how": "Generate your own storage names, for example a random identifier, and keep the original name only as a label. If a user-supplied name must be used, strictly validate it and confirm the final path stays inside the intended folder."
+    },
+    {
+      "requirement": "asvs:5.0.0:V6.2.1",
+      "summary": "Require passwords of at least 8 characters; 15 or more is strongly recommended.",
+      "why": "Short passwords can be guessed quickly. Length adds far more strength than forcing symbols or capital letters.",
+      "how": "Set the minimum length in the sign-up and change-password code and tell people the rule before they type. Allow long passwords and passphrases."
+    },
+    {
+      "requirement": "asvs:5.0.0:V6.2.4",
+      "summary": "Refuse the most commonly used passwords.",
+      "why": "Attackers try well-known passwords first. If 'password123' is accepted, some accounts will have it.",
+      "how": "When a password is set or changed, compare it with a list of at least the 3,000 most common passwords that meet your length rule, and ask for another if it matches."
+    },
+    {
+      "requirement": "asvs:5.0.0:V6.2.7",
+      "summary": "Let people paste passwords and use password managers.",
+      "why": "Password managers let people use long, unique passwords. Blocking paste pushes them towards short, reused ones.",
+      "how": "Do not disable paste or autofill on password fields, and use standard field types so password managers recognise them."
+    },
+    {
+      "requirement": "asvs:5.0.0:V6.3.1",
+      "summary": "Slow down or stop repeated sign-in guessing.",
+      "why": "Attackers use lists of stolen passwords and automated tools to try thousands of sign-ins. Without limits, some will succeed.",
+      "how": "Write down how you defend against guessing, then implement it: rate limits per account and per source, increasing delays, and alerts on unusual volumes. Avoid locking the real user out permanently."
+    },
+    {
+      "requirement": "asvs:5.0.0:V6.3.2",
+      "summary": "Remove or disable default accounts such as 'admin' or 'root'.",
+      "why": "Default accounts with known names and passwords are the first thing an attacker tries.",
+      "how": "Check the application, database and any bundled tools for accounts that exist out of the box, and delete or disable them before going live."
+    },
+    {
+      "requirement": "asvs:5.0.0:V7.2.4",
+      "summary": "Issue a brand-new session when someone signs in.",
+      "why": "If the session identifier stays the same before and after sign-in, an attacker who planted or learned it beforehand is signed in too (session fixation).",
+      "how": "On every successful sign-in, create a new session token and invalidate the old one. Most frameworks have a single call for this."
+    },
+    {
+      "requirement": "asvs:5.0.0:V7.4.1",
+      "summary": "When someone signs out or their session expires, the session must really stop working.",
+      "why": "If an old session token keeps working, anyone who obtained it, for example from a shared computer, can keep using the account.",
+      "how": "Delete or invalidate the session on the server at sign-out and at expiry. Removing the cookie from the browser alone is not enough."
+    },
+    {
+      "requirement": "asvs:5.0.0:V8.2.1",
+      "summary": "Only let people use the functions they have been given permission to use.",
+      "why": "Hiding a button is not protection. If the server does not check, anyone who knows the address of an admin function can call it.",
+      "how": "Check the caller's permission on the server for every function, and deny by default: a function with no rule should be unreachable."
+    },
+    {
+      "requirement": "asvs:5.0.0:V8.2.2",
+      "summary": "Only let people see and change the specific records they are allowed to.",
+      "why": "A common and serious flaw: changing a number in the address, such as an order id, shows someone else's record.",
+      "how": "For every request that names a record, check on the server that this user may access that record. Build the check into the data query itself, for example by always filtering on the owner."
+    },
+    {
+      "requirement": "asvs:5.0.0:V8.3.1",
+      "summary": "Enforce access rules on the server, never in the browser or app.",
+      "why": "Anything running on the user's device can be altered by the user, including checks that hide or disable features.",
+      "how": "Put every permission check in server-side code. Treat rules in the user interface as presentation only."
+    },
+    {
+      "requirement": "asvs:5.0.0:V12.2.1",
+      "summary": "Use encrypted connections (HTTPS) for everything that reaches your service from outside.",
+      "why": "Without encryption, anyone on the network path can read or alter what is sent, including passwords and session tokens.",
+      "how": "Serve everything over TLS, redirect plain HTTP to HTTPS, and make sure nothing falls back to an unencrypted connection."
+    },
+    {
+      "requirement": "asvs:5.0.0:V13.4.1",
+      "summary": "Do not publish your source-control folders with the application.",
+      "why": "A reachable .git folder lets anyone download your source code and its history, which often contains secrets.",
+      "how": "Deploy from a build output that excludes .git and similar folders, or configure the web server to refuse access to them. Test by requesting /.git/config on the live site."
+    },
+    {
+      "requirement": "asvs:5.0.0:V14.2.1",
+      "summary": "Keep sensitive values out of web addresses.",
+      "why": "Addresses are stored in browser history, server logs and analytics, and are passed to other sites. A password or token placed there leaks widely.",
+      "how": "Send sensitive data in the request body or headers. Check links in emails, redirects and API calls for tokens in the query string."
+    },
+    {
+      "requirement": "asvs:5.0.0:V15.2.1",
+      "summary": "Keep third-party components up to date within the time limits you have set.",
+      "why": "Most applications are mostly other people's code. Known flaws in outdated libraries are among the most commonly exploited weaknesses.",
+      "how": "Keep a list of your dependencies, check it regularly against published vulnerabilities with an automated tool, and update within your documented time frames."
+    },
+    {
+      "requirement": "aisvs:1.01:C2.1.3",
+      "summary": "Treat anything that can influence the AI model as untrusted, and screen it for prompt injection.",
+      "why": "Text from users, web pages, documents and tool results can contain instructions aimed at the model. If the model obeys them, an attacker controls what your AI feature does.",
+      "how": "Identify every route by which text reaches the model. Screen it with a prompt-injection ruleset or classifier and block or sanitise what is flagged. Do not rely on the system prompt alone to resist instructions."
+    },
+    {
+      "requirement": "aisvs:1.01:C7.1.1",
+      "summary": "Check every AI answer against the shape you expect and reject what does not fit.",
+      "why": "A model can return anything: the wrong format, extra fields or content crafted by an attacker through its inputs. Code that trusts the answer inherits the problem.",
+      "how": "Define a schema for the model's output, validate each response in ordinary code and reject failures. Never pass model output into a query, command or page without the same checks you apply to user input."
+    },
+    {
+      "requirement": "aisvs:1.01:C7.4.2",
+      "summary": "Take citations from your retrieval system, not from the model's own words.",
+      "why": "A model can invent a convincing source. If the citation is whatever the model wrote, people will trust references that do not exist.",
+      "how": "Record which documents were retrieved for each answer and build the list of sources from that record. Reject or flag an answer that cites something outside it."
+    },
+    {
+      "requirement": "aisvs:1.01:C9.2.1",
+      "summary": "Require a person's explicit approval before an AI agent does anything privileged or irreversible.",
+      "why": "An agent can misunderstand, or be manipulated through its inputs. Deleting data, sending money or emailing customers cannot be undone afterwards.",
+      "how": "List the actions that are privileged or cannot be reversed. Make the runtime, not the model, hold those actions until a person has approved them, and record who approved what."
+    },
+    {
+      "requirement": "aisvs:1.01:C9.3.1",
+      "summary": "Run each tool an AI agent can use with the least access it needs, isolated from everything else.",
+      "why": "If a tool is misused, its permissions are the limit of the damage. A tool with broad access turns one bad instruction into a serious incident.",
+      "how": "Give each tool its own narrow permissions and run it in a sandbox. Deny network, file and credential access unless the tool's purpose needs it."
+    }
+  ]
+}

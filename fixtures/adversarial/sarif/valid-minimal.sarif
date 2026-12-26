@@ -1,0 +1,23 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {"driver": {"name": "fixture-scanner", "version": "1.0.0", "rules": [{"id": "FX001"}]}},
+      "results": [
+        {
+          "ruleId": "FX001",
+          "level": "error",
+          "message": {"text": "SQL query built from user input."},
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {"uri": "notes_api/app.py"},
+                "region": {"startLine": 32}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

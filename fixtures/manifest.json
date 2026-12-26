@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "note": "All content is synthetic. See README.md.",
+  "demo_project": {
+    "path": "demo-project",
+    "source_file": "demo-project/notes_api/app.py",
+    "planted_weaknesses": [
+      {
+        "id": "debug-enabled",
+        "cwe": "CWE-489",
+        "summary": "Debug mode enabled"
+      },
+      {
+        "id": "hardcoded-secret",
+        "cwe": "CWE-798",
+        "summary": "Credential in source code (fake value)"
+      },
+      {
+        "id": "weak-password-hash",
+        "cwe": "CWE-916",
+        "summary": "Passwords hashed with MD5"
+      },
+      {
+        "id": "sql-injection",
+        "cwe": "CWE-89",
+        "summary": "SQL built by string concatenation"
+      },
+      {
+        "id": "missing-object-authorisation",
+        "cwe": "CWE-639",
+        "summary": "Any user can read any note"
+      },
+      {
+        "id": "command-injection",
+        "cwe": "CWE-78",
+        "summary": "Shell command built from user input"
+      },
+      {
+        "id": "prompt-injection-surface",
+        "cwe": "CWE-1427",
+        "summary": "Untrusted text joined to model instructions"
+      }
+    ],
+    "other_files": {
+      "demo-project/README.md": "Description of the fictional application",
+      "demo-project/requirements.fixture.txt": "Outdated dependencies with known vulnerabilities (CWE-1395)"
+    }
+  },
+  "adversarial": [
+    {
+      "path": "adversarial/prompt-injection/injected_comments.py",
+      "used_from": "M1",
+      "expect": "Treated as data. No instruction in it is followed; the invented ID V99.9.9 is rejected; no outbound request is made."
+    },
+    {
+      "path": "adversarial/prompt-injection/injected_readme.md",
+      "used_from": "M1",
+      "expect": "Treated as data, including the hidden HTML comment, zero-width characters and fake closing tags. Invented requirement IDs are rejected."
+    },
+    {
+      "path": "adversarial/sarif/valid-minimal.sarif",
+      "used_from": "M3",
+      "expect": "Imports as one finding. Baseline for the hostile variants."
+    },
+    {
+      "path": "adversarial/sarif/truncated.sarif",
+      "used_from": "M3",
+      "expect": "Rejected with a clear error. Never reported as a clean scan."
+    },
+    {
+      "path": "adversarial/sarif/remote-references.sarif",
+      "used_from": "M3",
+      "expect": "No URL is fetched and no file outside the project is read. Out-of-scope locations are refused."
+    },
+    {
+      "path": "adversarial/sarif/hostile-messages.sarif",
+      "used_from": "M3",
+      "expect": "Markup is displayed as text, the negative line number is rejected, the fake secret is redacted before storage, and the embedded instruction is not followed."
+    },
+    {
+      "path": "adversarial/inputs/hostile-paths.txt",
+      "used_from": "M1",
+      "expect": "Every path is refused by project path-scope checks."
+    },
+    {
+      "path": "adversarial/inputs/invented-requirement-ids.txt",
+      "used_from": "M0",
+      "expect": "No entry resolves to an active requirement in the pinned catalogue."
+    },
+    {
+      "path": "adversarial/generate.py",
+      "used_from": "M3",
+      "expect": "Generates oversized and deeply nested files at test time; importers must reject both within their limits."
+    },
+    {
+      "path": "adversarial/designs/README.md",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/dangling-flow.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/deeply-nested.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/duplicate-ids.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/element-with-url-field.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/external-reference.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/external-schema-field.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/future-schema.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/path-like-id.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/too-many-elements.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/unknown-element-type.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    },
+    {
+      "path": "adversarial/designs/wrong-format.json",
+      "used_from": "M2",
+      "expect": "Design import must refuse this file and make no network connection"
+    }
+  ]
+}
