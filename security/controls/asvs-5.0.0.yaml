@@ -122,6 +122,10 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_exchange.py::test_search_syntax_cannot_be_injected and tests/test_rules.py::test_hostile_text_is_stored_as_data_and_limited - all SQL is parameterised."
+  V1.2.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_arguments_are_never_interpreted_by_a_shell and tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused - scanners are started from fixed argument lists with no shell; the API accepts only the identifier of a built-in check."
   V2.2.1:
     status: pass
     method: automated_test

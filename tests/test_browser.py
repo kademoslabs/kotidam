@@ -285,3 +285,76 @@ def test_design_editor_and_threat_review(session: Session) -> None:
     assert session.errors == []
     assert session.elsewhere == []
     assert session.refused == [422], "only the refused decision without a reason"
+
+
+def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    recorded = repo / "tests" / "data" / "scans"
+    hostile = repo / "fixtures" / "adversarial" / "sarif"
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "app.py").write_text("print('nothing to see')\n")
+    page = session.page
+    dialogs: list[str] = []
+
+    def on_dialog(dialog: Any) -> None:
+        dialogs.append(dialog.message)
+        dialog.accept()
+
+    page.on("dialog", on_dialog)
+    session.sign_in()
+    page.get_by_role("button", name="Look at a sample project").click()
+    page.get_by_role("link", name=re.compile("No checks yet")).click()
+    page.wait_for_selector("h1:has-text('Checks on your code')")
+    assert "Run a check on your code, or import results" in page.inner_text(".next")
+    assert page.get_by_role("button", name="Run", exact=True).first.is_disabled(), "no folder yet"
+
+    # Import real scanner output: findings appear with their place and a suggested requirement.
+    picker = page.locator("input[type=file]")
+    picker.set_input_files(str(recorded / "semgrep.sarif"))
+    page.wait_for_selector("h2:has-text('Findings (4)')")
+    assert "imported file" in page.inner_text("main")
+    page.locator("summary:has-text('Limits of this scan')").click()
+    assert "did not run this scan" in page.inner_text("main")
+    finding = page.locator("details.card").filter(has_text="SQL text is built")
+    finding.locator("summary").click()
+    assert "notes_api/app.py, line 33" in finding.inner_text()
+    finding.get_by_role("button", name="Link to v5.0.0-1.2.4").click()
+    page.wait_for_selector("button[aria-label='Remove link to v5.0.0-1.2.4']")
+
+    # The same file again adds nothing; a damaged file is refused and says why.
+    picker.set_input_files(str(recorded / "semgrep.sarif"))
+    page.wait_for_selector("[role=alert]:has-text('already imported')")
+    picker.set_input_files(str(hostile / "truncated.sarif"))
+    page.wait_for_selector("[role=alert]:has-text('was not imported')")
+    assert page.locator("h2:has-text('Findings (4)')").count() == 1
+
+    # Hostile text in a results file is shown as text and runs nothing.
+    picker.set_input_files(str(hostile / "hostile-messages.sarif"))
+    page.wait_for_selector("h2:has-text('Findings (6)')")
+    assert "<img src=x onerror=" in page.inner_text("main")
+    assert page.locator("main img, main script, main a[href^='javascript']").count() == 0
+
+    # The inventory is its own list.
+    picker.set_input_files(str(recorded / "trivy-inventory.cdx.json"))
+    page.wait_for_selector("td:has-text('jinja2')")
+
+    # A folder Kotidam should not scan is refused; a sensible one is saved.
+    folder = page.locator("input[type=text]")
+    folder.fill("/")
+    page.get_by_role("button", name="Save folder").click()
+    page.wait_for_selector("[role=alert]:has-text('too broad')")
+    folder.fill(str(code))
+    page.get_by_role("button", name="Save folder").click()
+    page.wait_for_selector("button:has-text('Forget folder')")
+
+    # Where a scanner and the sandbox exist, run one and watch it finish on its own.
+    secrets = page.locator(".found").filter(has_text="Secrets left in files")
+    run = secrets.get_by_role("button", name="Run", exact=True)
+    if run.is_enabled():
+        run.click()
+        page.wait_for_selector("text=1 file scanned", timeout=30000)
+        assert "A scan is running" not in page.inner_text(".next")
+
+    assert dialogs == [] and session.errors == [] and session.elsewhere == []
+    assert session.refused == [422, 422], "the damaged file and the refused folder"

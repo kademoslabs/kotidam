@@ -1,0 +1,144 @@
+"""Start a program where it can see one read-only folder and nothing else of yours.
+
+Linux only. Uses unprivileged namespaces through the standard ``unshare``
+tool: the program gets its own file tree (built by ``boot.sh``), no network,
+no other processes, no privileges, a time limit and size limits. Where this
+cannot be set up, Kotidam does not run scanners at all; results can still be
+imported.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+BOOT = Path(__file__).with_name("boot.sh")
+_NEEDED = ("unshare", "mount", "umount", "pivot_root", "setpriv", "prlimit", "sh")
+_HOST_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+MAX_CAPTURE = 64 * 1024
+CPU_SECONDS = 900
+MAX_FILE_BYTES = 256 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Mount:
+    """A file or folder from this computer shown inside the sandbox."""
+
+    source: Path
+    target: str
+    writable: bool = False
+
+    def spec(self) -> str:
+        text = f"{self.source}={self.target}"
+        if "=" in str(self.source) or "\n" in text or not self.target.startswith("/"):
+            raise ValueError("path cannot be shown inside the sandbox")
+        return ("+" if self.writable else "") + text
+
+
+@dataclass
+class Result:
+    returncode: int | None
+    timed_out: bool
+    cancelled: bool
+    stdout: str
+    stderr: str
+    seconds: float
+
+
+def _tool(name: str) -> str | None:
+    return shutil.which(name, path=_HOST_PATH)
+
+
+@lru_cache(maxsize=1)
+def availability() -> tuple[bool, str]:
+    """Whether scanners can be run safely here, and if not, why not."""
+    if sys.platform != "linux":
+        return False, "Running scanners is supported on Linux only. You can still import results."
+    missing = [name for name in _NEEDED if _tool(name) is None]
+    if missing:
+        return False, f"Needed system tools are missing: {', '.join(missing)}."
+    with tempfile.TemporaryDirectory(prefix="kotidam-probe-") as scratch:
+        base = Path(scratch)
+        for name in ("root", "snap", "out"):
+            (base / name).mkdir()
+        try:
+            result = run(["/usr/bin/true"], snapshot=base / "snap", out=base / "out",
+                         root=base / "root", timeout=20)  # fmt: skip
+        except OSError as exc:
+            return False, f"The sandbox could not be started: {exc}."
+    if result.returncode != 0:
+        return False, (
+            "This system does not allow the unprivileged sandbox Kotidam needs "
+            "(user namespaces are restricted). You can still import results."
+        )
+    return True, "Scanners run in a sandbox with no network and no access to your other files."
+
+
+def run(
+    argv: list[str],
+    *,
+    snapshot: Path,
+    out: Path,
+    root: Path,
+    mounts: tuple[Mount, ...] = (),
+    env: dict[str, str] | None = None,
+    timeout: float = 300,
+    cancel: threading.Event | None = None,
+) -> Result:
+    """Run ``argv`` in the sandbox. ``argv`` is a list; no shell ever interprets it."""
+    inner_env = {"PATH": "/usr/bin:/bin", "HOME": "/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",  # noqa: S108
+                 **(env or {})}  # fmt: skip
+    command = [
+        _tool("prlimit") or "prlimit", f"--cpu={CPU_SECONDS}", f"--fsize={MAX_FILE_BYTES}",
+        "--core=0", "--",
+        # If Kotidam itself stops, the scanner is stopped with it.
+        _tool("setpriv") or "setpriv", "--pdeathsig", "KILL", "--",
+        _tool("unshare") or "unshare", "--user", "--map-root-user", "--mount", "--net", "--pid",
+        "--fork", "--kill-child",
+        _tool("sh") or "sh", str(BOOT), str(root), str(snapshot), str(out),
+        *(mount.spec() for mount in mounts), "--",
+        "/usr/bin/env", "-i", *(f"{key}={value}" for key, value in inner_env.items()), *argv,
+    ]  # fmt: skip
+    started = time.monotonic()
+    timed_out = cancelled = False
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        process = subprocess.Popen(  # noqa: S603
+            command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+            env={"PATH": _HOST_PATH}, cwd="/", start_new_session=True,
+        )  # fmt: skip
+        try:
+            while process.poll() is None:
+                if cancel is not None and cancel.is_set():
+                    cancelled = True
+                elif time.monotonic() - started > timeout:
+                    timed_out = True
+                if cancelled or timed_out:
+                    _kill(process)
+                    break
+                time.sleep(0.05)
+        finally:
+            if process.poll() is None:
+                _kill(process)
+            process.wait()
+        captured = []
+        for stream in (stdout, stderr):
+            stream.seek(0)
+            captured.append(stream.read(MAX_CAPTURE).decode("utf-8", "replace"))
+    return Result(process.returncode, timed_out, cancelled, captured[0], captured[1],
+                  time.monotonic() - started)  # fmt: skip
+
+
+def _kill(process: subprocess.Popen[bytes]) -> None:
+    """Stop the sandbox and everything in it. Ending its first process ends them all."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)

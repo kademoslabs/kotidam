@@ -72,11 +72,26 @@ jobs:
           command: uv run python -m kotidam.controls
 
       - run:
-          name: Allow unprivileged network namespaces for the egress test
+          name: Install Gitleaks (pinned and checksum-verified)
+          command: |
+            set -euo pipefail
+            curl -sSfL -o gitleaks.tar.gz \
+              "https://github.com/gitleaks/gitleaks/releases/download/v<< pipeline.parameters.gitleaks-version >>/gitleaks_<< pipeline.parameters.gitleaks-version >>_linux_x64.tar.gz"
+            echo "<< pipeline.parameters.gitleaks-sha256 >>  gitleaks.tar.gz" | sha256sum --check --strict
+            mkdir -p "$HOME/gitleaks"
+            tar -xzf gitleaks.tar.gz -C "$HOME/gitleaks" gitleaks
+            rm gitleaks.tar.gz
+            echo 'export PATH="$HOME/gitleaks:$PATH"' >> "$BASH_ENV"
+
+      - run:
+          name: Allow unprivileged network namespaces for the egress and sandbox tests
           command: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
       - run:
-          name: Run tests, including negative security tests and egress tests
+          # The scanner sandbox tests run here too. Gitleaks is on the path, so its adapter is
+          # exercised for real; Semgrep and Trivy are not installed, and those two tests are
+          # reported as skipped.
+          name: Run tests, including negative security tests, egress tests and sandbox tests
           command: uv run pytest -rs
 
       - run:
@@ -94,6 +109,8 @@ jobs:
             /tmp/installed/bin/kotidam --home /tmp/kotidam-home init --sample
             /tmp/installed/bin/kotidam --home /tmp/kotidam-home doctor
             /tmp/installed/bin/kotidam --home /tmp/kotidam-home projects
+            /tmp/installed/bin/kotidam --home /tmp/kotidam-home scan tools
+            /tmp/installed/bin/python -c "from kotidam import paths; from kotidam.runner import sandbox; assert (paths.rules_root() / 'semgrep' / 'pack.json').is_file() and sandbox.BOOT.is_file()"
 
       - run:
           name: Drive the real page in headless Chromium
@@ -110,15 +127,7 @@ jobs:
 
       - run:
           name: Scan the repository history for secrets
-          command: |
-            set -euo pipefail
-            curl -sSfL -o gitleaks.tar.gz \
-              "https://github.com/gitleaks/gitleaks/releases/download/v<< pipeline.parameters.gitleaks-version >>/gitleaks_<< pipeline.parameters.gitleaks-version >>_linux_x64.tar.gz"
-            echo "<< pipeline.parameters.gitleaks-sha256 >>  gitleaks.tar.gz" | sha256sum --check --strict
-            mkdir -p "$HOME/gitleaks"
-            tar -xzf gitleaks.tar.gz -C "$HOME/gitleaks" gitleaks
-            rm gitleaks.tar.gz
-            "$HOME/gitleaks/gitleaks" git . --no-banner --redact --exit-code 1
+          command: gitleaks git . --no-banner --redact --exit-code 1
 
 workflows:
   ci:

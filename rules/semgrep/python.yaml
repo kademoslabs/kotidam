@@ -1,0 +1,50 @@
+# Kotidam starter rules for Python. First-party, Apache-2.0. Small on purpose:
+# each rule is exercised by a test, and the pack claims to cover nothing else.
+rules:
+  - id: kotidam.python.sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: SQL text is built by joining strings. Use query parameters instead.
+    metadata: {cwe: "CWE-89", kotidam_requirements: ["asvs:5.0.0:V1.2.4"]}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute("..." + $X + ..., ...)
+          - pattern: $DB.execute(f"...{$X}...", ...)
+          - pattern: $DB.execute("..." % $X, ...)
+          - pattern: $DB.execute("...".format(...), ...)
+          - pattern: |
+              $Q = "..." + $X + ...
+              ...
+              $DB.execute($Q, ...)
+          - pattern: |
+              $Q = f"...{$X}..."
+              ...
+              $DB.execute($Q, ...)
+  - id: kotidam.python.shell-command-from-input
+    languages: [python]
+    severity: ERROR
+    message: A shell command is built from a variable and run with shell=True. Pass a list of arguments without a shell.
+    metadata: {cwe: "CWE-78", kotidam_requirements: ["asvs:5.0.0:V1.2.5"]}
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+          - pattern: os.system($CMD)
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+      - pattern-not: os.system("...")
+  - id: kotidam.python.weak-password-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5 or SHA-1 is used. Neither is safe for security purposes. For passwords, use a password hashing function such as Argon2id.
+    metadata: {cwe: "CWE-328", kotidam_requirements: ["asvs:5.0.0:V11.4.1"]}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+  - id: kotidam.python.debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: Debug mode is switched on in code. It must be off in production.
+    metadata: {cwe: "CWE-489", kotidam_requirements: ["asvs:5.0.0:V13.4.2"]}
+    pattern-either:
+      - pattern: $APP.config["DEBUG"] = True
+      - pattern: $APP.run(..., debug=True, ...)
+      - pattern: DEBUG = True

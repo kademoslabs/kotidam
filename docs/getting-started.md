@@ -47,6 +47,34 @@ On a project page, **Design and threats** lets you draw how the application fits
 
 If the optional AI assistant is on, **Ask for more ideas** asks the local model for further threats. They arrive labelled as unchecked AI suggestions; you decide about them like any other.
 
+### Checks on your code
+
+On a project page, **Checks on your code** collects what security scanners say about your code.
+
+**Bring in results you already have.** Choose **Import a results file** and pick a SARIF 2.1.0 or CycloneDX JSON file from any scanner, up to 20 MB. No scanner needs to be installed, and this works on every system. Kotidam keeps the findings, not the file, and removes anything that looks like a secret.
+
+**Or let Kotidam run a scanner (Linux and WSL2).**
+
+1. Type the full path of the folder that holds the code and choose **Save folder**. Kotidam never changes this folder. For each scan it makes a private copy, leaving out links, version history, installed dependencies and files over 5 MB, and deletes the copy afterwards.
+2. Choose **Run** beside a check. Four are built in:
+
+| Check | Scanner you need installed | Notes |
+|---|---|---|
+| Secrets left in files | Gitleaks | Files as they are now, not the version history |
+| Common coding mistakes | Semgrep (pip or pipx install) | Kotidam's own four Python rules only |
+| List of third-party parts | Trivy | Needs no database |
+| Known vulnerabilities in third-party parts | Trivy and its database | Get the database yourself with `trivy fs --download-db-only` |
+
+Kotidam does not install scanners or download their data. The scanner runs in a sandbox: it can read the copy and nothing else of yours, and it has no network. If your system does not allow this sandbox, the page says why and you can still import results.
+
+**Reading the results.**
+
+- Every scan shows how it ended. **Finished** is a result. **Incomplete**, **Failed**, **Cancelled** and **Out of date** are not, and say so. Open **Limits of this scan** to see what was not covered.
+- A scan with no findings is not proof that the code is secure. It means that scanner, with those rules, found nothing in what it looked at.
+- Open a finding to see where it is. Where Kotidam knows a requirement that is probably related, choose **Link**. A link is a pointer for you; it never marks a requirement as met or not met.
+- **Third-party parts** is a list of what the project uses, kept apart from the list of problems.
+- Download everything as JSON, or the current findings as SARIF.
+
 If you open a new browser tab, or you are signed out after 30 minutes without activity, run `uv run kotidam open` for a new link.
 
 ## Everyday commands
@@ -74,6 +102,19 @@ uv run kotidam design list "My project"
 uv run kotidam design export "My project" "Main" --format markdown -o design.md
 uv run kotidam design import "My project" design.json
 ```
+
+Checks can be run from the terminal too:
+
+```
+uv run kotidam scan tools
+uv run kotidam scan folder "My project" /full/path/to/code
+uv run kotidam scan run "My project"
+uv run kotidam scan import "My project" results.sarif
+uv run kotidam scan findings "My project"
+uv run kotidam scan export "My project" --format sarif -o findings.sarif
+```
+
+`scan run` ends with exit code 1 if any scan did not finish. Findings do not change the exit code.
 
 ## Where your data lives
 

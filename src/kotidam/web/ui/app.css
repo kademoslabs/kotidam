@@ -135,3 +135,14 @@ details > summary { cursor: pointer; font-weight: 600; }
 .plain > summary { font-weight: 400; color: var(--accent); }
 .plain p { margin: 6px 0; }
 .savebar button { padding: 5px 12px; }
+
+/* Checks page */
+.tag[class*="severity-"] { font-weight: 600; }
+.tag.severity-critical, .tag.severity-high { color: var(--bad); border-color: var(--bad); }
+.tag.severity-medium { color: var(--warn); border-color: var(--warn); }
+.tag.severity-low, .tag.severity-info, .tag.severity-unknown { color: var(--muted); }
+details.card > summary { font-weight: 400; }
+details.card > summary .muted { margin-top: 2px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
+th { font-size: .85rem; color: var(--muted); }

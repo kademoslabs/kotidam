@@ -1,4 +1,5 @@
 import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
+import { checksPage, checksPanel, closeChecks } from "/ui/checks.js";
 import { closeDesign, designPage, designsPanel, leaveDesign } from "/ui/design.js";
 import { LABELS, citation, download, fail, h, show, tag } from "/ui/dom.js";
 
@@ -155,11 +156,12 @@ async function projectPage(id) {
   let project;
   let requirements;
   let designs;
+  let checks;
 
   async function load() {
-    [project, requirements, designs] = await Promise.all([
+    [project, requirements, designs, checks] = await Promise.all([
       api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/requirements`),
-      designsPanel(id)]);
+      designsPanel(id), checksPanel(id)]);
   }
 
   async function exportAs(format) {
@@ -322,6 +324,7 @@ async function projectPage(id) {
         h("div", { class: "tile" }, h("b", {}, v.not_assessed), "not assessed yet")),
       h("p", { class: "muted" }, "These numbers are a working record, not a statement of compliance."),
       designs,
+      checks,
       askPanel(),
       h("h2", {}, "Requirements"),
       h("div", { class: "row", role: "group", "aria-label": "Filter requirements" },
@@ -351,6 +354,7 @@ async function projectPage(id) {
 async function route() {
   if (!hasSession()) { closeDesign(); signedOutPage(); return; }
   if (!leaveDesign()) return;
+  closeChecks();
   document.getElementById("sign-out").hidden = false;
   try {
     if (!meta) {
@@ -364,8 +368,10 @@ async function route() {
     const path = location.hash.replace(/^#/, "") || "/";
     const project = /^\/p\/([0-9a-f-]{36})$/.exec(path);
     const design = /^\/p\/([0-9a-f-]{36})\/d\/([0-9a-f-]{36})$/.exec(path);
+    const checksPath = /^\/p\/([0-9a-f-]{36})\/checks$/.exec(path);
     if (path === "/new") wizardPage();
     else if (design) await designPage(design[1], design[2]);
+    else if (checksPath) await checksPage(checksPath[1]);
     else if (project) await projectPage(project[1]);
     else await homePage();
   } catch (error) {

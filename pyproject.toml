@@ -42,6 +42,7 @@ packages = ["src/kotidam"]
 [tool.hatch.build.targets.wheel.force-include]
 "standards" = "kotidam/_standards"
 "guidance" = "kotidam/_guidance"
+"rules" = "kotidam/_rules"
 
 [tool.uv]
 default-groups = ["dev"]
@@ -70,5 +71,6 @@ testpaths = ["tests", "spikes"]
 addopts = "-q --strict-markers"
 markers = [
     "netns: runs a child process inside an empty network namespace (Linux only)",
+    "scanners: runs the real scanners if they are installed (Gitleaks, Semgrep, Trivy)",
     "browser: drives the real page in headless Chromium (needs the optional 'browser' group)",
 ]

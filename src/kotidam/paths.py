@@ -15,6 +15,7 @@ from pathlib import Path
 ENV_HOME = "KOTIDAM_HOME"
 ENV_STANDARDS = "KOTIDAM_STANDARDS"
 ENV_GUIDANCE = "KOTIDAM_GUIDANCE"
+ENV_RULES = "KOTIDAM_RULES"
 DATABASE_NAME = "kotidam.sqlite3"
 PRIVATE_DIR_MODE = 0o700
 PRIVATE_FILE_MODE = 0o600
@@ -85,6 +86,11 @@ def _bundled(name: str, env: str) -> Path:
 def standards_root() -> Path:
     """The pinned standards: packaged with the install, or the repository copy."""
     return _bundled("standards", ENV_STANDARDS)
+
+
+def rules_root() -> Path:
+    """The scanner rules shipped with Kotidam: packaged with the install, or the repository copy."""
+    return _bundled("rules", ENV_RULES)
 
 
 def guidance_root() -> Path:

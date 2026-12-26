@@ -18,11 +18,24 @@ import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import kotidam
 from kotidam import paths, runtime
-from kotidam.core import design, design_exchange, exchange, guidance, projects, sample, settings
+from kotidam.core import (
+    design,
+    design_exchange,
+    exchange,
+    findings,
+    guidance,
+    projects,
+    sample,
+    settings,
+    sources,
+)
 from kotidam.core.catalogue_store import CatalogueConflict
+from kotidam.core.scan_formats import MAX_SCAN_BYTES, ScanRejected
+from kotidam.runner import adapters, broker, sandbox
 from kotidam.standards import ManifestError
 from kotidam.storage import MigrationError, backup_database, restore_database
 from kotidam.web import security
@@ -302,6 +315,117 @@ def cmd_design(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scan_line(scan: dict[str, Any]) -> str:
+    """One scan in a sentence, never dressing up an unfinished scan as a result."""
+    title = adapters.TOOLS[scan["tool"]].title if scan["tool"] in adapters.TOOLS else scan["tool"]
+    if scan["status"] in ("success", "partial"):
+        parts, found = scan["components_count"], scan["findings_count"]
+        counted = (
+            f"{parts} part{'' if parts == 1 else 's'} listed"
+            if parts
+            else f"{found} finding{'' if found == 1 else 's'}"
+        )
+        stale = " (out of date: the code has changed since)" if scan["stale"] else ""
+        line = f"{scan['status_word']}: {title}: {counted}{stale}"
+    else:
+        line = f"{scan['status_word']}: {title}: no result"
+    return line + (f". {scan['detail']}" if scan["detail"] else "")
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    action = args.scan_command
+    if action == "tools":
+        ready, reason = sandbox.availability()
+        _say(reason)
+        for tool in adapters.describe():
+            state = "ready" if tool["ready"] and ready else "not available"
+            _say(f"{tool['id']:<22} {state:<14} {tool['title']}")
+            if not tool["ready"]:
+                _say(f"{'':<22} {tool['problem']} {tool['install_hint']}".rstrip())
+        _say("Kotidam never installs scanners or downloads their data.")
+        return 0
+    raw = b""
+    if action == "import":
+        source = Path(args.file).expanduser()
+        if not source.is_file():
+            raise CliError(f"{source} is not a file.")
+        if source.stat().st_size > MAX_SCAN_BYTES:
+            raise CliError("That file is larger than 20 MB.")
+        raw = source.read_bytes()
+    home, connection = _prepared(args)
+    text = None
+    code = 0
+    try:
+        project_id = _find_project(connection, args.project)
+        if action == "folder":
+            if args.forget:
+                sources.clear_source(connection, project_id)
+                _say("Forgot the source folder.")
+            elif args.path:
+                saved = sources.set_source(connection, project_id, args.path, home.root)
+                _say(f"Scans of this project will read a private copy of {saved['path']}")
+            else:
+                _say(sources.get_source(connection, project_id) or "No source folder is set.")
+        elif action == "run":
+            wanted = args.check or [tool["id"] for tool in adapters.describe() if tool["ready"]]
+            if not wanted:
+                raise CliError("No scanner is available. See: kotidam scan tools")
+            for tool_id in wanted:
+                scan = broker.run_now(connection, home.root, project_id, tool_id)
+                _say(_scan_line(scan))
+                for caution in scan["cautions"]:
+                    _say(f"  Note: {caution}")
+                if scan["status"] != "success":
+                    code = 1
+            _say(findings.summary(connection, project_id)["next_step"]["text"])
+        elif action == "import":
+            try:
+                scan = findings.import_scan(connection, project_id, raw)
+            except ScanRejected as exc:
+                raise CliError(f"That file was not imported: {exc}") from exc
+            if scan["already_imported"]:
+                _say("That exact file was already imported. Nothing was added.")
+            else:
+                _say(_scan_line(scan))
+                for caution in scan["cautions"]:
+                    _say(f"  Note: {caution}")
+        elif action == "list":
+            listing = findings.list_scans(connection, project_id)
+            if not listing:
+                _say("No scans yet. Try: kotidam scan run, or kotidam scan import")
+            for scan in listing:
+                _say(f"{scan['started_at'][:16]}  {_scan_line(scan)}")
+        elif action == "findings":
+            listing = findings.list_findings(connection, project_id, include_not_seen=False)
+            for item in listing:
+                where = (
+                    f"{item['package']} {item['package_version']}"
+                    if item["kind"] == "dependency"
+                    else f"{item['path']}:{item['line'] or '?'}"
+                )
+                _say(f"{item['severity']:<9} {item['tool']:<9} {where}  {item['title']}")
+            _say(findings.summary(connection, project_id)["next_step"]["text"])
+        else:
+            data = (
+                findings.export_sarif(connection, project_id)
+                if args.format == "sarif"
+                else findings.export_json(connection, project_id)
+            )
+            text = exchange.dumps(data)
+    finally:
+        connection.close()
+    if text is not None:
+        if args.output:
+            target = Path(args.output).expanduser()
+            if target.exists() and not args.force:
+                raise CliError(f"{target} already exists. Add --force to replace it.")
+            paths.write_private_file(target, text.encode("utf-8"))
+            _say(f"Wrote {target}")
+        else:
+            sys.stdout.write(text)
+    return code
+
+
 def cmd_backup(args: argparse.Namespace) -> int:
     home, connection = _prepared(args)
     if args.file:
@@ -452,6 +576,31 @@ def build_parser() -> argparse.ArgumentParser:
     design_import = design_commands.add_parser("import", help="add a design from a JSON file")
     design_import.add_argument("project", help="project name or id")
     design_import.add_argument("file")
+    scans = add("scan", cmd_scan, "Run security scanners on your code, or import their results")
+    scan_commands = scans.add_subparsers(dest="scan_command", required=True)
+    scan_commands.add_parser("tools", help="show which scanners can be used on this computer")
+    scan_folder = scan_commands.add_parser("folder", help="show or set where a project's code is")
+    scan_folder.add_argument("project", help="project name or id")
+    scan_folder.add_argument("path", nargs="?", help="full path of the folder to scan")
+    scan_folder.add_argument("--forget", action="store_true", help="remove the saved folder")
+    scan_run = scan_commands.add_parser(
+        "run", help="scan the project's folder (exit code 1 if any scan did not finish)"
+    )
+    scan_run.add_argument("project", help="project name or id")
+    scan_run.add_argument(
+        "--check", action="append", choices=sorted(adapters.TOOLS),
+        help="run only this check (repeatable; default: every available one)",
+    )  # fmt: skip
+    scan_import = scan_commands.add_parser("import", help="add a SARIF or CycloneDX JSON file")
+    scan_import.add_argument("project", help="project name or id")
+    scan_import.add_argument("file")
+    for name, text in (("list", "show a project's scans"), ("findings", "show what was found")):
+        scan_commands.add_parser(name, help=text).add_argument("project", help="project name or id")
+    scan_export = scan_commands.add_parser("export", help="write scans and findings to a file")
+    scan_export.add_argument("project", help="project name or id")
+    scan_export.add_argument("--format", choices=["json", "sarif"], default="json")
+    scan_export.add_argument("--output", "-o", help="file to write (default: print)")
+    scan_export.add_argument("--force", action="store_true", help="replace an existing file")
     backup = add("backup", cmd_backup, "Save a copy of all your data")
     backup.add_argument("file", nargs="?", help="where to write it (default: the backups folder)")
     restore = add("restore", cmd_restore, "Replace your data with a backup")

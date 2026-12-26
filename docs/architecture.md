@@ -139,11 +139,11 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
+Built in milestones M1 to M3, all inside one Python package (`src/kotidam`):
 
 | Part | Where | What it does |
 |---|---|---|
-| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `design`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
+| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `design`, `scan`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
 | Data folder | `paths.py` | One owner-only folder; refuses to use files other users can read |
 | Storage | `storage/` | SQLite with forward-only, checksummed migrations; backup and restore |
 | Standards | `standards/`, `core/catalogue_store.py` | Verifies the pinned files and imports them once; a published version is never rewritten |
@@ -155,5 +155,7 @@ Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
 | AI assistant | `ai/` | Optional explanation by a local model, checked against the catalogue |
 | Designs | `core/design.py`, `core/design_templates.py`, `core/design_exchange.py`, `web/ui/design.js` | Versioned data-flow diagrams, snapshots and comparison, safe import and export; see [ADR-014](adr/ADR-014-design-diagram-format-and-editor.md) |
 | Threats | `core/threats.py`, `ai/threat_review.py` | Rule-based suggestions, human decisions, links to requirements and planned checks, re-opening on design change, optional labelled AI ideas; see [ADR-015](adr/ADR-015-threat-suggestions-and-review.md) |
+| Scan results | `core/scan_formats.py`, `core/findings.py`, `web/ui/checks.js` | Bounded readers for SARIF and CycloneDX, deduplicated findings, honest scan states, inventory, requirement links, export; see [ADR-017](adr/ADR-017-findings-and-imported-results.md) |
+| Scanner runner | `runner/`, `core/sources.py`, `rules/` | Fixed adapters for Gitleaks, Semgrep and Trivy, run on a private copy in an unprivileged sandbox with no network (Linux); see [ADR-016](adr/ADR-016-scanner-sandbox-and-tool-broker.md) |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).

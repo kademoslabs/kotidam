@@ -23,5 +23,7 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-013](ADR-013-optional-local-ai-assistant.md) | The AI assistant is optional, local, tool-less and checked | Accepted |
 | [ADR-014](ADR-014-design-diagram-format-and-editor.md) | Designs are a small versioned graph, edited without new dependencies | Accepted |
 | [ADR-015](ADR-015-threat-suggestions-and-review.md) | Threats are suggested by fixed rules, decided by people, re-opened on change | Accepted |
+| [ADR-016](ADR-016-scanner-sandbox-and-tool-broker.md) | Scanners run from a fixed list, on a private copy, in a sandbox with no network | Accepted |
+| [ADR-017](ADR-017-findings-and-imported-results.md) | Scanner results are untrusted input, stored as bounded findings, never proof | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

@@ -1,0 +1,446 @@
+"""The sandbox and the broker: what a scanner can reach, and how every ending is recorded.
+
+These tests start real sandboxed processes, so they need Linux with
+unprivileged namespaces (the same requirement as the no-network test). A
+harmless stand-in "scanner" written in Python plays the part of a tool that
+misbehaves in each way we care about.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import textwrap
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from kotidam import runtime
+from kotidam.core import findings, projects, sources
+from kotidam.runner import adapters, broker, sandbox, snapshot
+from kotidam.runner.sandbox import Mount
+
+from .test_rules import WEB
+
+pytestmark = pytest.mark.netns
+REPO = Path(__file__).resolve().parents[1]
+PYTHON = "/usr/bin/python3"
+
+
+@pytest.fixture(autouse=True)
+def _needs_sandbox() -> None:
+    ready, reason = sandbox.availability()
+    if not ready or not Path(PYTHON).exists():
+        if os.environ.get("KOTIDAM_REQUIRE_NETNS") == "1":
+            pytest.fail(f"the sandbox must be available here: {reason}")
+        pytest.skip(reason)
+
+
+@pytest.fixture
+def box(tmp_path: Path) -> dict[str, Path]:
+    dirs = {name: tmp_path / "box" / name for name in ("root", "snap", "out", "tool")}
+    for path in dirs.values():
+        path.mkdir(parents=True)
+    (dirs["snap"] / "code.py").write_text("print('project file')\n")
+    return dirs
+
+
+def _script(box: dict[str, Path], body: str) -> tuple[list[str], tuple[Mount, ...]]:
+    script = box["tool"] / "probe.py"
+    script.write_text(textwrap.dedent(body))
+    return [PYTHON, "/tool/probe.py"], (Mount(script, "/tool/probe.py"),)
+
+
+def _go(box: dict[str, Path], body: str, **options: Any) -> sandbox.Result:
+    argv, mounts = _script(box, body)
+    argv += options.pop("args", [])
+    return sandbox.run(argv, snapshot=box["snap"], out=box["out"], root=box["root"],
+                       mounts=mounts, **options)  # fmt: skip
+
+
+# --- what a sandboxed program can and cannot do ------------------------------------------------
+
+
+def test_a_scanner_sees_the_copy_and_nothing_else_of_yours(
+    box: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    canary = Path.home() / f".kotidam-canary-{os.getpid()}"
+    canary.write_text("HOME-CANARY")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("OUTSIDE-CANARY")
+    monkeypatch.setenv("KOTIDAM_TEST_TOKEN", "ENV-CANARY")
+    try:
+        result = _go(box, f"""
+            import json, os
+            def can_read(path):
+                try:
+                    open(path).read(); return True
+                except OSError:
+                    return False
+            def can_write(path):
+                try:
+                    open(path, "w").write("x"); return True
+                except OSError:
+                    return False
+            report = {{
+                "project": open("/work/code.py").read(),
+                "home_canary": can_read({str(canary)!r}),
+                "outside": can_read({str(outside)!r}),
+                "real_home_listed": os.path.exists({str(Path.home())!r}),
+                "repo": os.path.exists({str(REPO)!r}),
+                "write_project": can_write("/work/new.py"),
+                "write_system": can_write("/usr/new"),
+                "write_out": can_write("/out/ok.txt"),
+                "env": sorted(os.environ),
+                "caps": [l for l in open("/proc/self/status")
+                         if l.startswith("CapEff")][0].split()[1],
+                "pids": len([p for p in os.listdir("/proc") if p.isdigit()]),
+                "cwd": os.getcwd(),
+            }}
+            print(json.dumps(report))
+        """)  # fmt: skip
+    finally:
+        canary.unlink()
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["project"] == "print('project file')\n"
+    assert not report["home_canary"] and not report["outside"]
+    assert not report["real_home_listed"] and not report["repo"]
+    assert not report["write_project"] and not report["write_system"] and report["write_out"]
+    assert report["env"] == ["HOME", "LANG", "PATH", "TMPDIR"], "nothing inherited from the user"
+    assert int(report["caps"], 16) == 0, "no privileges"
+    assert report["pids"] <= 2, "no other processes are visible"
+    assert report["cwd"] == "/work"
+    assert not (box["snap"] / "new.py").exists()
+
+
+def test_a_scanner_has_no_network(box: dict[str, Path]) -> None:
+    result = _go(box, """
+        import json, socket
+        outcome = {"interfaces": [name for _, name in socket.if_nameindex()]}
+        for label, address in (("internet", ("192.0.2.1", 80)), ("loopback", ("127.0.0.1", 11434)),
+                               ("metadata", ("169.254.169.254", 80))):
+            try:
+                socket.create_connection(address, timeout=1).close()
+                outcome[label] = "connected"
+            except OSError as exc:
+                outcome[label] = type(exc).__name__
+        try:
+            socket.getaddrinfo("example.com", 80)
+            outcome["dns"] = "resolved"
+        except OSError:
+            outcome["dns"] = "failed"
+        print(json.dumps(outcome))
+    """)  # fmt: skip
+    outcome = json.loads(result.stdout)
+    assert outcome["interfaces"] == ["lo"]
+    assert outcome["dns"] == "failed"
+    assert "connected" not in outcome.values(), "not even this computer's own services"
+
+
+def test_arguments_are_never_interpreted_by_a_shell(box: dict[str, Path]) -> None:
+    hostile = ["; touch /out/pwned", "$(touch /out/pwned2)", "`id`", "a b", "--", "*"]
+    result = _go(box, "import json, sys; print(json.dumps(sys.argv[1:]))", args=hostile)
+    assert json.loads(result.stdout) == hostile
+    assert list(box["out"].iterdir()) == []
+    with pytest.raises(ValueError, match="cannot be shown"):
+        Mount(Path("/tmp/a=b"), "/tool/x").spec()  # noqa: S108
+    with pytest.raises(ValueError, match="cannot be shown"):
+        Mount(Path("/usr/bin/true"), "relative").spec()
+
+
+def test_time_limit_stops_the_scanner_and_everything_it_started(box: dict[str, Path]) -> None:
+    started = time.monotonic()
+    result = _go(box, """
+        import os, time
+        if os.fork() == 0:
+            if os.fork() == 0:
+                time.sleep(2); open("/out/late.txt", "w").write("still alive")
+            os._exit(0)
+        open("/out/started.txt", "w").write("x")
+        time.sleep(60)
+    """, timeout=1)  # fmt: skip
+    assert result.timed_out and not result.cancelled and result.returncode != 0
+    assert time.monotonic() - started < 10
+    time.sleep(2.5)
+    assert sorted(p.name for p in box["out"].iterdir()) == ["started.txt"], "children died too"
+
+
+def test_cancelling_stops_a_running_scanner(box: dict[str, Path]) -> None:
+    cancel = threading.Event()
+    threading.Timer(0.5, cancel.set).start()
+    started = time.monotonic()
+    result = _go(box, "import time; time.sleep(60)", cancel=cancel, timeout=30)
+    assert result.cancelled and not result.timed_out
+    assert time.monotonic() - started < 10
+
+
+def test_output_is_capped_and_large_files_are_refused(box: dict[str, Path]) -> None:
+    result = _go(box, """
+        import sys
+        sys.stdout.write("A" * 1_000_000); sys.stderr.write("B" * 1_000_000)
+    """)  # fmt: skip
+    assert len(result.stdout) == sandbox.MAX_CAPTURE and len(result.stderr) == sandbox.MAX_CAPTURE
+    big = _go(box, f"""
+        with open("/out/big", "wb") as handle:
+            for _ in range({sandbox.MAX_FILE_BYTES // (1 << 20) + 8}):
+                handle.write(b"0" * (1 << 20))
+    """)  # fmt: skip
+    assert big.returncode != 0, "writing past the size limit ends the program"
+
+
+# --- the broker, with a stand-in scanner --------------------------------------------------------
+
+GOOD = """
+    import json, sys
+    if sys.argv[1:] == ["--version"]:
+        print("stand-in 1.2.3"); raise SystemExit(0)
+    results = []
+    for line, text in enumerate(open("/work/app.py"), 1):
+        if "DANGER" in text:
+            results.append({"ruleId": "danger", "level": "error", "message": {"text": "Danger"},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": "/work/app.py"},
+                               "region": {"startLine": line}}}]})
+    document = {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "stand-in"}},
+                                              "results": results}]}
+    json.dump(document, open("/out/result.json", "w"))
+"""
+
+
+@pytest.fixture
+def setup(home: runtime.Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    connection = sqlite3.connect(home.database, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    pid = str(projects.create_project(connection, "p", WEB)["id"])
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "app.py").write_text("ok = 1\nDANGER = 2\nfine = 3\nDANGER = 4\n")
+    sources.set_source(connection, pid, str(code), home.root)
+    tool_dir = tmp_path / "standin"
+    tool_dir.mkdir()
+
+    def install(body: str = GOOD, *, timeout: int = 30, version: str = "1.2.3",
+                watch: Path | None = None, missing: str = "") -> None:  # fmt: skip
+        script = tool_dir / "standin.py"
+        script.write_text(textwrap.dedent(body))
+
+        def plan() -> adapters.Plan | str:
+            if missing:
+                return missing
+            return adapters.Plan(
+                argv=[PYTHON, "/tool/standin.py"],
+                mounts=(Mount(script, "/tool/standin.py"),),
+                version_argv=[PYTHON, "/tool/standin.py", "--version"],
+                data_version="test rules 1", cautions=["Stand-in caution."], watch=watch,
+            )  # fmt: skip
+
+        tool = adapters.Tool("standin", "standin", "Stand-in", "Test tool.", version, timeout,
+                             "Install it.", plan)  # fmt: skip
+        monkeypatch.setitem(adapters.TOOLS, "standin", tool)
+
+    install()
+    yield connection, home, pid, code, install
+    connection.close()
+
+
+def _scan(setup: Any, cancel: threading.Event | None = None) -> dict[str, Any]:
+    connection, home, pid, _, _ = setup
+    scan_id = broker.start(connection, pid, "standin")
+    return broker.execute(connection, home.root, pid, scan_id, cancel)
+
+
+def _leftovers(home: runtime.Home) -> list[str]:
+    scans = home.root / "run" / "scans"
+    return sorted(p.name for p in scans.iterdir()) if scans.exists() else []
+
+
+def test_a_scan_records_what_was_scanned_and_cleans_up(setup: Any) -> None:
+    connection, home, pid, code, _ = setup
+    scan = _scan(setup)
+    assert (scan["status"], scan["findings_count"], scan["tool_version"]) == ("success", 2, "1.2.3")
+    assert scan["scope"] == {"files": 1, "bytes": 38, "left_out": {}, "truncated": False}
+    assert len(scan["snapshot_digest"]) == 64 and scan["data_version"] == "test rules 1"
+    assert scan["cautions"] == ["Stand-in caution."] and scan["conclusive"]
+    listed = findings.list_findings(connection, pid)
+    assert [(f["path"], f["line"], f["state"]) for f in listed] == [
+        ("app.py", 2, "present"), ("app.py", 4, "present")]  # fmt: skip
+    assert _leftovers(home) == [], "the private copy and scratch folders are deleted"
+
+    (code / "app.py").write_text("ok = 1\nfine = 2\nfine = 3\nDANGER = 4\n")
+    again = _scan(setup)
+    assert again["snapshot_digest"] != scan["snapshot_digest"]
+    states = {f["line"]: f["state"] for f in findings.list_findings(connection, pid)}
+    assert states == {2: "not_seen", 4: "present"}
+    by_id = {s["id"]: s for s in findings.list_scans(connection, pid)}
+    assert by_id[scan["id"]]["stale"] and not by_id[again["id"]]["stale"]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "detail"),
+    [
+        (
+            "import sys\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)\n"
+            "sys.stderr.write('boom password=hunter2hunter2'); raise SystemExit(3)",
+            "failed",
+            "stopped with an error",
+        ),
+        (
+            "import sys\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)\n"
+            "open('/out/result.json', 'w').write('not json')",
+            "failed",
+            "could not be read safely",
+        ),
+        (
+            "import sys\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)",
+            "failed",
+            "stopped with an error",
+        ),
+        (
+            "import os, sys\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)\n"
+            "os.symlink('/etc/passwd', '/out/result.json')",
+            "failed",
+            "stopped with an error",
+        ),
+        ("import sys\nraise SystemExit(1)", "failed", "could not be started"),
+        (
+            "import sys, time\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)\n"
+            "time.sleep(60)",
+            "failed",
+            "stopped after 1 seconds",
+        ),
+    ],
+)
+def test_every_bad_ending_is_recorded_as_such_never_as_clean(
+    setup: Any, body: str, status: str, detail: str
+) -> None:
+    connection, home, pid, _, install = setup
+    install(body, timeout=1)
+    scan = _scan(setup)
+    assert scan["status"] == status and detail in scan["detail"], scan["detail"]
+    assert not scan["conclusive"] and scan["findings_count"] == 0
+    assert "hunter2" not in json.dumps(scan), "secrets in a scanner's error output are removed"
+    assert findings.summary(connection, pid)["next_step"]["action"] == "rerun"
+    assert _leftovers(home) == []
+
+
+def test_cancelling_a_scan_is_recorded_and_cleans_up(setup: Any) -> None:
+    _connection, home, _pid, _, install = setup
+    install("import sys, time\nif '--version' in sys.argv: print('1.2.3'); raise SystemExit(0)\n"
+            "time.sleep(60)")  # fmt: skip
+    cancel = threading.Event()
+    threading.Timer(1.0, cancel.set).start()
+    scan = _scan(setup, cancel)
+    assert scan["status"] == "cancelled" and "says nothing about your code" in scan["detail"]
+    assert _leftovers(home) == []
+
+
+def test_missing_scanner_wrong_version_and_changed_database_are_all_visible(
+    setup: Any, tmp_path: Path
+) -> None:
+    _connection, _home, _pid, _, install = setup
+    install(missing="Stand-in has no database on this computer.")
+    missing = _scan(setup)
+    assert (missing["status"], missing["detail"]) == (
+        "failed", "Stand-in has no database on this computer.")  # fmt: skip
+
+    install(version="9.9.9")
+    other_version = _scan(setup)
+    assert other_version["status"] == "success"
+    assert "version 1.2.3 of the scanner. Kotidam was tested with 9.9.9" in other_version["detail"]
+
+    database = tmp_path / "db.bin"
+    database.write_text("v1")
+    body = GOOD + "\n    open('/data/db.bin', 'w').write('tampered-and-longer')\n"
+    script_mounts = Mount(database.parent, "/data", writable=True)
+    install(body, watch=database)
+    tool = adapters.TOOLS["standin"]
+    original = tool.plan
+
+    def with_data() -> adapters.Plan | str:
+        plan = original()
+        assert isinstance(plan, adapters.Plan)
+        plan.mounts = (*plan.mounts, script_mounts)
+        return plan
+
+    adapters.TOOLS["standin"] = adapters.Tool(tool.id, tool.program, tool.title, tool.what,
+                                              tool.tested_version, tool.timeout,
+                                              tool.install_hint, with_data)  # fmt: skip
+    changed = _scan(setup)
+    assert "changed its own database" in changed["detail"]
+
+
+def test_a_scan_cannot_start_without_a_folder_or_while_another_runs(setup: Any) -> None:
+    connection, home, pid, code, _ = setup
+    with pytest.raises(projects.Invalid, match="unknown check"):
+        broker.start(connection, pid, "rm -rf /")
+    running = broker.start(connection, pid, "standin")
+    with pytest.raises(projects.Invalid, match="already running"):
+        broker.start(connection, pid, "standin")
+    shutil.rmtree(code)
+    gone = broker.execute(connection, home.root, pid, running)
+    assert gone["status"] == "failed" and "does not exist" in gone["detail"]
+    sources.clear_source(connection, pid)
+    with pytest.raises(projects.Invalid, match="choose the folder"):
+        broker.start(connection, pid, "standin")
+
+
+def test_an_internal_error_still_ends_the_scan(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _connection, home, _pid, _, _ = setup
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(snapshot, "take", broken)
+    scan = _scan(setup)
+    assert scan["status"] == "failed" and "RuntimeError" in scan["detail"]
+    assert _leftovers(home) == []
+
+
+# --- the real scanners, when they are installed --------------------------------------------------
+
+
+@pytest.mark.scanners
+@pytest.mark.parametrize(
+    ("tool_id", "expected"),
+    [
+        ("gitleaks", {"findings": 1}),
+        ("semgrep", {"findings": 4}),
+        ("trivy-inventory", {"components": 3}),
+        ("trivy-vulnerabilities", {"findings_at_least": 5}),
+    ],
+)
+def test_real_scanners_find_what_is_planted_in_the_demo_project(
+    setup: Any, tmp_path: Path, tool_id: str, expected: dict[str, int]
+) -> None:
+    connection, home, pid, _, _ = setup
+    plan = adapters.TOOLS[tool_id].plan()
+    if isinstance(plan, str):
+        if os.environ.get("KOTIDAM_REQUIRE_SCANNERS") == "1":
+            pytest.fail(plan)
+        pytest.skip(plan)
+    demo = tmp_path / "demo"
+    shutil.copytree(REPO / "fixtures" / "demo-project", demo)
+    shutil.copy(demo / "requirements.fixture.txt", demo / "requirements.txt")
+    sources.set_source(connection, pid, str(demo), home.root)
+    scan = broker.run_now(connection, home.root, pid, tool_id)
+    assert scan["status"] == "success", scan["detail"]
+    assert scan["tool_version"] and scan["cautions"], "every real scan states its limits"
+    if "findings" in expected:
+        assert scan["findings_count"] == expected["findings"]
+    if "findings_at_least" in expected:
+        assert scan["findings_count"] >= expected["findings_at_least"]
+    if "components" in expected:
+        assert scan["components_count"] == expected["components"]
+    stored = json.dumps([dict(r) for r in connection.execute("SELECT * FROM finding")])
+    planted = (
+        (demo / "notes_api" / "app.py").read_text().split('EXPORT_API_KEY = "')[1].split('"')[0]
+    )
+    assert planted not in stored, "the secret's value is never stored"
+    assert _leftovers(home) == []

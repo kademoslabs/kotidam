@@ -100,15 +100,20 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Partly built: time and size limits and an off-switch; no concurrency limit yet |
 | T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Built |
 
-### Scanner execution (from M3)
+### Scanner execution and results
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-40 | A scanner, or code it analyses, reads host files or credentials | I, E | Read-only snapshot; no host credentials; no container socket; isolation verified per operating system | `aisvs:1.01:C9.3.1` | Planned M3 |
-| T-41 | A scanner sends code or telemetry out | I | No network for scanner runs, enforced by the operating system, not by a scanner setting | `aisvs:1.01:C9.1.1` | Planned M3; technique spiked |
-| T-42 | Command injection through scanner arguments | E | Fixed manifests; typed arguments passed as a list; no shell | `asvs:5.0.0:V1.2.5` | Planned M3 |
-| T-43 | A failed, partial or missing scan is shown as clean | T, R | Distinct states for success, partial, failed, cancelled and stale | — | Planned M3 |
-| T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Planned M3; fixtures ready |
+| T-40 | A scanner, or code it analyses, reads host files or credentials | I, E | Read-only snapshot; no host credentials; no container socket; isolation verified per operating system | `aisvs:1.01:C9.3.1` | Built for Linux (M3): private copy, empty file tree, no capabilities. Tested in `tests/test_runner.py`. Other systems: import only |
+| T-41 | A scanner sends code or telemetry out | I | No network for scanner runs, enforced by the operating system, not by a scanner setting | `aisvs:1.01:C9.1.1` | Built (M3): empty network namespace; tested |
+| T-42 | Command injection through scanner arguments | E | Fixed manifests; typed arguments passed as a list; no shell | `asvs:5.0.0:V1.2.5` | Built (M3); tested |
+| T-43 | A failed, partial or missing scan is shown as clean | T, R | Distinct states for success, partial, failed, cancelled and stale | — | Built (M3); tested for every ending, including a missing database |
+| T-45 | A results file is oversized, damaged, or names addresses and paths to fetch | D, I | Size and count limits; nothing fetched or opened; out-of-project paths dropped | `asvs:5.0.0:V5.2.1` | Built (M3); tested |
+| T-46 | A secret found by a scanner is copied into Kotidam's records, logs or exports | I | Scanners asked to redact; snippets never stored; all stored text filtered | — | Built (M3); tested. The filter is pattern-based and cannot recognise every secret |
+| T-47 | A scanner outlives its scan or leaves a copy of the code behind | D, I | Time limit, cancel, kill-on-parent-exit; copy deleted after every scan | — | Built (M3); tested |
+| T-48 | A link placed in the source folder leads the copy outside it | I | Links are never followed; files opened with no-follow | — | Built (M3); tested |
+| T-49 | A kernel flaw lets a scanner escape the sandbox | E | None beyond keeping the system updated; no seccomp filter | — | Accepted risk, documented in ADR-016 |
+| T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Built (M3): shown as text only, tested in a real browser. Findings are not sent to the model yet |
 
 ### Accountability
 
@@ -139,11 +144,15 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Control matrix consistency | `tests/test_controls.py` |
 | Search text cannot inject query syntax | `spikes/fts5/test_search.py` |
 | Fixtures are synthetic and complete | `tests/test_fixtures.py` |
+| A sandboxed scanner cannot read the home folder, write to the project copy, see other processes, keep privileges or reach any network | `tests/test_runner.py` |
+| Time limit, cancel and internal errors end the scan, kill its children and delete the copy | `tests/test_runner.py`, `tests/test_scan_web.py` |
+| Failed, cancelled, incomplete and out-of-date scans are never presented as a clean result | `tests/test_scans.py`, `tests/test_runner.py` |
+| Hostile, oversized and damaged results files are refused or defused; nothing is fetched | `tests/test_scans.py`, `tests/test_scan_web.py`, `tests/test_browser.py` |
 
 ## Open questions
 
 1. No second reviewer has examined this model.
 2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
-3. Scanner isolation is undecided between rootless containers and lighter process sandboxing; the choice depends on per-platform tests (M3).
+3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
 5. Windows and macOS behaviour is untested.

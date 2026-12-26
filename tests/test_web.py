@@ -105,6 +105,7 @@ def test_ui_files_are_self_contained_and_never_build_html_from_text() -> None:
         "api.js",
         "dom.js",
         "design.js",
+        "checks.js",
         "app.css",
     }
     for file in files:

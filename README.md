@@ -13,7 +13,7 @@
 
 ## Project status
 
-**Early alpha (milestone M2).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. You can also draw how your application fits together, get a list of what could go wrong, decide what to do about each item, and link it to requirements and planned checks. Scanning and triage are not built yet. It has had no independent security review; do not rely on it for anything important yet.
+**Early alpha (milestone M3).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. You can also draw how your application fits together, get a list of what could go wrong, decide what to do about each item, and link it to requirements and planned checks. You can import results from security scanners (SARIF and CycloneDX), or on Linux have Kotidam run Gitleaks, Semgrep or Trivy if you already have them, inside a sandbox with no network and no access to your other files. Triage of findings is not built yet. It has had no independent security review; do not rely on it for anything important yet.
 
 What Kotidam is designed to be:
 
