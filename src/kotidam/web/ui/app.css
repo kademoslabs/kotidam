@@ -129,3 +129,9 @@ main:has(.workbench) { max-width: 1280px; }
 .tag.decision-not_relevant { color: var(--muted); }
 details > summary { cursor: pointer; font-weight: 600; }
 .help { display: block; font-weight: 400; }
+.diagram .flow text, .diagram .boundary text { paint-order: stroke; stroke: var(--panel);
+  stroke-width: 4px; stroke-linejoin: round; }
+.plain { margin-top: 4px; font-size: .92rem; }
+.plain > summary { font-weight: 400; color: var(--accent); }
+.plain p { margin: 6px 0; }
+.savebar button { padding: 5px 12px; }

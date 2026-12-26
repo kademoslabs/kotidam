@@ -100,6 +100,38 @@ def run(home: Path) -> dict[str, Any]:
         report["ask_results"] = len(asked["results"]) > 0
         _, markdown = _call(port, "GET", f"/api/projects/{pid}/export?format=markdown", token=token)
         report["export_has_citations"] = "`v5.0.0-" in markdown
+        # Design and threats: draw, decide, change the design, see the decision re-opened.
+        base_path = f"/api/projects/{pid}"
+        status, drawn = _call(
+            port, "POST", f"{base_path}/designs", {"name": "Main", "template": "ai-service"}, token
+        )
+        report["design_create"] = status
+        did = drawn["id"]
+        _, listed_threats = _call(port, "GET", f"{base_path}/designs/{did}/threats", token=token)
+        report["threats"] = len(listed_threats)
+        threat = next(t for t in listed_threats if t["key"] == "TR-AI-INJECTION:f-prompt")
+        decision = {"disposition": "mitigate", "rationale": "Inputs are screened first.",
+                    "owner": "Team", "likelihood": "medium", "impact": "high"}  # fmt: skip
+        report["decide"] = _call(
+            port, "PUT", f"{base_path}/threats/{threat['id']}/review", decision, token
+        )[0]
+        report["link"] = _call(
+            port, "POST", f"{base_path}/threats/{threat['id']}/requirements",
+            {"requirement": "aisvs:1.01:C2.1.3"}, token,
+        )[0]  # fmt: skip
+        graph = drawn["graph"]
+        next(f for f in graph["flows"] if f["id"] == "f-prompt")["authenticated"] = "no"
+        _, saved = _call(port, "PUT", f"{base_path}/designs/{did}", {"graph": graph}, token)
+        report["decisions_reopened"] = saved["changes"]["reviews_made_stale"]
+        report["snapshot"] = _call(
+            port, "POST", f"{base_path}/designs/{did}/snapshots", {"note": ""}, token
+        )[0]
+        _, summary = _call(
+            port, "GET", f"{base_path}/designs/{did}/export?format=markdown", token=token
+        )
+        report["design_export_has_citation"] = "`v1.01-C2.1.3`" in summary
+        _, ai_ideas = _call(port, "POST", f"{base_path}/designs/{did}/ai-review", {}, token)
+        report["ai_ideas"] = len(ai_ideas["added"])
         _, meta = _call(port, "GET", "/api/meta", token=token)
         report["ai_enabled"] = meta["ai"]["enabled"]
         report["packs"] = [pack["id"] for pack in meta["packs"]]

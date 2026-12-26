@@ -508,6 +508,18 @@ def _get_row(connection: sqlite3.Connection, project_id: str, threat_id: str) ->
     return row
 
 
+def _guidance(connection: sqlite3.Connection, requirement_id: str) -> list[dict[str, Any]]:
+    """Plain-language help for a requirement, from the installed guidance packs."""
+    return [
+        dict(row)
+        for row in connection.execute(
+            "SELECT g.summary, g.why, g.how, p.title, p.licence FROM guidance g "
+            "JOIN guidance_pack p ON p.id = g.pack_id WHERE g.requirement_id = ? ORDER BY p.id",
+            (requirement_id,),
+        )
+    ]
+
+
 def _describe(
     connection: sqlite3.Connection, row: sqlite3.Row, graph: Graph, in_project: dict[str, str]
 ) -> dict[str, Any]:
@@ -531,6 +543,7 @@ def _describe(
     ]
     for requirement in linked:
         requirement["citation"] = parse_requirement_id(requirement["id"]).citation()
+        requirement["guidance"] = _guidance(connection, requirement["id"])
     threat["requirements"] = linked
     linked_ids = {r["id"] for r in linked}
     threat["suggested_requirements"] = [
@@ -540,6 +553,7 @@ def _describe(
             "text": connection.execute(
                 "SELECT text FROM requirement WHERE id = ?", (rid,)
             ).fetchone()["text"],
+            "guidance": _guidance(connection, rid),
         }
         for rid in (rule.requirements if rule else ())
         if in_project.get(rid) in ("applicable", "unknown") and rid not in linked_ids

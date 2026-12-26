@@ -143,7 +143,7 @@ Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
 
 | Part | Where | What it does |
 |---|---|---|
-| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
+| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `design`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
 | Data folder | `paths.py` | One owner-only folder; refuses to use files other users can read |
 | Storage | `storage/` | SQLite with forward-only, checksummed migrations; backup and restore |
 | Standards | `standards/`, `core/catalogue_store.py` | Verifies the pinned files and imports them once; a published version is never rewritten |

@@ -520,3 +520,43 @@ def test_diagram_limits_are_enforced() -> None:
     ):  # fmt: skip
         with pytest.raises(design.DesignInvalid):
             design.parse_graph(bad)
+
+
+def test_threats_carry_plain_language_help_for_their_requirements(
+    db: sqlite3.Connection, pid: str
+) -> None:
+    from kotidam import paths
+    from kotidam.core import guidance
+
+    guidance.import_builtin_packs(db, paths.guidance_root())
+    did = _design(db, pid)["id"]
+    threat = _by_key(db, pid, did, "TR-STORE-INJECTION:f-queries")
+    (suggested,) = threat["suggested_requirements"]
+    assert suggested["guidance"][0]["licence"] == "CC-BY-SA-4.0"
+    assert suggested["guidance"][0]["summary"] and suggested["guidance"][0]["how"]
+    linked = threats.link_requirement(db, pid, threat["id"], "asvs:5.0.0:V1.2.4")
+    assert linked["requirements"][0]["guidance"][0]["why"]
+    flood = _by_key(db, pid, did, "TR-FLOOD:web-app")
+    assert all(r["guidance"] == [] for r in flood["suggested_requirements"]), "no help written yet"
+
+
+def test_a_failed_save_leaves_the_design_exactly_as_it_was(
+    db: sqlite3.Connection, pid: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    did = _design(db, pid)["id"]
+    before = design.get_design(db, pid, did)
+    events = len(audit.events(db, pid))
+
+    def broken(*_: object) -> dict[str, int]:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(threats, "sync", broken)
+    changed = template_graph("multi-tenant")
+    with pytest.raises(RuntimeError):
+        design.save_design(db, pid, did, changed)
+    with pytest.raises(RuntimeError):
+        design.create_design(db, pid, "Second", changed)
+    assert design.get_design(db, pid, did) == before
+    assert len(design.list_designs(db, pid)) == 1
+    assert len(audit.events(db, pid)) == events
+    assert not db.in_transaction

@@ -82,12 +82,27 @@ jobs:
       - run:
           name: Build the package and check an installed copy works on its own
           command: |
+            set -euo pipefail
             uv build --wheel -o /tmp/dist
+            # Install exactly the locked, hash-checked dependencies, then the wheel with no
+            # dependency resolution of its own, so this step cannot pull an unreviewed version.
+            uv export --locked --no-dev --no-emit-project --format requirements-txt -o /tmp/locked.txt
+            uv venv /tmp/installed
+            uv pip install --python /tmp/installed/bin/python --require-hashes -r /tmp/locked.txt
+            uv pip install --python /tmp/installed/bin/python --no-deps /tmp/dist/kotidam-*.whl
             cd /tmp
-            uv run --no-project --isolated --with /tmp/dist/kotidam-*.whl \
-              kotidam --home /tmp/kotidam-home init --sample
-            uv run --no-project --isolated --with /tmp/dist/kotidam-*.whl \
-              kotidam --home /tmp/kotidam-home doctor
+            /tmp/installed/bin/kotidam --home /tmp/kotidam-home init --sample
+            /tmp/installed/bin/kotidam --home /tmp/kotidam-home doctor
+            /tmp/installed/bin/kotidam --home /tmp/kotidam-home projects
+
+      - run:
+          name: Drive the real page in headless Chromium
+          environment:
+            KOTIDAM_REQUIRE_BROWSER: "1"
+          command: |
+            set -euo pipefail
+            uv run --group browser playwright install --with-deps chromium
+            uv run --group browser pytest -m browser
 
       - run:
           name: Audit dependencies for known vulnerabilities

@@ -39,8 +39,9 @@ On a project page, **Design and threats** lets you draw how the application fits
 
 - **Parts** are people, services, data stores, outside services and AI models. **Data flows** are arrows between them. A **trust boundary** groups parts that trust each other, for example "our systems" or "the internet".
 - Select a part or an arrow to answer a few questions about it: is it encrypted, does it carry sensitive data, and so on. **Not sure yet** is always allowed; Kotidam then assumes the cautious answer and lists what the diagram does not say.
+- **Undo** and **Redo** (or Ctrl+Z and Ctrl+Shift+Z) step through your changes. **Tidy up** arranges the parts automatically, one band per trust boundary. If you try to leave with unsaved changes, Kotidam asks first.
 - **Save diagram** updates **What could go wrong**: a list suggested by fixed rules. For each item decide whether you will reduce the risk, accept it, or whether it does not apply, and write why. Reducing or accepting a risk also needs an owner and how likely and how bad it would be.
-- Link the requirements that deal with a threat and say how you will check them.
+- Link the requirements that deal with a threat and say how you will check them. Where Kotidam has plain-language help for a requirement, it is shown beside it.
 - If you later change the diagram, decisions that depended on the changed part are marked **Needs another look**. Nothing stays approved by accident.
 - **Save a snapshot** keeps a fixed copy so you can compare later. The summary downloads as Markdown; the design file downloads as JSON and can be opened in another project.
 
@@ -65,6 +66,14 @@ Run these from the `kotidam` folder with `uv run` in front, for example `uv run 
 | `kotidam restore FILE` | Replace your data with a backup. The data being replaced is kept beside it |
 | `kotidam pack list` / `import FILE` / `remove ID` | Manage plain-language guidance packs |
 | `kotidam uninstall` | Delete all Kotidam data from this computer |
+
+Designs can also be handled from the terminal:
+
+```
+uv run kotidam design list "My project"
+uv run kotidam design export "My project" "Main" --format markdown -o design.md
+uv run kotidam design import "My project" design.json
+```
 
 ## Where your data lives
 

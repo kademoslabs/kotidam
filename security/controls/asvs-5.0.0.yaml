@@ -114,6 +114,10 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_standards.py::test_altered_file_is_refused - pinned standards are verified with SHA-256."
+  V1.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network and tests/test_design_web.py::test_hostile_design_input_over_the_api - untrusted files are parsed as JSON only and must match a closed schema of known types; unknown fields and types are refused. No pickle, marshal or unsafe YAML loading is used on untrusted input."
   V1.2.4:
     status: pass
     method: automated_test
@@ -126,6 +130,10 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_unknown_fields_and_values_are_refused - validation runs on the server, independent of the UI."
+  V2.2.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design.py::test_diagram_limits_are_enforced (a flow must join two existing, different parts; a part's boundary must exist), ::test_a_review_needs_a_reason_an_owner_and_a_risk and ::test_the_database_itself_refuses_an_unexplained_review (a decision must carry the fields its kind requires, enforced in code and by database constraints)."
   V3.2.2:
     status: pass
     method: automated_test

@@ -31,8 +31,8 @@ Scope: the local single-user profile. Status: **proposed, not yet reviewed by a 
 
 | Standard | Level 2 requirements | Applicable | Not applicable | Unknown | Verified |
 |---|---:|---:|---:|---:|---:|
-| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 9 |
-| AISVS 1.01 | 167 | 83 | 77 | 7 | 2 |
+| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 11 |
+| AISVS 1.01 | 167 | 83 | 77 | 7 | 3 |
 
 Few requirements are verified yet. Milestone M1 verified the first ones that its code and tests can prove; each milestone moves more from `not_assessed` to `pass` with evidence. A requirement without recorded evidence is never counted as met.
 

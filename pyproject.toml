@@ -23,6 +23,12 @@ dev = [
     "types-pyyaml",
     "httpx",
 ]
+# Optional: drives the real page in a real browser. Not installed by default.
+#   uv run --group browser playwright install chromium
+#   uv run --group browser pytest -m browser
+browser = [
+    "playwright",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -64,4 +70,5 @@ testpaths = ["tests", "spikes"]
 addopts = "-q --strict-markers"
 markers = [
     "netns: runs a child process inside an empty network namespace (Linux only)",
+    "browser: drives the real page in headless Chromium (needs the optional 'browser' group)",
 ]

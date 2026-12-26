@@ -21,7 +21,7 @@ from pathlib import Path
 
 import kotidam
 from kotidam import paths, runtime
-from kotidam.core import exchange, guidance, projects, sample, settings
+from kotidam.core import design, design_exchange, exchange, guidance, projects, sample, settings
 from kotidam.core.catalogue_store import CatalogueConflict
 from kotidam.standards import ManifestError
 from kotidam.storage import MigrationError, backup_database, restore_database
@@ -237,6 +237,71 @@ def cmd_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _find_design(connection: sqlite3.Connection, project_id: str, wanted: str) -> str:
+    """Resolve a design by id, or by name when exactly one design in the project has that name."""
+    matches = [
+        d["id"]
+        for d in design.list_designs(connection, project_id)
+        if d["id"] == wanted or d["name"].casefold() == wanted.casefold()
+    ]
+    if len(matches) != 1:
+        raise CliError(
+            f"No single design matches '{wanted}'. Run 'kotidam design list PROJECT' to see them."
+        )
+    return str(matches[0])
+
+
+def cmd_design(args: argparse.Namespace) -> int:
+    text = None
+    if args.design_command == "import":
+        source = Path(args.file).expanduser()
+        if not source.is_file():
+            raise CliError(f"{source} is not a file.")
+        if source.stat().st_size > design.MAX_DESIGN_BYTES:
+            raise CliError("That file is too large to be a Kotidam design.")
+    _, connection = _prepared(args)
+    try:
+        project_id = _find_project(connection, args.project)
+        if args.design_command == "list":
+            listing = design.list_designs(connection, project_id)
+            if not listing:
+                _say("No designs yet. Run 'kotidam start' and draw one in the browser.")
+            for item in listing:
+                _say(
+                    f"{item['id']}  {item['name']}  ({item['threats']} threats; "
+                    f"{item['open_threats']} to review, {item['stale_threats']} need another look)"
+                )
+        elif args.design_command == "import":
+            try:
+                result = design_exchange.import_json(connection, project_id, source.read_bytes())
+            except design.DesignInvalid as exc:
+                raise CliError(f"That file was not imported: {exc}") from exc
+            created = result["design"]
+            _say(f"Imported '{created['name']}' as a new design ({created['id']}).")
+            for note in result["not_imported"]:
+                _say(note)
+        else:
+            design_id = _find_design(connection, project_id, args.design)
+            if args.format == "json":
+                text = exchange.dumps(
+                    design_exchange.export_json(connection, project_id, design_id)
+                )
+            else:
+                text = design_exchange.export_markdown(connection, project_id, design_id)
+    finally:
+        connection.close()
+    if text is not None:
+        if args.output:
+            target = Path(args.output).expanduser()
+            if target.exists() and not args.force:
+                raise CliError(f"{target} already exists. Add --force to replace it.")
+            paths.write_private_file(target, text.encode("utf-8"))
+            _say(f"Wrote {target}")
+        else:
+            sys.stdout.write(text)
+    return 0
+
+
 def cmd_backup(args: argparse.Namespace) -> int:
     home, connection = _prepared(args)
     if args.file:
@@ -374,6 +439,19 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--force", action="store_true", help="replace an existing file")
     importer = add("import", cmd_import, "Create a project from an exported JSON file")
     importer.add_argument("file")
+    designs = add("design", cmd_design, "List, export or import a project's designs")
+    design_commands = designs.add_subparsers(dest="design_command", required=True)
+    design_list = design_commands.add_parser("list", help="show a project's designs")
+    design_list.add_argument("project", help="project name or id")
+    design_export = design_commands.add_parser("export", help="write a design and its threats")
+    design_export.add_argument("project", help="project name or id")
+    design_export.add_argument("design", help="design name or id")
+    design_export.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    design_export.add_argument("--output", "-o", help="file to write (default: print)")
+    design_export.add_argument("--force", action="store_true", help="replace an existing file")
+    design_import = design_commands.add_parser("import", help="add a design from a JSON file")
+    design_import.add_argument("project", help="project name or id")
+    design_import.add_argument("file")
     backup = add("backup", cmd_backup, "Save a copy of all your data")
     backup.add_argument("file", nargs="?", help="where to write it (default: the backups folder)")
     restore = add("restore", cmd_restore, "Replace your data with a backup")

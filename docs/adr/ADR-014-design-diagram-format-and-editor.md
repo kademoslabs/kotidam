@@ -34,7 +34,7 @@ Research items R2.1 and R2.3. Code: `src/kotidam/core/design.py`, `core/design_e
 
 - No new runtime dependency and no change to the content security policy.
 - People with existing Threat Dragon models must redraw them for now.
-- The editor is basic: no automatic layout, no undo, labels can overlap. It is expected to be revisited with the wider UI redesign.
+- The editor is simple. It has undo and redo, a "Tidy up" layout and a warning before unsaved work is lost, but labels can still overlap in crowded diagrams. It is expected to be revisited with the wider UI redesign.
 - A future schema change needs a converter, applied to stored designs and snapshots.
 
 ## Reversal conditions

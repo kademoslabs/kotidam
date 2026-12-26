@@ -49,8 +49,9 @@ export function tag(value) {
 }
 
 export function citation(id) {
-  const [, version, local] = id.split(":");
-  return `v${version}-${local}`;
+  // ASVS asks to be cited without the leading "V" (v5.0.0-1.2.5); AISVS keeps its "C".
+  const [standard, version, local] = id.split(":");
+  return `v${version}-${standard === "asvs" ? local.replace(/^V/, "") : local}`;
 }
 
 // The same for drawings. Only attributes and text are set; nothing is parsed as markup.

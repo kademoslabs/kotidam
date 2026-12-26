@@ -29,6 +29,14 @@ EXPECTED_JOURNEY = {
     "ask_mode": "search",
     "ask_results": True,
     "export_has_citations": True,
+    "design_create": 201,
+    "threats": 20,
+    "decide": 200,
+    "link": 200,
+    "decisions_reopened": 1,
+    "snapshot": 201,
+    "design_export_has_citation": True,
+    "ai_ideas": 0,
     "ai_enabled": False,
     "packs": ["kotidam-starter"],
     "second_link": True,
@@ -192,3 +200,42 @@ def test_first_use_journey_works_with_no_network_at_all(tmp_path: Path) -> None:
         pytest.skip(reason)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout.strip().splitlines()[-1]) == EXPECTED_JOURNEY
+
+
+def test_design_commands_list_export_and_import(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from kotidam.core import design
+    from kotidam.core.design_templates import template_graph
+
+    home = tmp_path / "data"
+    assert _run(home, "init") == 0
+    connection = connect(home / "kotidam.sqlite3")
+    pid = projects.create_project(connection, "Shop", WEB)["id"]
+    design.create_design(connection, pid, "Main", template_graph("web-api"))
+    connection.close()
+    capsys.readouterr()
+
+    assert _run(home, "design", "list", "Shop") == 0
+    assert "Main  (10 threats; 10 to review, 0 need another look)" in capsys.readouterr().out
+    assert _run(home, "design", "export", "Shop", "Main") == 0
+    assert "Nothing here is a statement of compliance" in capsys.readouterr().out
+    target = tmp_path / "main.json"
+    assert (
+        _run(home, "design", "export", "Shop", "main", "--format", "json", "-o", str(target)) == 0
+    )
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert (
+        _run(home, "design", "export", "Shop", "Main", "--format", "json", "-o", str(target)) == 2
+    )
+    assert "already exists" in capsys.readouterr().err
+    assert _run(home, "design", "import", "Shop", str(target)) == 0
+    assert "Imported 'Main' as a new design" in capsys.readouterr().out
+    assert _run(home, "design", "export", "Shop", "Main") == 2, "two designs now share the name"
+    assert "No single design matches" in capsys.readouterr().err
+
+    hostile = REPO / "fixtures" / "adversarial" / "designs" / "external-reference.json"
+    assert _run(home, "design", "import", "Shop", str(hostile)) == 2
+    assert "was not imported" in capsys.readouterr().err
+    assert _run(home, "design", "import", "Shop", str(tmp_path / "missing.json")) == 2
+    assert _run(home, "design", "list", "Nobody") == 2

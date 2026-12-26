@@ -34,6 +34,26 @@ function newId(prefix, taken) {
   }
 }
 
+// The design page that is open, if any: lets the router ask before unsaved work is lost.
+let active = null;
+
+export function closeDesign() {
+  if (active) active.dispose();
+  active = null;
+}
+
+// Called by the router before it shows another page. False means "stay where you are".
+export function leaveDesign() {
+  if (!active) return true;
+  if (location.hash === active.hash) return false;
+  if (active.isDirty() && !window.confirm("You have unsaved changes to the diagram. Leave without saving them?")) {
+    history.replaceState(null, "", active.hash);
+    return false;
+  }
+  closeDesign();
+  return true;
+}
+
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
@@ -91,6 +111,11 @@ export async function designPage(projectId, designId) {
   let ai;
   let dirty = false;
   let drag = null;
+  let saved = "";      // the diagram as last saved, as text
+  let last = "";       // the diagram at the latest undo step
+  let lastGroup = null;
+  let undone = [];
+  let redone = [];
   const svg = s("svg", { class: "diagram", role: "group", "aria-label": "Design diagram" });
   const editorBox = h("div", { class: "card editor" });
   const saveBar = h("div", { class: "row savebar" });
@@ -99,6 +124,11 @@ export async function designPage(projectId, designId) {
     [design, threats] = await Promise.all([
       api.get(`${base}/designs/${designId}`), api.get(`${base}/designs/${designId}/threats`)]);
     graph = structuredClone(design.graph);
+    saved = JSON.stringify(graph);
+    last = saved;
+    lastGroup = null;
+    undone = [];
+    redone = [];
     dirty = false;
   }
 
@@ -110,9 +140,78 @@ export async function designPage(projectId, designId) {
     return list.find((item) => item.id === view.selected.id) || null;
   };
 
-  function touch() {
-    dirty = true;
+  // Record a change. Changes in the same group (typing in one box, nudging one part) are one undo step.
+  function touch(group) {
+    const now = JSON.stringify(graph);
+    if (now === last) return;
+    if (!group || group !== lastGroup) {
+      undone.push(last);
+      if (undone.length > 100) undone.shift();
+    }
+    redone = [];
+    last = now;
+    lastGroup = group || null;
+    dirty = now !== saved;
     drawSaveBar();
+  }
+
+  function step(from, to) {
+    if (!from.length) return;
+    to.push(last);
+    last = from.pop();
+    lastGroup = null;
+    graph = JSON.parse(last);
+    dirty = last !== saved;
+    if (!selectedItem()) view.selected = null;
+    draw();
+    drawEditor();
+    drawSaveBar();
+  }
+  const undo = () => step(undone, redone);
+  const redo = () => step(redone, undone);
+
+  // Arrange parts left to right in the order data reaches them, one band per trust boundary.
+  function tidy() {
+    if (!graph.elements.length) return;
+    const depth = new Map();
+    const incoming = new Set(graph.flows.map((f) => f.target));
+    let roots = graph.elements.filter((e) => e.type === "person");
+    if (!roots.length) roots = graph.elements.filter((e) => !incoming.has(e.id));
+    if (!roots.length) roots = [graph.elements[0]];
+    let frontier = roots.map((e) => e.id);
+    frontier.forEach((id) => depth.set(id, 0));
+    for (const directed of [true, false]) {
+      while (frontier.length) {
+        const next = [];
+        for (const id of frontier) {
+          for (const f of graph.flows) {
+            const to = f.source === id ? f.target : !directed && f.target === id ? f.source : null;
+            if (to && !depth.has(to)) { depth.set(to, depth.get(id) + 1); next.push(to); }
+          }
+        }
+        frontier = next;
+      }
+      frontier = [...depth.keys()];
+    }
+    for (const e of graph.elements) if (!depth.has(e.id)) depth.set(e.id, 0);
+    const bands = [...graph.boundaries.map((b) => b.id), null]
+      .map((id) => graph.elements.filter((e) => (e.boundary || null) === id))
+      .filter((members) => members.length)
+      .sort((a, b) => Math.min(...a.map((e) => depth.get(e.id))) - Math.min(...b.map((e) => depth.get(e.id))));
+    let top = 50;
+    for (const members of bands) {
+      const rows = new Map();
+      members.sort((a, b) => a.y - b.y || a.x - b.x);
+      for (const e of members) {
+        const row = rows.get(depth.get(e.id)) || 0;
+        rows.set(depth.get(e.id), row + 1);
+        e.x = Math.min(3800, 40 + depth.get(e.id) * 310);
+        e.y = Math.min(3800, top + row * 100);
+      }
+      top += Math.max(...rows.values()) * 100 + 60;
+    }
+    touch();
+    draw();
   }
 
   function choose(kind, id, keepFocus) {
@@ -197,7 +296,7 @@ export async function designPage(projectId, designId) {
             event.preventDefault();
             e.x = Math.min(3800, Math.max(0, e.x + step[0]));
             e.y = Math.min(3800, Math.max(0, e.y + step[1]));
-            touch();
+            touch(`move:${e.id}`);
             draw();
             svg.querySelector(`[data-id="${CSS.escape(e.id)}"]`)?.focus();
           } else if (event.key === "Enter" || event.key === " ") {
@@ -244,7 +343,7 @@ export async function designPage(projectId, designId) {
 
   function text(item, key, max, redraw) {
     return h("input", { type: "text", maxlength: max, value: item[key] || "",
-      oninput: (event) => { item[key] = event.target.value; touch(); if (redraw) draw(); } });
+      oninput: (event) => { item[key] = event.target.value; touch(`text:${item.id}:${key}`); if (redraw) draw(); } });
   }
 
   function tri(item, key) {
@@ -385,7 +484,9 @@ export async function designPage(projectId, designId) {
   function drawSaveBar() {
     saveBar.replaceChildren(
       h("button", { type: "button", class: dirty ? "primary" : "", disabled: !dirty, onclick: save }, "Save diagram"),
-      h("button", { type: "button", hidden: !dirty, onclick: async () => { await load(); view.selected = null; render(); } }, "Discard changes"),
+      h("button", { type: "button", disabled: !undone.length, title: "Ctrl+Z", onclick: undo }, "Undo"),
+      h("button", { type: "button", disabled: !redone.length, title: "Ctrl+Shift+Z", onclick: redo }, "Redo"),
+      h("button", { type: "button", disabled: !graph.elements.length, title: "Arrange the parts automatically", onclick: tidy }, "Tidy up"),
       h("span", { class: dirty ? "unsaved" : "muted", role: "status" },
         dirty ? "Unsaved changes. Threats update when you save." : "All changes saved."));
   }
@@ -472,6 +573,17 @@ export async function designPage(projectId, designId) {
       } catch (error) { results.replaceChildren(fail(error)); }
     };
 
+    const help = (r) => (r.guidance.length ? h("details", { class: "plain" },
+      h("summary", {}, "In plain language"),
+      r.guidance.map((g) => [
+        h("p", {}, g.summary),
+        h("p", {}, h("b", {}, "Why it matters: "), g.why),
+        h("p", {}, h("b", {}, "How to do it: "), g.how),
+        h("p", { class: "help" }, `Kotidam guidance (${g.title}), licensed ${g.licence}. It explains the requirement; it does not replace it.`)])) : null);
+    const requirementRow = (r, label, action) => h("div", { class: "found" },
+      h("button", { type: "button", onclick: action }, label),
+      h("div", {}, h("code", { class: "cite" }, r.citation), " ", r.text, help(r)));
+
     const method = select(METHODS, "automated_test");
     const what = h("input", { type: "text", maxlength: 600 });
     const proof = h("input", { type: "text", maxlength: 600 });
@@ -506,15 +618,12 @@ export async function designPage(projectId, designId) {
       status,
 
       h("h2", {}, "Requirements that deal with this"),
-      t.requirements.length ? t.requirements.map((r) => h("div", { class: "found" },
-        h("button", { type: "button", onclick: () => act(() => api.del(`${base}/threats/${t.id}/requirements/${encodeURIComponent(r.id)}`)) }, "Unlink"),
-        h("span", {}, h("code", { class: "cite" }, citation(r.id)), " ", r.text)))
+      t.requirements.length ? t.requirements.map((r) => requirementRow(r, "Unlink",
+        () => act(() => api.del(`${base}/threats/${t.id}/requirements/${encodeURIComponent(r.id)}`))))
         : h("p", { class: "muted" }, "None linked yet."),
       t.suggested_requirements.length ? h("div", { class: "card" },
         h("p", {}, h("b", {}, "Usually relevant"), " ", h("span", { class: "muted" }, "from this project's list")),
-        t.suggested_requirements.map((r) => h("div", { class: "found" },
-          h("button", { type: "button", onclick: () => link(r.id) }, "Link"),
-          h("span", {}, h("code", { class: "cite" }, r.citation), " ", r.text)))) : null,
+        t.suggested_requirements.map((r) => requirementRow(r, "Link", () => link(r.id)))) : null,
       h("div", { class: "card" },
         field("Find another requirement", query),
         h("div", { class: "row gap-top" }, h("button", { type: "button", onclick: find }, "Search")),
@@ -645,7 +754,7 @@ export async function designPage(projectId, designId) {
         h("button", { type: "button", disabled: dirty, onclick: () => exportAs("json").catch((e) => status.replaceChildren(fail(e))) }, "Download design file (JSON)"),
         h("button", { type: "button", class: "danger", onclick: async () => {
           if (!window.confirm(`Delete “${design.name}” with its threats and decisions? This cannot be undone.`)) return;
-          try { await api.del(`${base}/designs/${designId}`); location.hash = `#/p/${projectId}`; }
+          try { await api.del(`${base}/designs/${designId}`); dirty = false; location.hash = `#/p/${projectId}`; }
           catch (error) { status.replaceChildren(fail(error)); }
         } }, "Delete this design")),
     );
@@ -654,5 +763,24 @@ export async function designPage(projectId, designId) {
 
   [meta, ai] = await Promise.all([api.get("/api/design-templates"), api.get("/api/meta").then((m) => m.ai)]);
   await load();
+  const onKey = (event) => {
+    if (!(event.ctrlKey || event.metaKey) || view.threat) return;
+    if (event.target.closest && event.target.closest("input, textarea, select")) return; // the field's own undo
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
+    else if ((key === "z" && event.shiftKey) || key === "y") { event.preventDefault(); redo(); }
+  };
+  const onClose = (event) => { if (dirty) event.preventDefault(); };
+  document.addEventListener("keydown", onKey);
+  window.addEventListener("beforeunload", onClose);
+  closeDesign();
+  active = {
+    hash: `#/p/${projectId}/d/${designId}`,
+    isDirty: () => dirty,
+    dispose: () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeunload", onClose);
+    },
+  };
   render();
 }

@@ -83,8 +83,12 @@ verification:
   C7.1.1:
     status: pass
     method: automated_test
-    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded - every model reply is validated against a strict schema and rejected otherwise."
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded and tests/test_design_web.py::test_malformed_ai_replies_add_nothing - every model reply is validated against a strict schema and rejected otherwise."
   C7.1.2:
     status: pass
     method: automated_test
     evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded (reply too long) and src/kotidam/ai/ollama.py (response size cap and timeout)."
+  C7.1.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design_web.py::test_malformed_ai_replies_add_nothing (an unreadable reply adds no threat) and tests/test_ai.py::test_untrustworthy_replies_are_discarded (an unreadable answer is replaced by search results). Model output never triggers any other action."

@@ -1,5 +1,5 @@
 import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
-import { designPage, designsPanel } from "/ui/design.js";
+import { closeDesign, designPage, designsPanel, leaveDesign } from "/ui/design.js";
 import { LABELS, citation, download, fail, h, show, tag } from "/ui/dom.js";
 
 let meta = null;
@@ -349,7 +349,8 @@ async function projectPage(id) {
 // ---- routing ----------------------------------------------------------------
 
 async function route() {
-  if (!hasSession()) { signedOutPage(); return; }
+  if (!hasSession()) { closeDesign(); signedOutPage(); return; }
+  if (!leaveDesign()) return;
   document.getElementById("sign-out").hidden = false;
   try {
     if (!meta) {
@@ -374,10 +375,11 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
-window.addEventListener("kotidam:signed-out", () =>
+window.addEventListener("kotidam:signed-out", () => closeDesign() ||
   signedOutPage("You were signed out after a period of inactivity, or the server restarted."));
 document.getElementById("sign-out").addEventListener("click", async () => {
   await signOut();
+  closeDesign();
   meta = null;
   signedOutPage();
 });
