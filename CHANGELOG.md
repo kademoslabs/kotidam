@@ -2,9 +2,31 @@
 
 What changed in each version of Kotidam, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, any version may change behaviour.
 
-No version has been tagged or published yet. The entries below describe the milestones as they were merged.
+Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
-## [0.6.0] - unreleased
+## [0.7.0] - unreleased
+
+Install it the ordinary way, on Linux, macOS and Windows.
+
+### Added
+
+- **`pip install kotidam`.** Package metadata, licence files and a README whose links work on the Python Package Index.
+- **Self-contained packages** for Linux (x86-64), macOS (Apple silicon) and Windows (x86-64): one download that includes its own Python. Unpack it and run `kotidam start`; nothing else to install. Built by `scripts/release.py portable`, identical when built twice, and checked by unpacking and using them.
+- **Tests on macOS and Windows on every change**, beside Linux.
+- **A release pipeline.** Pushing a version tag builds and checks everything on all three systems, puts one release folder together, and waits for a person's approval before uploading to the package index and preparing a draft GitHub release.
+- An [install guide](docs/install.md) for every route.
+
+### Changed
+
+- The quick start no longer needs uv or a clone of the repository.
+- The package's licence is stated as `Apache-2.0 AND CC-BY-SA-4.0`, because the package carries the OWASP standards and guidance as well as code.
+
+### Not included
+
+- Signed packages. macOS and Windows will warn about the self-contained packages; the install guide says what to do. `pip` has no such warning.
+- Packages for Intel Macs or ARM Linux. Use `pip` there.
+
+## [0.6.0] - not released
 
 Continuous assurance and release integrity.
 

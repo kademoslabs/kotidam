@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main"><img alt="Build status on the main branch" src="https://dl.circleci.com/status-badge/img/gh/kademoslabs/kotidam/tree/main.svg?style=shield"></a>
-  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkademoslabs%2Fkotidam%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=2167b8"></a>
+  <a href="https://pypi.org/project/kotidam/"><img alt="Version on the Python Package Index" src="https://img.shields.io/pypi/v/kotidam?color=2167b8"></a>
   <a href="pyproject.toml"><img alt="Supported Python versions" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fkademoslabs%2Fkotidam%2Fmain%2Fpyproject.toml"></a>
   <a href="LICENSE"><img alt="Code licence: Apache-2.0" src="https://img.shields.io/github/license/kademoslabs/kotidam?color=087d6d"></a>
   <a href="LICENSES/CC-BY-SA-4.0.txt"><img alt="Guidance licence: CC BY-SA 4.0" src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d"></a>
@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="docs/install.md">Install</a> ·
   <a href="docs/getting-started.md">Guide</a> ·
   <a href="docs/faq.md">FAQ</a> ·
   <a href="docs/capabilities.md">What works where</a> ·
@@ -67,33 +68,31 @@
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python, and a web browser.
+With Python 3.12 or newer:
 
 ```bash
-git clone https://github.com/kademoslabs/kotidam.git
-cd kotidam
-uv sync
-uv run kotidam start
+pip install kotidam
+kotidam start
 ```
 
 Your browser opens on a page served from your own computer. Choose **Look at a sample project** to explore, or **Start a new project** and answer the questions.
 
+**No Python?** Download the self-contained package for Linux, macOS or Windows from the [releases page](https://github.com/kademoslabs/kotidam/releases), unpack it and run `kotidam start` from the folder. It includes everything it needs. See the [install guide](docs/install.md#self-contained-package).
+
 - Stop with `Ctrl+C`.
-- If something looks wrong, run `uv run kotidam doctor`. It names each problem and how to fix it.
-- Everything Kotidam stores is in one private folder; `uv run kotidam uninstall` removes it.
+- If something looks wrong, run `kotidam doctor`. It names each problem and how to fix it.
+- Everything Kotidam stores is in one private folder; `kotidam uninstall` removes it.
 
 <details>
 <summary>Other ways to install</summary>
 
-**Just to look, without cloning.** This builds the latest code and resolves its dependencies afresh, so it does not use the reviewed, locked versions:
+| Route | Command or link |
+|---|---|
+| Isolated from your other Python work | `pipx install kotidam` or `uv tool install kotidam` |
+| A computer with no internet | [Offline bundle](docs/upgrading.md#installing-without-internet) |
+| From source, to contribute | `git clone https://github.com/kademoslabs/kotidam.git && cd kotidam && uv sync && uv run kotidam start` |
 
-```bash
-uvx --from git+https://github.com/kademoslabs/kotidam kotidam start
-```
-
-**On a computer with no internet.** A release includes an offline bundle with every dependency, and needs only Python. See [Installing without internet](docs/upgrading.md#installing-without-internet).
-
-**Without uv.** With Python 3.12 or newer: `python -m venv .venv`, then `.venv/bin/pip install .` from the cloned folder.
+On Debian and Ubuntu, use `pipx` or a virtual environment: the system refuses a bare `pip install`. The [install guide](docs/install.md) covers every route, checking a download, updating and removing.
 
 </details>
 
@@ -117,14 +116,14 @@ Missing information is never read as a pass. The rules live in a small policy fi
 
 ## Project status
 
-**Beta, version 0.6.0. Not yet 1.0.**
+**Beta, version 0.7.0. Not yet 1.0.**
 
-Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14. A stable 1.0 is waiting on things only other people can provide:
+Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14, and the test suite also runs on macOS and Windows. A stable 1.0 is waiting on things only other people can provide:
 
 - **No independent security review yet.** Kotidam applies OWASP ASVS and AISVS to itself and publishes the result, gaps included, in [security/](security/README.md). Nobody outside the project has checked it.
 - **No pilot users yet.** Ease of use has been tested by automated journeys and by the maintainers, not by a group of developers.
 - **One author.** Lessons, rules and decision records have not been reviewed by a second person.
-- **Releases are checksummed, not signed.**
+- **Releases are checksummed, not signed.** macOS and Windows warn about the self-contained packages; `pip` is unaffected.
 
 Kotidam does not certify anything. Its records and its release check describe what you recorded; they do not prove that an application is secure or that it complies with a standard.
 
@@ -132,14 +131,16 @@ What is tested on which system is listed in [What works where](docs/capabilities
 
 | | Linux and WSL2 | macOS | Windows |
 |---|---|---|---|
-| Requirements, design, importing scan results, decisions, lessons, review | Tested on every change | Last run by a maintainer on an earlier version | Last run by a maintainer on an earlier version |
+| Requirements, design, importing scan results, decisions, lessons, review | Tested on every change | Tested on every change (Apple silicon) | Tested on every change |
+| Self-contained package | Built and used on every change | Built and used on every change | Built and used on every change |
 | Running scanners inside Kotidam | Yes, sandboxed | No: import results instead | No: import results instead |
 
 ## Documentation
 
 | | |
 |---|---|
-| [Getting started](docs/getting-started.md) | Install, first use, every page and command |
+| [Installing](docs/install.md) | pip, self-contained packages, offline, from source |
+| [Getting started](docs/getting-started.md) | First use, every page and command |
 | [FAQ](docs/faq.md) | Short answers to common questions |
 | [Privacy](docs/privacy.md) | Exactly what stays on your computer, and what uses the internet and when |
 | [Using the release check](docs/ci.md) | Policies, exit codes and pipeline examples |
@@ -153,7 +154,7 @@ What is tested on which system is listed in [What works where](docs/capabilities
 
 Corrections to the lessons and plain-language guidance are especially welcome, as are reports from macOS and Windows.
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development setup](docs/development-setup.md). `uv sync` followed by `uv run pytest` is the whole setup.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development setup](docs/development-setup.md). Development uses [uv](https://docs.astral.sh/uv/): `uv sync` followed by `uv run pytest` is the whole setup.
 - Questions and ideas: see [SUPPORT.md](SUPPORT.md).
 - Found a vulnerability? Please report it privately, as described in [SECURITY.md](SECURITY.md).
 - Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

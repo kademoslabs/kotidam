@@ -43,7 +43,18 @@ The browser UI has **no** JavaScript dependencies (see ADR-011).
 | Semgrep CE | 1.166.0 tested, user-installed, optional | Optional scanner for users | LGPL-2.1 | Never installed by Kotidam. Run as a separate program in the sandbox with Kotidam's own rules (`rules/semgrep`, Apache-2.0); no registry rules are shipped or fetched |
 | Trivy | 0.52.2 tested, user-installed, optional | Optional inventory and vulnerability scanner for users | Apache-2.0 | Never installed by Kotidam; its database is never downloaded by Kotidam |
 | util-linux (`unshare`, `mount`, `pivot_root`, `setpriv`, `prlimit`) | provided by the operating system | Builds the scanner sandbox on Linux | GPL-2.0 and others | Run as separate programs. Without them, scanning is import-only |
-| CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs, contexts or project secrets. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
+| CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs. Linux, macOS and Windows machines. The workflow for branches uses no secrets; only the two publishing jobs of the tag-triggered release workflow read one restricted context. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
+
+## Shipped inside the self-contained packages only
+
+The packages for Linux, macOS and Windows carry a Python so that nothing else needs installing ([ADR-028](adr/ADR-028-distribution.md)). `pip` installs do not include any of this.
+
+| Part | Version | Source | Licence | Notes |
+|---|---|---|---|---|
+| CPython | The newest 3.13 patch release uv offers when the package is built; recorded in the package's `README.txt` | The python-build-standalone project, installed by uv | PSF-2.0 | Its test suite, graphical toolkit and pip are left out. It does not update itself: a security fix arrives with a new Kotidam package |
+| Libraries inside that Python | As built into it | python-build-standalone | OpenSSL (Apache-2.0), SQLite (public domain), zlib, bzip2, XZ (0BSD), Zstandard (BSD-3-Clause), libffi (MIT), Expat (MIT), mpdecimal (BSD-2-Clause), ncurses, libedit | Listed in each package's `THIRD-PARTY-NOTICES.txt`. Kotidam uses OpenSSL only for hashing; it opens no outbound connection |
+
+The exact Python patch version is not pinned by the lock file. Two builds on the same day match byte for byte; a rebuild after uv offers a newer patch release will not.
 
 ## Standards content
 

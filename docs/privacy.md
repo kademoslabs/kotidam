@@ -31,7 +31,7 @@ These happen only when *you* run them, outside Kotidam's normal running:
 
 | Action | Who does it | What it contacts |
 |---|---|---|
-| Installing or updating Kotidam (`git clone`, `uv sync`) | You | GitHub and the Python package index |
+| Installing or updating Kotidam (`pip install`, or downloading a package) | You | The Python Package Index, or GitHub |
 | Installing a scanner, or a scanner's vulnerability database | You, with that scanner's own tools | The scanner's publisher |
 | Installing Ollama or downloading a model | You | Ollama's servers |
 

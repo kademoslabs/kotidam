@@ -202,3 +202,181 @@ def test_an_older_program_refuses_a_newer_database_instead_of_damaging_it(tmp_pa
     with pytest.raises(MigrationError, match="newer version of Kotidam"):
         open_database(path)
     assert path.read_bytes() == before
+
+
+# --- self-contained packages and the package index -----------------------------------------
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links and the executable bit are POSIX features")
+def test_a_package_archive_keeps_programs_runnable_and_links_as_links(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    (source / "bin").mkdir(parents=True)
+    (source / "bin" / "python3.13").write_text("#!/bin/sh\n", encoding="utf-8")
+    (source / "bin" / "python3.13").chmod(0o700)
+    (source / "bin" / "python3").symlink_to("python3.13")
+    (source / "notes.txt").write_text("plain", encoding="utf-8")
+    (source / "notes.txt").chmod(0o600)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    first = release.pack(source, tmp_path / "a" / "kotidam-1-linux-x86_64.tar.gz", 1_700_000_000)
+    os.utime(source / "notes.txt", (5, 5))
+    second = release.pack(source, tmp_path / "b" / "kotidam-1-linux-x86_64.tar.gz", 1_700_000_000)
+    assert first.read_bytes() == second.read_bytes()
+    with tarfile.open(second) as archive:
+        members = {m.name.split("/", 1)[1]: m for m in archive.getmembers()}
+    assert members["bin/python3.13"].mode == 0o755
+    assert members["notes.txt"].mode == 0o644, "private modes of the build machine do not travel"
+    assert members["bin/python3"].issym() and members["bin/python3"].linkname == "python3.13"
+    assert all(m.uid == 0 and m.uname == "" for m in members.values())
+
+
+def test_a_zip_package_depends_only_on_its_contents(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    (source / "python").mkdir(parents=True)
+    (source / "kotidam.cmd").write_bytes(release.LAUNCHER_CMD.encode())
+    (source / "python" / "python.exe").write_bytes(b"MZ")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    first = release.pack_zip(source, tmp_path / "a" / "kotidam-1-windows-x86_64.zip", 1_700_000_000)
+    os.utime(source / "kotidam.cmd", (5, 5))
+    second = release.pack_zip(
+        source, tmp_path / "b" / "kotidam-1-windows-x86_64.zip", 1_700_000_000
+    )
+    assert first.read_bytes() == second.read_bytes()
+    with zipfile.ZipFile(second) as archive:
+        assert archive.namelist() == [
+            "kotidam-1-windows-x86_64/kotidam.cmd",
+            "kotidam-1-windows-x86_64/python/python.exe",
+        ]
+
+
+def test_an_archive_with_a_path_that_climbs_out_is_refused(tmp_path: Path) -> None:
+    bad = tmp_path / "kotidam-1-windows-x86_64.zip"
+    with zipfile.ZipFile(bad, "w") as archive:
+        archive.writestr("../outside.txt", "x")
+    with pytest.raises(release.ReleaseError, match="unsafe path"):
+        release._unpack(bad, tmp_path / "out")
+    assert not (tmp_path / "outside.txt").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the shell launcher is for Linux and macOS")
+def test_the_launcher_finds_its_own_python_even_through_a_link(tmp_path: Path) -> None:
+    import subprocess
+
+    root = tmp_path / "kotidam 1 with spaces"
+    (root / "python" / "bin").mkdir(parents=True)
+    (root / "kotidam").write_text(release.LAUNCHER_SH, encoding="utf-8")
+    (root / "kotidam").chmod(0o755)
+    stand_in = root / "python" / "bin" / "python3"
+    stand_in.write_text('#!/bin/sh\necho "ran with: $*"\n', encoding="utf-8")
+    stand_in.chmod(0o755)
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "kotidam").symlink_to(root / "kotidam")
+    for start in (root / "kotidam", tmp_path / "elsewhere" / "kotidam"):
+        done = subprocess.run(  # noqa: S603
+            [str(start), "doctor", "two words"], capture_output=True, text=True, check=True,
+            cwd=tmp_path, env={"PATH": os.environ["PATH"], "PYTHONPATH": "/somewhere/else"},
+        )  # fmt: skip
+        # -I: the packaged Python ignores PYTHONPATH and the user's own site folder.
+        assert done.stdout.strip() == "ran with: -I -m kotidam doctor two words"
+    assert "-I -m kotidam %*" in release.LAUNCHER_CMD and "%~dp0" in release.LAUNCHER_CMD
+
+
+def test_packages_are_named_for_the_system_they_run_on() -> None:
+    system, machine = release.system_tag().split("-")
+    assert system in {"linux", "macos", "windows"}
+    assert machine in {"x86_64", "arm64"}
+
+
+def test_collecting_packages_lists_them_and_refuses_strangers(tmp_path: Path) -> None:
+    folder = _folder(tmp_path / "release")
+    version = "1.2.3"
+    (folder / release.MANIFEST).write_text(
+        json.dumps({"version": version, "files": []}), encoding="utf-8"
+    )
+    release.write_sums(folder)
+    good = tmp_path / f"kotidam-{version}-macos-arm64.tar.gz"
+    good.write_bytes(b"package")
+    manifest = release.collect(folder, [good])
+    assert good.name in {entry["name"] for entry in manifest["files"]}
+    assert release.verify(folder) == []
+    for name in ("kotidam-9.9.9-macos-arm64.tar.gz", "evil.sh", f"kotidam-{version}.exe"):
+        stranger = tmp_path / name
+        stranger.write_bytes(b"x")
+        with pytest.raises(release.ReleaseError, match="not a package"):
+            release.collect(folder, [stranger])
+    (folder / good.name).write_bytes(b"swapped")
+    with pytest.raises(release.ReleaseError, match="does not match"):
+        release.collect(folder, [good])
+
+
+def _build_hook() -> ModuleType:
+    """Load hatch_build.py; the build tool it plugs into is not installed for tests."""
+    import sys
+    import types
+
+    name = "hatchling.metadata.plugin.interface"
+    if name not in sys.modules:
+        for part in ("hatchling", "hatchling.metadata", "hatchling.metadata.plugin", name):
+            sys.modules.setdefault(part, types.ModuleType(part))
+        sys.modules[name].MetadataHookInterface = object  # type: ignore[attr-defined]
+    spec = importlib.util.spec_from_file_location("hatch_build", REPO / "hatch_build.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_readme_on_the_package_index_has_no_dead_links() -> None:
+    import re
+
+    hook = _build_hook()
+    text = hook.absolute_links((REPO / "README.md").read_text(encoding="utf-8"), "9.8.7")
+    targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(
+        r'(?:href|src|srcset)="([^"]+)"', text
+    )
+    assert len(targets) > 30
+    for target in targets:
+        assert target.startswith(("https://", "#")), f"{target} would lead nowhere on the index"
+    assert "https://github.com/kademoslabs/kotidam/blob/v9.8.7/docs/faq.md" in text
+    assert (
+        "https://raw.githubusercontent.com/kademoslabs/kotidam/v9.8.7/assets/branding/"
+        "kotidam-banner.png" in text
+    )
+    assert hook.absolute_links("[a](#quick-start) [b](https://x.test/y)", "1") == (
+        "[a](#quick-start) [b](https://x.test/y)"
+    )
+
+
+def test_package_metadata_is_ready_for_the_index() -> None:
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["name"] == "kotidam" and "readme" in project["dynamic"]
+    assert project["license"] == "Apache-2.0 AND CC-BY-SA-4.0"
+    assert project["scripts"] == {"kotidam": "kotidam.cli:main"}
+    assert project["urls"]["Homepage"].startswith("https://github.com/")
+    for pattern in project["license-files"]:
+        assert list(REPO.glob(pattern)), f"no file matches {pattern}"
+    for minor in (12, 13, 14):
+        assert f"Programming Language :: Python :: 3.{minor}" in project["classifiers"]
+
+
+def test_only_the_approved_release_jobs_can_see_a_secret() -> None:
+    import yaml
+
+    config = yaml.safe_load((REPO / ".circleci" / "config.yml").read_text(encoding="utf-8"))
+    assert not (REPO / ".github" / "workflows").exists(), "CI is CircleCI; see CONTRIBUTING.md"
+    for job in config["workflows"]["ci"]["jobs"]:
+        settings = next(iter(job.values())) if isinstance(job, dict) else {}
+        assert "context" not in settings, "the workflow that runs on every branch has no secrets"
+    with_secret = {}
+    for job in config["workflows"]["release"]["jobs"]:
+        name, settings = next(iter(job.items()))
+        assert settings["filters"]["branches"] == {"ignore": "/.*/"}, f"{name} must be tags only"
+        assert settings["filters"]["tags"]["only"] == r"/^v\d+\.\d+\.\d+$/"
+        if "context" in settings:
+            with_secret[name] = settings
+    assert set(with_secret) == {"publish-pypi", "github-release"}
+    for settings in with_secret.values():
+        assert settings["requires"] == ["approve-publish"], "a person approves before publishing"
+    text = (REPO / ".circleci" / "config.yml").read_text(encoding="utf-8")
+    assert "pypi-" not in text and "ghp_" not in text, "tokens live in the context, never here"

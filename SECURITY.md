@@ -29,14 +29,16 @@ These are targets for a small volunteer project, not guarantees. We will credit 
 
 ## Supported versions
 
-Kotidam is in beta (0.6.0). No version has been tagged or published yet.
+Kotidam is in beta.
 
 | Version | Supported |
 |---|---|
-| Latest commit on `main` | Yes |
+| The latest published version | Yes |
 | Anything older | No: update first |
 
-Fixes are made on `main`. Once versions are tagged, the latest tagged version will be supported and this table will say so.
+Fixes are made on `main` and published as a new version.
+
+**Self-contained packages carry their own Python.** When a security fix in Python or one of its libraries affects Kotidam, a new version is published with the fixed Python; the changelog says so.
 
 ## What has and has not been reviewed
 

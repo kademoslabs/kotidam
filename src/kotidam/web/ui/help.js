@@ -68,7 +68,7 @@ export async function helpPage(meta) {
         h("li", {}, h("b", {}, "The whole picture of one project: "), "its Review page downloads the assurance record: every decision, scan and open item in one file with a checksum."),
         h("li", {}, h("b", {}, "Everything, as a backup: "), code("kotidam backup"), ". Bring it back with ", code("kotidam restore <file>"), "."),
         h("li", {}, h("b", {}, "Delete one project: "), "“Delete this project” on its overview. This cannot be undone."),
-        h("li", {}, h("b", {}, "Delete everything: "), code("kotidam uninstall"), " removes the data folder after asking you to confirm. Then remove the program with ", code("uv tool uninstall kotidam"), "."),
+        h("li", {}, h("b", {}, "Delete everything: "), code("kotidam uninstall"), " removes the data folder after asking you to confirm. Then remove the program with the tool that installed it, for example ", code("pip uninstall kotidam"), ", or delete the unpacked package folder."),
         h("li", {}, h("b", {}, "Quiz results: "), "“Forget my results” at the bottom of the Learn page."))),
 
     h("h2", {}, "Using the keyboard"),

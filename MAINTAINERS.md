@@ -24,7 +24,9 @@ This is the project's largest open risk and is stated wherever it matters.
 | Dependency updates | Lead maintainer | Dependabot proposes, after a seven-day cool-down; each is reviewed; a dependency audit runs on every pipeline. Time frames are in the [dependency register](docs/dependencies.md) |
 | New versions of ASVS or AISVS | Lead maintainer | Added beside the existing version, never in place of it, following [`standards/README.md`](standards/README.md); the applicability rules and guidance are then reviewed against the changes |
 | Lessons and plain-language guidance | Lead maintainer; corrections welcome from anyone | Each lesson records its review date; a correction is a pull request |
-| Releases | Lead maintainer | [Release checklist](docs/release-checklist.md); builds are repeatable and checksummed |
+| Releases | Lead maintainer | [Release checklist](docs/release-checklist.md): built by CI from a tag, published after a person approves; repeatable and checksummed |
+| The Python inside the self-contained packages | Lead maintainer | Watch Python security releases; publish a new Kotidam version when one affects it |
+| Publishing secrets | Lead maintainer | One project-scoped Package Index token in a restricted CircleCI context; rotated when a maintainer leaves and at least yearly |
 | Supported systems | Lead maintainer, with reports from users | [What works where](docs/capabilities.md) is updated with each release |
 | The gates for a stable version | See below | |
 

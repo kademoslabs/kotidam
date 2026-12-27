@@ -20,15 +20,51 @@ Record the results in a [milestone exit record](templates/milestone-exit.md).
 
 ## Building and publishing
 
-- [ ] The version is the same in `pyproject.toml`, `src/kotidam/__init__.py`, `uv.lock` and the top entry of `CHANGELOG.md` (a test checks this).
-- [ ] The working tree is clean: `release.json` must not say `"dirty": true`.
-- [ ] `uv run python scripts/release.py build`, twice into different folders, gives identical `SHA256SUMS`.
-- [ ] `uv run python scripts/release.py verify <folder>` passes.
-- [ ] `uv run python scripts/release.py check-offline <folder>` passes with `"no_network": true`, for each Python version an offline bundle is published for.
-- [ ] [What works where](capabilities.md) and the changelog describe this release, including what was not tested.
-- [ ] The tag is made on the commit named in `release.json`, and the release folder's files are attached unchanged.
+A release is made by CircleCI from a tag. Nobody uploads from their own computer.
 
-Releases are checksummed, not signed ([ADR-025](adr/ADR-025-release-integrity-and-offline-install.md)). Say so in the release notes.
+### Once, before the first release
+
+- [ ] In CircleCI: **Organization settings → Contexts → Create context** named `kotidam-release`. Restrict it to a security group of maintainers.
+- [ ] Add `UV_PUBLISH_TOKEN` to that context: an API token from the Python Package Index. For the very first upload it has to be an account-wide token, because the project does not exist yet.
+- [ ] **Straight after the first upload**, create a token limited to the `kotidam` project, put it in the context, and delete the account-wide one.
+- [ ] For GitHub releases, add `GH_TOKEN` to the context: a fine-grained token for this repository only, with "Contents: read and write". Without it the GitHub step is skipped with a message.
+- [ ] In the CircleCI project settings, keep "Pass secrets to builds from forked pull requests" switched **off**.
+- [ ] Turn on two-factor authentication for the Package Index account.
+
+### Each release
+
+- [ ] The version is the same in `pyproject.toml`, `src/kotidam/__init__.py`, `uv.lock` and the top entry of `CHANGELOG.md` (a test checks this), and the changelog entry has its date.
+- [ ] [What works where](capabilities.md) and the changelog describe this release, including what was not tested.
+- [ ] The release commit is on `main` and its pipeline is green on Linux, macOS and Windows.
+- [ ] Tag that commit and push the tag:
+
+  ```bash
+  git tag -a v0.7.0 -m "Kotidam 0.7.0"
+  git push origin v0.7.0
+  ```
+
+- [ ] The `release` workflow runs the checks on three Python versions, builds and uses the package for each system, and assembles the release. Open the `assemble` job's artifacts and read `release.json`: right version, right commit, `"uncommitted_changes": false`, three packages listed.
+- [ ] Press **Approve** on `approve-publish`. This uploads to the Package Index and prepares a draft GitHub release. **An upload cannot be undone or replaced**: a version number can be used once.
+- [ ] From a clean environment: `pip install kotidam==<version>`, `kotidam --version`, `kotidam doctor`.
+- [ ] Read the draft GitHub release and publish it.
+
+### If something is wrong after publishing
+
+- "Yank" the version on the Package Index (it stays downloadable by exact version but is no longer chosen by default), fix, and release the next patch version. Say what happened in the changelog.
+
+### Building by hand, to check a release
+
+```bash
+uv run python scripts/release.py build
+uv run python scripts/release.py verify dist/release
+uv run python scripts/release.py check-offline dist/release
+uv run python scripts/release.py portable
+uv run python scripts/release.py check-portable dist/packages/kotidam-*
+```
+
+Building the same commit twice gives identical files, so a release can be checked by rebuilding it and comparing `SHA256SUMS`.
+
+Releases are checksummed, not signed ([ADR-025](adr/ADR-025-release-integrity-and-offline-install.md), [ADR-028](adr/ADR-028-distribution.md)). Say so in the release notes.
 
 ## Wording rules for release notes
 
