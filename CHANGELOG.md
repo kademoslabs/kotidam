@@ -4,7 +4,7 @@ What changed in each version of Kotidam, newest first. The format follows [Keep 
 
 Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
-## [0.7.0] - unreleased
+## [0.7.0] - 2026-12-27
 
 Install it the ordinary way, on Linux, macOS and Windows.
 
