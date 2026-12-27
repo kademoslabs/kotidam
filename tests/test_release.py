@@ -391,8 +391,9 @@ def test_only_the_approved_release_jobs_can_see_a_secret() -> None:
 
 
 def test_the_readme_badges_say_what_the_package_says() -> None:
-    """Badges that are looked up live broke on GitHub and the Package Index, so most are fixed
-    text. Fixed text can go stale: this keeps it in step with pyproject.toml."""
+    """The licence badge is fixed text, which can go stale: this keeps it in step with
+    pyproject.toml. The Python versions badge reads the published package's classifiers, so
+    those must agree with the versions the package says it needs."""
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     found = re.findall(r'src="(https://img\.shields\.io/[^"]+)"', readme)
@@ -400,14 +401,15 @@ def test_the_readme_badges_say_what_the_package_says() -> None:
     pythons = [c.rsplit(" ", 1)[1] for c in project["classifiers"]
                if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c)]  # fmt: skip
     assert pythons and project["requires-python"] == f">={pythons[0]}"
-    assert f"https://img.shields.io/badge/python-{'%20%7C%20'.join(pythons)}-2167b8" in badges
+    assert "https://img.shields.io/pypi/pyversions/kotidam" in badges
     assert project["license"].startswith("Apache-2.0")
     assert "https://img.shields.io/badge/license-Apache--2.0-087d6d" in badges
-    # The build state and the published version may be looked up live, in either badge style.
+    # The build state, the published version and its Python versions are looked up live.
     # Nothing may ask shields.io to fetch a file from the repository or query the GitHub API:
     # those are the look-ups that showed as broken images.
     allowed = {
         "https://img.shields.io/circleci/build/github/kademoslabs/kotidam/main",
         "https://img.shields.io/pypi/v/kotidam",
+        "https://img.shields.io/pypi/pyversions/kotidam",
     }
     assert [b for b in badges if "/badge/" not in b and b not in allowed] == []
