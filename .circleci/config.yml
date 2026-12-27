@@ -34,6 +34,13 @@ parameters:
   uv-windows-sha256:
     type: string
     default: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+  # The GitHub CLI, used only by the github-release job. Update both together.
+  gh-version:
+    type: string
+    default: "2.108.0"
+  gh-sha256:
+    type: string
+    default: "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
   # The Python inside the self-contained packages.
   package-python:
     type: string
@@ -343,7 +350,15 @@ jobs:
               echo "The release files are stored as artifacts of the 'assemble' job."
               exit 0
             fi
-            command -v gh >/dev/null || { echo "The GitHub CLI (gh) is not on this image"; exit 1; }
+            # The image has no GitHub CLI, so fetch the pinned one and check it first.
+            asset="gh_<< pipeline.parameters.gh-version >>_linux_amd64.tar.gz"
+            curl -sSfL -o "/tmp/$asset" \
+              "https://github.com/cli/cli/releases/download/v<< pipeline.parameters.gh-version >>/$asset"
+            echo "<< pipeline.parameters.gh-sha256 >>  /tmp/$asset" | sha256sum --check --strict
+            mkdir -p "$HOME/.local/bin"
+            tar -xzf "/tmp/$asset" --strip-components=2 -C "$HOME/.local/bin" "${asset%.tar.gz}/bin/gh"
+            export PATH="$HOME/.local/bin:$PATH"
+            gh --version
             version="${CIRCLE_TAG#v}"
             awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > /tmp/notes.md
             printf '\nChecksums are in `SHA256SUMS`. Releases are checksummed, not signed. See `docs/install.md`.\n' >> /tmp/notes.md

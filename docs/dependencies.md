@@ -44,6 +44,7 @@ The browser UI has **no** JavaScript dependencies (see ADR-011).
 | Trivy | 0.52.2 tested, user-installed, optional | Optional inventory and vulnerability scanner for users | Apache-2.0 | Never installed by Kotidam; its database is never downloaded by Kotidam |
 | util-linux (`unshare`, `mount`, `pivot_root`, `setpriv`, `prlimit`) | provided by the operating system | Builds the scanner sandbox on Linux | GPL-2.0 and others | Run as separate programs. Without them, scanning is import-only |
 | CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs. Linux, macOS and Windows machines. The workflow for branches uses no secrets; only the two publishing jobs of the tag-triggered release workflow read one restricted context. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
+| GitHub CLI (`gh`) | 2.108.0, pinned and checksum-verified in CI | Creates the draft GitHub release in the `github-release` job | MIT | Downloaded only in that one job, which runs after a person approves. Not used by Kotidam or shipped with it |
 
 ## Shipped inside the self-contained packages only
 
