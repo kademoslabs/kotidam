@@ -170,6 +170,7 @@ def test_an_m1_database_is_upgraded_with_a_safety_copy(tmp_path: Path) -> None:
         "DROP INDEX scan_one_running_per_project",
         "ALTER TABLE model_run DROP COLUMN input_tokens",
         "ALTER TABLE model_run DROP COLUMN output_tokens",
+        "DROP TABLE model_check",
     ):
         old.execute(undo)
     for table in ("lesson_result", "finding_explanation", "finding_review_history",

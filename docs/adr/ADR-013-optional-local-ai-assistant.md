@@ -35,6 +35,7 @@ Research item R1.3. Code: `src/kotidam/ai/`. Tests: `tests/test_ai.py`. Evaluati
 - A cited answer can still be wrong. Automatic checks prove the citation exists, not that the explanation is faithful; that needs human review of the evaluation output.
 - Citations are produced by the model and then verified against the retrieved set, rather than produced by the retrieval step itself as `aisvs:1.01:C7.4.2` asks. That requirement stays unassessed.
 - Redaction catches common shapes of secret only.
+- From 0.9 a model must pass a check before it is switched on, only the approved model file is used, and text that reads like an instruction is not sent ([ADR-030](ADR-030-model-approval-and-input-screening.md)). The citation point above is recorded there as not met.
 
 ## Revisit when
 

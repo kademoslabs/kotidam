@@ -159,14 +159,7 @@ def _older_database(path: Path) -> None:
     latest = schema_version(old)
     old.execute("DELETE FROM schema_migration WHERE version = ?", (latest,))
     # Undo the newest migration by hand, to stand in for a database from the version before.
-    for undo in (
-        "DROP TRIGGER audit_event_no_update",
-        "DROP TRIGGER audit_event_no_delete",
-        "DROP INDEX scan_one_running_per_project",
-        "ALTER TABLE model_run DROP COLUMN input_tokens",
-        "ALTER TABLE model_run DROP COLUMN output_tokens",
-    ):
-        old.execute(undo)
+    old.execute("DROP TABLE model_check")
     old.execute("INSERT INTO setting VALUES ('kept', 'from before the upgrade')")
     old.close()
     path.chmod(0o600)

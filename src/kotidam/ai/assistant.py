@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
 from kotidam.ai.redaction import prompt_text
+from kotidam.ai.screening import instruction_like, repeats_instructions
 from kotidam.core import projects
 from kotidam.core.search import MAX_QUERY_CHARS, search_requirements
 from kotidam.standards import parse_requirement_id
@@ -89,6 +90,8 @@ def validate_reply(raw: str, retrieved_ids: list[str]) -> tuple[_Reply | None, s
         reply = _Reply.model_validate(json.loads(raw))
     except (ValueError, ValidationError, RecursionError):
         return None, "reply was not in the required format"
+    if repeats_instructions(reply.answer, SYSTEM_PROMPT):
+        return None, "reply repeated its instructions"
     if reply.abstain:
         return reply, ""
     if not reply.answer.strip():
@@ -174,6 +177,14 @@ def ask(
     cleaned, redactions = prompt_text(question)
     outcome["redactions"] = redactions
     started = time.monotonic()
+    rule = instruction_like(cleaned)
+    if rule:
+        _record_run(connection, project_id, adapter, ids, "blocked", f"question: {rule}", started)
+        outcome["notice"] = (
+            "Your question reads like an instruction to an AI model, so it was not sent to "
+            "the assistant. Showing search results only."
+        )
+        return outcome
     try:
         completion = adapter.complete(
             SYSTEM_PROMPT,

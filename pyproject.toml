@@ -1,6 +1,6 @@
 [project]
 name = "kotidam"
-version = "0.8.0"
+version = "0.9.0"
 description = "A private, local-first application security workspace: requirements, threat modelling, scan triage, lessons and a release check, all on your own computer."
 dynamic = ["readme"]
 # The code is Apache-2.0. The bundled OWASP standards and the plain-language guidance

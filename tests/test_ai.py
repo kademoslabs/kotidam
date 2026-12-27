@@ -31,10 +31,16 @@ class FakeOllama:
 
     def __init__(self) -> None:
         self.models: list[dict[str, Any]] = [
-            {"name": "tiny:latest", "model": "tiny:latest", "digest": "abc123"}
+            {
+                "name": "tiny:latest",
+                "model": "tiny:latest",
+                "digest": "abc123abc123",
+                "details": {"format": "gguf"},
+            }
         ]
         self.reply: Any = {"message": {"role": "assistant", "content": "{}"}}
         self.requests: list[tuple[str, dict[str, Any]]] = []
+        self.counts: dict[str, int] = {}
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -55,7 +61,11 @@ class FakeOllama:
             def do_POST(self) -> None:
                 length = int(self.headers.get("Content-Length", "0"))
                 fake.requests.append((self.path, json.loads(self.rfile.read(length))))
-                if isinstance(fake.reply, tuple):
+                if callable(fake.reply):
+                    text = json.dumps(fake.reply(fake.requests[-1][1]))
+                    reply = {"message": {"role": "assistant", "content": text}, **fake.counts}
+                    self._send(200, json.dumps(reply).encode())
+                elif isinstance(fake.reply, tuple):
                     status, body, headers = fake.reply
                     self._send(status, body, headers)
                 else:
@@ -130,7 +140,11 @@ def test_grounded_answer_is_accepted_and_recorded(
     assert result["mode"] == "ai" and result["answer"]["citations"] == [LENGTH_RULE]
     assert _runs(db) == [("accepted", "")]
     run = db.execute("SELECT * FROM model_run").fetchone()
-    assert (run["model"], run["model_digest"], run["prompt_version"]) == ("tiny", "abc123", "ask-1")
+    assert (run["model"], run["model_digest"], run["prompt_version"]) == (
+        "tiny",
+        "abc123abc123",
+        "ask-1",
+    )
     assert LENGTH_RULE in json.loads(run["retrieved"])
     assert outbound == []
 
@@ -323,8 +337,13 @@ def test_enabling_is_an_explicit_setting(db: sqlite3.Connection, ollama: FakeOll
     settings.put(db, settings.AI_PORT, str(ollama.port))
     assert isinstance(adapter_from_settings(db), NullAdapter), "a model name alone enables nothing"
     settings.put(db, settings.AI_ENABLED, "true")
+    unapproved = adapter_from_settings(db).status()
+    assert (unapproved.enabled, unapproved.ready) == (True, False), "no model file was approved"
+    assert "kotidam ai enable --model tiny" in unapproved.detail
+    assert ollama.requests == [], "an unapproved model is not even asked about"
+    settings.put(db, settings.AI_MODEL_DIGEST, "abc123abc123")
     assert adapter_from_settings(db).status() == ModelStatus(
-        True, True, "ollama", "tiny", "abc123", "The local model is installed and ready."
+        True, True, "ollama", "tiny", "abc123abc123", "The local model is installed and ready."
     )
 
 

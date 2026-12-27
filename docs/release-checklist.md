@@ -35,12 +35,13 @@ A release is made by CircleCI from a tag. Nobody uploads from their own computer
 
 - [ ] The version is the same in `pyproject.toml`, `src/kotidam/__init__.py`, `uv.lock` and the top entry of `CHANGELOG.md` (a test checks this), and the changelog entry has its date.
 - [ ] [What works where](capabilities.md) and the changelog describe this release, including what was not tested.
+- [ ] If the model check changed (`SUITE_VERSION` in `src/kotidam/ai/acceptance.py`), or a model is named anywhere in the documentation: run `kotidam ai enable --model NAME` against that model on a real machine and update [`security/ai-bom.cdx.json`](../security/ai-bom.cdx.json) with the digest, date and result. A test fails if the list was made with an older check.
 - [ ] The release commit is on `main` and its pipeline is green on Linux, macOS and Windows.
 - [ ] Tag that commit and push the tag:
 
   ```bash
-  git tag -a v0.8.0 -m "Kotidam 0.8.0"
-  git push origin v0.8.0
+  git tag -a v0.9.0 -m "Kotidam 0.9.0"
+  git push origin v0.9.0
   ```
 
 - [ ] The `release` workflow runs the checks on three Python versions, builds and uses the package for each system, and assembles the release. Open the `assemble` job's artifacts and read `release.json`: right version, right commit, `"uncommitted_changes": false`, three packages listed.

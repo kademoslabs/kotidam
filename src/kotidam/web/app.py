@@ -22,8 +22,8 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import kotidam
-from kotidam.ai import assistant, finding_explainer, threat_review
-from kotidam.ai.adapter import ModelAdapter, NullAdapter
+from kotidam.ai import acceptance, assistant, finding_explainer, threat_review, usage
+from kotidam.ai.adapter import ModelAdapter, NullAdapter, UnapprovedAdapter
 from kotidam.ai.ollama import OllamaAdapter
 from kotidam.core import (
     assurance,
@@ -94,13 +94,55 @@ class AppConfig:
     adapter_factory: Callable[[sqlite3.Connection], ModelAdapter] | None = None
 
 
+def ai_state(connection: sqlite3.Connection, adapter: ModelAdapter) -> dict[str, Any]:
+    """What the pages and the terminal say about the assistant: on or off, checked or not."""
+    status = adapter.status()
+    digest = settings.get(connection, settings.AI_MODEL_DIGEST)
+    checked = settings.get(connection, settings.AI_MODEL_CHECKED) == "true"
+    detail = status.detail
+    if status.enabled and status.ready and not checked:
+        detail += (
+            " This model did not pass Kotidam's check and was switched on anyway, so treat "
+            "what it says with extra care."
+        )
+    elif status.enabled and status.ready and acceptance.standing(connection, digest) is None:
+        # The check itself changed in a newer Kotidam: the old pass says nothing about it.
+        checked = False
+        detail += (
+            " This model has not been through the check that this version of Kotidam uses. "
+            "To run it: kotidam ai check"
+        )
+    return {
+        "enabled": status.enabled,
+        "ready": status.ready,
+        "model": status.model,
+        "detail": detail,
+        "digest": digest if status.enabled else "",
+        "checked": checked if status.enabled else None,
+        "usage": usage.summary(connection) if status.enabled else None,
+    }
+
+
 def adapter_from_settings(connection: sqlite3.Connection) -> ModelAdapter:
     """The model adapter the user has configured: none, unless they switched it on."""
     if settings.get(connection, settings.AI_ENABLED) != "true":
         return NullAdapter()
     model = settings.get(connection, settings.AI_MODEL)
     port = int(settings.get(connection, settings.AI_PORT, str(settings.DEFAULT_AI_PORT)))
-    return OllamaAdapter(model, port)
+    approved = settings.get(connection, settings.AI_MODEL_DIGEST)
+    if not approved:
+        return UnapprovedAdapter(model)
+
+    def changed(seen: str) -> None:
+        # One entry for each different file seen, not one for every refused call.
+        if settings.get(connection, settings.AI_CHANGE_SEEN) != seen:
+            settings.put(connection, settings.AI_CHANGE_SEEN, seen)
+            audit.record(
+                connection, "ai.model_changed", actor="system", model=model,
+                approved_digest=approved, seen_digest=seen,
+            )  # fmt: skip
+
+    return OllamaAdapter(model, port, expected_digest=approved, on_change=changed)
 
 
 class _Strict(BaseModel):
@@ -516,19 +558,14 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/meta")
     def meta(connection: Db) -> dict[str, Any]:
-        status = make_adapter(connection).status()
+        adapter = make_adapter(connection)
         return {
             "version": kotidam.__version__,
             "privacy": PRIVACY_STATEMENT,
             "standards": catalogue_store.list_standards(connection),
             "packs": guidance.list_packs(connection),
             "questionnaire": questionnaire(),
-            "ai": {
-                "enabled": status.enabled,
-                "ready": status.ready,
-                "model": status.model,
-                "detail": status.detail,
-            },
+            "ai": ai_state(connection, adapter),
         }
 
     @app.post("/api/suggest-level")

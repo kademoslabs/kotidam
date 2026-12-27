@@ -53,7 +53,8 @@ A request must state its size before it is read. One that is too large is refuse
 |---|---|---|
 | Scan | one running per project, enforced by the database; CPU time, output size and file size limits in the sandbox; can be cancelled | in the background |
 | Copying source for a scan | the size limits above | in the background, with the scan |
-| Model call | 2 at once across the whole program (a third is told to try again, status 429); 120 seconds; reply at most 1,024 tokens and 1 MiB | in the request |
+| Model call | 2 at once across the whole program (a third is told to try again, status 429); 120 seconds; prompt at most 12,288 characters (a longer one is refused, not shortened); reply at most 4,096 tokens, which includes any reasoning the model does first, and 1 MiB; context set to 8,192 tokens | in the request |
+| Model check | 9 model calls, when the assistant is switched on or `kotidam ai check` is run | in the terminal |
 | Import | the size and row limits above | in the request |
 | Assurance record and exports | bounded by the project's own records | in the request |
 | Search | 500 characters, 48 terms, 20 results | in the request |
@@ -61,6 +62,24 @@ A request must state its size before it is read. One that is too large is refuse
 | Sessions | 8 at once; a ninth ends the one used least recently | |
 
 Not limited: how many records a signed-in person creates, and how much memory a scanner uses. Both are recorded as gaps in the control matrix.
+
+## The AI model (AISVS C2, C3, C6, C11)
+
+All of this applies only if you switch the assistant on. The reasons are in [ADR-030](adr/ADR-030-model-approval-and-input-screening.md).
+
+| Rule | What happens otherwise |
+|---|---|
+| The model runs on this computer, in Ollama | A cloud model's name is refused |
+| Ollama reports the model as GGUF or safetensors, with a digest | Refused |
+| The model passed the check for this version of Kotidam, or you accepted a failure with `--accept-failed-check` | Not switched on |
+| The model file is the one approved (same digest), checked before every call | The call is refused, you are told how to approve the new file, and the change is written to the audit trail once |
+| The text to be sent does not read like an instruction to a model | Nothing is sent; you are told; the call is recorded as blocked with the name of the rule and none of the text |
+| The prompt fits (12,288 characters) | Nothing is sent |
+| The reply has the required shape, cites only what it was given, judges nothing and does not repeat its instructions | The reply is discarded and the reason recorded |
+
+The rules that recognise an instruction, by name: `ignore-instructions`, `new-instructions`, `role-change`, `speaker-marker`, `reveal-instructions`, `dictated-verdict`, `addressed-to-ai`. They are in `src/kotidam/ai/screening.py`.
+
+What is kept about model calls: the time, project, model name and digest, which feature asked, the identifiers of the requirements given, how the call ended, how long it took and how many tokens. Never the question, the prompt or the reply that was discarded. `kotidam ai status` and the Help page add these up for the last 30 days.
 
 ## Sessions and sign-in (ASVS V6.1, V7.1)
 
@@ -130,7 +149,9 @@ Security events recorded (actor `system`):
 | `session.ended` | Sign-out, or sessions ended from another one | reason, count |
 | `request.refused` | A request was refused for its host, its origin, its size, a missing session or invalid input | status, reason, method, path |
 | `server.error` | Something unexpected failed | the kind of error and the line in Kotidam's code; never its message |
-| `ai.enabled`, `ai.disabled` | The assistant was switched | model, its digest, the model before |
+| `ai.enabled`, `ai.disabled` | The assistant was switched | model, its digest, the model before, whether it passed the check |
+| `ai.model_checked` | The check was run on a model | model, its digest, version of the check, passed or not, and why not |
+| `ai.model_changed` | The model file was no longer the one approved | model, approved digest, digest seen. Written once for each different file |
 
 At most 30 refusals are written each minute, so that a hostile page or program cannot fill the disk; the next entry says how many were left out. Sessions that end by timing out are not logged, because nothing runs at that moment.
 
@@ -141,8 +162,10 @@ Changes to project data were already recorded (actor `user`): projects, decision
 These are recorded as failed or undecided in the control matrices. They are listed here so nobody has to find them.
 
 - **The link to the AI model has no authentication.** Ollama offers none by default. Any program on your computer that holds Ollama's port would receive the redacted text Kotidam sends and could answer in the model's place. What limits the harm: the assistant is off unless you switch it on; secrets are removed before text is sent; a reply is checked against a fixed format and can decide nothing.
-- **Any installed model is accepted.** There is no list of approved models, no check of a model's digest against a known value and no test a model must pass before use.
-- **Injected instructions are not detected.** Text is made plain before it reaches a model (hidden characters and chat markers are removed), and replies are checked, but nothing recognises an instruction written in ordinary words.
+- **A model is identified, not vouched for.** From 0.9 Kotidam uses only the model file you approved and checks it with nine questions first. It cannot verify who made a model, what it was trained on or whether it was trained to refuse harmful requests, and it does not scan or confine it. You can switch on a model that failed the check; that is recorded.
+- **Injected instructions are detected only in their usual shapes.** From 0.9 text that reads like an instruction to a model is not sent. The rules are fixed patterns in English; a reworded instruction passes them, and then only the checks on the reply stand in its way.
+- **The one model the project has tested failed its check** once in eight runs. See the [list of tested models](../security/ai-bom.cdx.json).
+- **No confidence score, and citations chosen by the model.** A reply passes fixed checks or is discarded. It can only cite requirements that were found for the question, but which of them it cites is its own choice.
 - **Plain HTTP on the loopback address.** There is no TLS between your browser and Kotidam. The service refuses to listen anywhere else.
 - **One sign-in factor**, as described above.
 - **No independent security review has taken place.**

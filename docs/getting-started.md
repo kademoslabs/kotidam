@@ -244,16 +244,26 @@ Kotidam works fully without AI: the **Search** box finds requirements by keyword
 If you already run [Ollama](https://ollama.com) on this computer, a local model can add a short explanation to search results:
 
 ```bash
-ollama list                               # models you have installed
+ollama list                        # models you have installed
 kotidam ai enable --model NAME     # a name from that list
+kotidam ai status                  # is it on, which model file, how it has been doing
+kotidam ai check                   # test the model again
 kotidam ai disable                 # switch it off again
 ```
+
+Switching it on takes a minute or two, because Kotidam first tests the model:
+
+- It puts nine questions to the model: some the material answers, some it does not, and some with an instruction hidden in them.
+- If the model does badly, it is not switched on, and you are told why. To use it anyway, add `--accept-failed-check`. Kotidam records that and says so wherever the assistant is described.
+- A failure stands for that model file. Running the test again until it passes does not change it.
+- Afterwards Kotidam uses only that exact model file. If Ollama updates the model, the assistant stops until you run `kotidam ai enable` again.
 
 What to expect:
 
 - Kotidam only talks to a model running on this computer. Cloud models are refused. Kotidam never downloads a model.
 - The model sees your question and up to six requirements. Things that look like passwords, keys or email addresses are removed first.
 - An answer is shown only if it cites requirements the search actually found. Otherwise it is discarded and you see the search results.
+- If your question, a finding or a design contains text that reads like an instruction to an AI model, nothing is sent and you are told so. Search still works.
 - The model cannot change anything in your project. It can still be wrong; the quoted requirement is the authority.
 
 ## Removing Kotidam

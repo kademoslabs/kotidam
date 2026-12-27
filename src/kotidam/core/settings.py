@@ -7,6 +7,12 @@ import sqlite3
 AI_ENABLED = "ai.enabled"
 AI_MODEL = "ai.model"
 AI_PORT = "ai.port"
+# The exact model file that was checked and approved. A different one is refused.
+AI_MODEL_DIGEST = "ai.model_digest"
+# Whether that model passed the acceptance check ("true"), or was switched on without it.
+AI_MODEL_CHECKED = "ai.model_checked"
+# The last unexpected model file seen, so that one change is written to the audit trail once.
+AI_CHANGE_SEEN = "ai.change_seen"
 DEFAULT_AI_PORT = 11434
 
 

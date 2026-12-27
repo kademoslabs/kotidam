@@ -12,7 +12,16 @@ Choose **Not sure**. Kotidam keeps the related requirements on a "to be decided"
 No. Kotidam runs on your computer and makes no connection to the internet while it runs. You need the internet once, to install it, and whenever you choose to update it.
 
 **Do I need an AI model?**
-No. Everything works without one, including the lessons. If you want the optional explanations, install [Ollama](https://ollama.com) and a model yourself, then run `kotidam ai enable --model NAME`. Kotidam never downloads a model. Models are large: the one used in our tests, `gemma4:e2b`, is a download of about 4.6 GB.
+No. Everything works without one, including the lessons. If you want the optional explanations, install [Ollama](https://ollama.com) and a model yourself, then run `kotidam ai enable --model NAME`. Kotidam never downloads a model. Models are large: several gigabytes.
+
+**Which model should I use?**
+We cannot recommend one yet. When you switch the assistant on, Kotidam first puts nine test questions to your model and tells you how it did. The one model we have tested ourselves, `gemma4:e2b`, failed that check once in eight runs: it followed an instruction hidden in a question. The [list of tested models](../security/ai-bom.cdx.json) records this. You can switch on a model that failed with `--accept-failed-check`; Kotidam records that you did and says so wherever the assistant is described.
+
+**The assistant stopped and says my model was "updated or replaced". Why?**
+Kotidam uses only the exact model file you approved. If Ollama updates the model, or another model is given the same name, Kotidam stops using it until you run `kotidam ai enable --model NAME` again, which checks the new file.
+
+**Why was my question "not sent to the assistant"?**
+It matched one of Kotidam's rules for text that tries to instruct an AI model, such as "ignore your previous instructions". Search still answers it. If this happens with an ordinary question, please [report it](https://github.com/kademoslabs/kotidam/issues).
 
 **Is there an AI tutor for the lessons?**
 No. One was built and tested. On one of 34 test questions it repeated a planted false statement as advice, so it was left out. See [ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md).
@@ -51,7 +60,7 @@ Yes. Export the assurance record on your workstation, commit it, and run `kotida
 No. Kotidam is for one person on one computer and refuses to listen on a network. Teams can share a project's state as an assurance record in their repository. See [ADR-026](adr/ADR-026-local-only-deployment.md).
 
 **Is Kotidam version 1.0?**
-No, it is 0.8.0, a beta. The features are built and tested, but nobody outside the project has reviewed its security, and no group of users has tried it yet. See [What works where](capabilities.md).
+No, it is 0.9.0, a beta. The features are built and tested, but nobody outside the project has reviewed its security, and no group of users has tried it yet. See [What works where](capabilities.md).
 
 **How do I install it?**
 `pip install kotidam`, or download the self-contained package for your system if you do not have Python. See the [install guide](install.md).

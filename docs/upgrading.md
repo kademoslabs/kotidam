@@ -17,6 +17,10 @@ First stop it if it is running (`kotidam stop`). Then, by how you installed it:
 - When a new version needs to change how your data is stored, it does so the first time it starts, and **keeps a copy of your data as it was** beside the database, named `kotidam.sqlite3.before-schema-N.bak`. `kotidam doctor` shows where the data folder is.
 - Your projects, decisions and settings are kept. The pinned standards are part of the program and are updated with it; a published version of a standard is never rewritten in place.
 
+### Updating to 0.9 with the AI assistant switched on
+
+Version 0.9 uses only a model file you have approved, and earlier versions recorded none. After updating, the assistant stays off and says so. Run `kotidam ai enable --model NAME` once more: it tests the model and records which file you approved. Everything else works meanwhile. See [Getting started](getting-started.md#the-optional-ai-assistant).
+
 ## Going back to an earlier version
 
 Data changes go forward only. An older Kotidam will not open data written by a newer one: it stops with a message and changes nothing. To go back, return both the program and the data:

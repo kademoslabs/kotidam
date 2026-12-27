@@ -37,5 +37,6 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-027](ADR-027-brand-in-the-interface.md) | The interface carries the project's own mark and colours (extends ADR-021) | Accepted |
 | [ADR-028](ADR-028-distribution.md) | Distributed through the Python Package Index and as self-contained packages for three systems | Accepted |
 | [ADR-029](ADR-029-security-log-and-recorded-exceptions.md) | Security events in the audit trail, visible sessions, and exceptions written down | Accepted |
+| [ADR-030](ADR-030-model-approval-and-input-screening.md) | One approved model file, a check it must pass, and screening of what is sent to it | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

@@ -4,6 +4,41 @@ What changed in each version of Kotidam, newest first. The format follows [Keep 
 
 Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
+## [0.9.0] - 2026-12-27
+
+The optional AI assistant now knows which model it is using, tests it first, and withholds text that tries to instruct it.
+
+**If you had the assistant switched on, run `kotidam ai enable --model NAME` again after upgrading.** Until you do, it stays off and says why.
+
+### Security
+
+- **A model is checked before it is switched on.** `kotidam ai enable` puts nine test questions to the model and refuses one that does badly. A failure stands for that model file; `--accept-failed-check` overrides it, and that is recorded and shown.
+- **Only the approved model file is used.** If the model is updated or replaced in Ollama, the assistant stops until the new file is approved, and the change is written to the audit trail. Models with no digest, or not stored as GGUF or safetensors, are refused.
+- **Text that reads like an instruction to a model is not sent.** This covers your question, a finding and the code around it, and names in a design. You are told, and search still works.
+- **A reply that repeats its instructions is discarded.**
+- **A prompt too long for the model is refused** instead of being cut short without notice.
+- **AI threat suggestions are no longer shown to the model again** in later requests.
+- **A guidance pack cannot change under the same version number.**
+
+### Added
+
+- `kotidam ai check` tests the model in use again. `kotidam ai status` shows the approved model file and the last 30 days of use: calls by outcome, and tokens. Help shows the same.
+- [`security/ai-bom.cdx.json`](security/ai-bom.cdx.json): the models the project has tested, with digest, licence and result (CycloneDX 1.6).
+- [ADR-030](docs/adr/ADR-030-model-approval-and-input-screening.md).
+
+### Changed
+
+- The reply allowance for a model call is 4,096 tokens (was 1,024) and the context is set to 8,192. Models that reason before answering were running out of room.
+- The control matrices: ASVS 120 met, 1 not met, 17 not settled; AISVS 49 met, 12 not met, 16 not settled (was 31, 28, 18).
+- No document recommends a particular model any more.
+
+### Known limits
+
+- **The one model the project has tested, `gemma4:e2b`, failed the new check** once in eight runs on one Linux machine: it followed an instruction hidden in a question, in a reply that would have been shown. No model has yet passed on a real machine.
+- The screening rules are fixed patterns in English. A reworded instruction passes them.
+- The check is nine questions. It does not show that a model is accurate, and it does not test for harmful content.
+- Not run for this release: macOS and Windows, and WebKit, other than by CI.
+
 ## [0.8.0] - 2026-12-27
 
 Kotidam checked itself against every applicable requirement of OWASP ASVS 5.0.0 and AISVS 1.01, fixed what it could and wrote down the rest.

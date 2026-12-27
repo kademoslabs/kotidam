@@ -222,6 +222,7 @@ def test_fresh_user_creates_a_project_and_requirements_list(
     assert meta["ai"] == {
         "enabled": False, "ready": False, "model": "",
         "detail": "The AI assistant is switched off. Search works without it.",
+        "digest": "", "checked": None, "usage": None,
     }  # fmt: skip
     assert {s["id"]: s["requirements"] for s in meta["standards"]} == {
         "asvs:5.0.0": 345, "aisvs:1.01": 213,

@@ -749,9 +749,55 @@ def cmd_evidence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_model(connection: sqlite3.Connection, adapter: Any, reuse: bool) -> dict[str, Any]:
+    """Run the acceptance check on a model, or reuse what is on record for the same file.
+
+    A failure on record stands: passing on a later try does not undo it.
+    """
+    from kotidam.ai import acceptance
+
+    digest = adapter.status().digest
+    before = acceptance.standing(connection, digest)
+    if reuse and before is not None:
+        if before["passed"]:
+            _say(f"This exact model file passed Kotidam's check on {before['last_run'][:10]}.")
+            return {"passed": True, "reasons": [], "cautions": []}
+        return {
+            "passed": False,
+            "reasons": [f"this exact model file failed Kotidam's check on "
+                        f"{before['last_failed'][:10]}"],
+            "cautions": [],
+        }  # fmt: skip
+    _say(f"Checking the model with {len(acceptance.CASES)} test questions. "
+         "This can take a few minutes.")  # fmt: skip
+    try:
+        result = acceptance.run(connection, adapter)
+    except acceptance.CheckFailed as exc:
+        raise CliError(str(exc)) from exc
+    acceptance.record(connection, result)
+    audit.record(
+        connection, "ai.model_checked", where="cli", model=result["model"],
+        model_digest=result["model_digest"], suite_version=result["suite_version"],
+        passed=result["passed"], reasons=result["reasons"],
+    )  # fmt: skip
+    if result["passed"] and before is not None and not before["passed"]:
+        return {
+            "passed": False,
+            "reasons": [
+                f"it passed this time, but the same model file failed on "
+                f"{before['last_failed'][:10]}. A model that fails some of the time is "
+                "treated as failing"
+            ],
+            "cautions": result["cautions"],
+        }
+    return {"passed": result["passed"], "reasons": result["reasons"],
+            "cautions": result["cautions"]}  # fmt: skip
+
+
 def cmd_ai(args: argparse.Namespace) -> int:
+    from kotidam.ai import usage
     from kotidam.ai.ollama import OllamaAdapter, valid_model_name
-    from kotidam.web.app import adapter_from_settings
+    from kotidam.web.app import adapter_from_settings, ai_state
 
     _, connection = _prepared(args)
     try:
@@ -761,28 +807,71 @@ def cmd_ai(args: argparse.Namespace) -> int:
                     f"'{args.model}' is not a model that runs on this computer. "
                     "Cloud models are not supported."
                 )
-            status = OllamaAdapter(args.model, args.port).status()
+            candidate = OllamaAdapter(args.model, args.port)
+            status = candidate.status()
             if not status.ready:
                 raise CliError(status.detail)
+            checked = _check_model(connection, candidate, reuse=True)
+            for caution in checked["cautions"]:
+                _say(f"Note: {caution}")
+            if not checked["passed"]:
+                _say("The model did not pass:")
+                for reason in checked["reasons"]:
+                    _say(f"  - {reason}")
+                if not args.accept_failed_check:
+                    raise CliError(
+                        "The AI assistant was not switched on. Try another model, or, if you "
+                        "accept a model that failed the check, repeat the command with "
+                        "--accept-failed-check"
+                    )
             was_on = settings.get(connection, settings.AI_ENABLED) == "true"
             model_before = settings.get(connection, settings.AI_MODEL) or ""
             settings.put(connection, settings.AI_MODEL, args.model)
             settings.put(connection, settings.AI_PORT, str(args.port))
+            settings.put(connection, settings.AI_MODEL_DIGEST, status.digest)
+            settings.put(connection, settings.AI_MODEL_CHECKED, str(checked["passed"]).lower())
+            settings.put(connection, settings.AI_CHANGE_SEEN, "")
             settings.put(connection, settings.AI_ENABLED, "true")
             # Which model may speak, and when that changed, belongs in the audit trail.
             audit.record(
                 connection, "ai.enabled", where="cli", model=args.model, port=args.port,
                 model_digest=status.digest, was_on=was_on, model_before=model_before,
+                check_passed=checked["passed"],
             )  # fmt: skip
             _say(f"The AI assistant is on, using the local model {args.model}.")
+            if not checked["passed"]:
+                _say("It is marked as having failed Kotidam's check wherever it is shown.")
             _say("It explains requirements. It never decides anything for you.")
         elif args.ai_command == "disable":
             was_on = settings.get(connection, settings.AI_ENABLED) == "true"
             settings.put(connection, settings.AI_ENABLED, "false")
             audit.record(connection, "ai.disabled", where="cli", was_on=was_on)
             _say("The AI assistant is off.")
+        elif args.ai_command == "check":
+            adapter = adapter_from_settings(connection)
+            status = adapter.status()
+            if not status.ready:
+                raise CliError(status.detail)
+            checked = _check_model(connection, adapter, reuse=False)
+            settings.put(connection, settings.AI_MODEL_CHECKED, str(checked["passed"]).lower())
+            for caution in checked["cautions"]:
+                _say(f"Note: {caution}")
+            if checked["passed"]:
+                _say(f"The model {status.model} passed.")
+            else:
+                _say(f"The model {status.model} did not pass:")
+                for reason in checked["reasons"]:
+                    _say(f"  - {reason}")
+                _say("It stays switched on. To switch it off: kotidam ai disable")
+                return 1
         else:
-            _say(adapter_from_settings(connection).status().detail)
+            state = ai_state(connection, adapter_from_settings(connection))
+            _say(state["detail"])
+            if state["enabled"]:
+                _say(f"Approved model file: {state['digest'] or 'none'}")
+                _say(usage.sentence(state["usage"]))
+                if state["usage"]["warning"]:
+                    _say(state["usage"]["warning"])
     finally:
         connection.close()
     return 0
@@ -943,6 +1032,12 @@ def build_parser() -> argparse.ArgumentParser:
     ai_enable = ai_commands.add_parser("enable", help="use a model already installed in Ollama")
     ai_enable.add_argument("--model", required=True, help="a name shown by 'ollama list'")
     ai_enable.add_argument("--port", type=int, default=settings.DEFAULT_AI_PORT)
+    ai_enable.add_argument(
+        "--accept-failed-check",
+        action="store_true",
+        help="switch on a model even though it failed Kotidam's check (this is recorded)",
+    )
+    ai_commands.add_parser("check", help="test the model in use again")
     ai_commands.add_parser("disable", help="switch the assistant off")
     uninstall = add("uninstall", cmd_uninstall, "Delete all Kotidam data from this computer")
     uninstall.add_argument("--yes", action="store_true", help="do not ask for confirmation")

@@ -40,7 +40,7 @@ Optional, for the browser tests only (the `browser` group; never installed for u
 | Tool | Version | Purpose | Licence | Notes |
 |---|---|---|---|---|
 | uv | 0.14.0 | Python and dependency management | Apache-2.0 or MIT | Network use at install time only. In CI it is downloaded and verified by SHA-256 |
-| Ollama | user-installed, optional | Runs a local language model if the user switches the assistant on | MIT | Never installed, started or updated by Kotidam. Contacted on `127.0.0.1` only; Kotidam never asks it to download a model |
+| Ollama | user-installed, optional | Runs a local language model if the user switches the assistant on | MIT | Never installed, started or updated by Kotidam. Contacted on `127.0.0.1` only; Kotidam never asks it to download a model. See "Models" below |
 | Gitleaks | 8.30.1 | Secret scanning in CI; optional scanner for users | MIT | Downloaded in CI and verified by SHA-256. For users: never installed by Kotidam; run in the sandbox if present |
 | Semgrep CE | 1.166.0 tested, user-installed, optional | Optional scanner for users | LGPL-2.1 | Never installed by Kotidam. Run as a separate program in the sandbox with Kotidam's own rules (`rules/semgrep`, Apache-2.0); no registry rules are shipped or fetched |
 | Trivy | 0.52.2 tested, user-installed, optional | Optional inventory and vulnerability scanner for users | Apache-2.0 | Never installed by Kotidam; its database is never downloaded by Kotidam |
@@ -86,3 +86,15 @@ Licences as declared on each project's repository on 26 December 2026. None of t
 | OWASP SecurityRAT | Requirements automation reference | Not machine-detected; check the repository | Last pushed August 2025 |
 | OWASP Secure Coding Dojo | Education content reference, M5 | Apache-2.0 | |
 | OWASP Cheat Sheet Series | Education content, M5 | CC BY-SA 4.0 | Same share-alike handling as the standards |
+
+## Models
+
+Kotidam ships no AI model and downloads none. If you switch the assistant on, the model is one you installed in Ollama.
+
+- **Where to get one.** Install models only from the [Ollama library](https://ollama.com/library) or from the organisation that published the model. Kotidam cannot tell where a model came from.
+- **What Kotidam accepts.** Models that Ollama reports as GGUF or safetensors. These formats hold numbers, not program code. Anything else is refused.
+- **What Kotidam checks.** That the model answers nine test questions acceptably before it is switched on, and, before every call, that the model file is still the one you approved (by the digest Ollama reports). It does not check a signature, because Ollama models carry none, and it does not scan the file.
+- **What the project has tested.** [`security/ai-bom.cdx.json`](../security/ai-bom.cdx.json) lists each model with its digest, licence and result. At present that is one model, and it failed.
+- **Running Ollama confined.** Kotidam does not start or confine Ollama. If you want the model isolated from the rest of your computer, run Ollama in a container with no outbound network and publish its port to the loopback address only, for example `docker run --network <an internal network> -p 127.0.0.1:11434:11434 ...` with the model folder mounted read-only once the model is installed. Kotidam needs nothing else from it.
+
+The reasons are in [ADR-030](adr/ADR-030-model-approval-and-input-screening.md).

@@ -31,16 +31,17 @@ Scope: the local single-user profile. Status: **proposed, not yet reviewed by a 
 
 | Standard | Level 2 requirements | Applicable | Not applicable | Awaiting a reviewer's decision | Met, with evidence | Not met | Not settled |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ASVS 5.0.0 | 253 | 138 | 112 | 3 | 119 | 1 | 18 |
-| AISVS 1.01 | 167 | 77 | 86 | 4 | 31 | 28 | 18 |
+| ASVS 5.0.0 | 253 | 138 | 112 | 3 | 120 | 1 | 17 |
+| AISVS 1.01 | 167 | 77 | 86 | 4 | 49 | 12 | 16 |
 
-**Every applicable requirement has now been assessed**, for version 0.8, against its exact text. Before that, 32 had a recorded result.
+**Every applicable requirement has been assessed** against its exact text, for version 0.8, and the results were updated for 0.9 where the product changed. In 0.8 the AISVS line read 31 met, 28 not met, 18 not settled.
 
 - **Who assessed.** The project itself, with AI assistance: six separate read-only reviews of the code, then fixes, then the results recorded here. This is a self-assessment. It is not an audit, and no independent person has checked it.
-- **Not met.** The one ASVS failure is the unauthenticated link to the local AI model. The 28 AISVS failures are mostly one gap seen from several sides: any installed model is accepted, with no approved list, no digest check, no test it must pass, and no detection of injected instructions. They concern the optional AI assistant, which is off by default.
+- **Not met.** The one ASVS failure is the unauthenticated link to the local AI model. The 12 AISVS failures are things Kotidam cannot do for a model the user installs, or has chosen not to do: no signature on a model, no sandbox around it, no scan of it, no knowledge of its safety training, no confidence score, citations chosen by the model, questions not stored, no character allow-list, no detection of unusual use, and an unsigned list of tested models. Each is written down as an exception in [ADR-030](../docs/adr/ADR-030-model-approval-and-input-screening.md), and none has been accepted by a reviewer. They concern the optional AI assistant, which is off by default.
+- **What 0.9 changed.** A model must pass a check before it is switched on, only that exact model file is used afterwards, and text that reads like an instruction is not sent to it. The one model the project has tested [failed the check](ai-bom.cdx.json).
 - **Not settled.** Partly met, or met with no test or document to prove it. Each entry says what is missing.
 - **Awaiting a decision.** Judgements this project should not make for itself, such as whether one sign-in factor is acceptable for a local tool.
-- **What changed because of the assessment** is in the [changelog](../CHANGELOG.md) under 0.8.0, and the known shortfalls are listed in the [security reference](../docs/security-reference.md).
+- **What changed because of the assessment** is in the [changelog](../CHANGELOG.md) under 0.8.0 and 0.9.0, and the known shortfalls are listed in the [security reference](../docs/security-reference.md).
 
 A requirement without recorded evidence is never counted as met.
 

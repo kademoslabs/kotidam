@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
 from kotidam.ai.assistant import MAX_REPLY_CHARS
 from kotidam.ai.redaction import prompt_text
+from kotidam.ai.screening import instruction_like, repeats_instructions
 from kotidam.core import design, threats
 from kotidam.storage.database import utc_now
 
@@ -140,10 +141,18 @@ def suggest(
     listed = threats.list_threats(connection, project_id, design_id)
     kinds = {e.id: "element" for e in graph.elements} | {f.id: "flow" for f in graph.flows}
     started = time.monotonic()
-    try:
-        completion = adapter.complete(
-            SYSTEM_PROMPT, describe(graph, listed), reply_schema(sorted(kinds))
+    # What an earlier model call wrote is never fed back to the model as if it were trusted.
+    described = describe(graph, [t for t in listed if t["source"] != "ai"])
+    rule = instruction_like(described)
+    if rule:
+        _record(connection, project_id, adapter, "blocked", f"design: {rule}", started)
+        result["notice"] = (
+            "A name or note in this design reads like an instruction to an AI model, so "
+            "nothing was sent to the assistant. The rule-based suggestions are unaffected."
         )
+        return result
+    try:
+        completion = adapter.complete(SYSTEM_PROMPT, described, reply_schema(sorted(kinds)))
     except ModelUnavailable as exc:
         _record(connection, project_id, adapter, "error", "model unavailable", started)
         result["notice"] = str(exc)
@@ -162,6 +171,7 @@ def suggest(
         title, description = item.title.strip(), item.description.strip()
         if (
             item.target not in kinds
+            or repeats_instructions(title + " " + description, SYSTEM_PROMPT)
             or _REQUIREMENT_LIKE.search(title + " " + description)
             or (item.target, title.casefold()) in existing
         ):

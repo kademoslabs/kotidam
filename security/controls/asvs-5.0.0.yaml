@@ -4,7 +4,7 @@
 # bound to loopback). A team or server profile needs its own matrix.
 #
 # Status: PROPOSED. Every applicable requirement was assessed by the project
-# itself for version 0.8 (27 December 2026), with AI assistance. No independent
+# itself for version 0.8 and updated for version 0.9 (27 December 2026), with AI assistance. No independent
 # reviewer has checked these results; `review_status` stays `proposed` until one has.
 #
 # A `not_assessed` entry says what is still missing before a result can be given.
@@ -367,8 +367,9 @@ verification:
     method: automated_test
     evidence: "tests/test_web.py::test_code_expires_and_guessing_destroys_it - a code is refused one second after CODE_LIFETIME_SECONDS, which is 300 (five minutes, under the ten-minute maximum) in src/kotidam/web/sessions.py."
   V6.6.2:
-    status: not_assessed
-    evidence: "Plausibly met: src/kotidam/web/sessions.py issue_bootstrap_code overwrites the single stored record, so each 'kotidam start' or 'kotidam open' invalidates the code of the previous request, and a used code is deleted. A one-off probe confirmed an earlier code gets 401 once a newer one is issued. To settle it: No test in the repository checks it. Add to tests/test_web.py: issue code A, issue code B, assert A is refused and B works; and assert a code issued before a server restart is refused after it (runtime.clear_server). Note for the reviewer: the code is not tied to a particular browser; whoever presents it first gets the session, which is inherent to a link printed in a terminal."
+    status: pass
+    method: automated_test
+    evidence: "tests/test_governance.py::test_a_new_sign_in_code_cancels_the_one_before - issuing a new one-time code cancels the earlier one, and a code works once (test added in 0.9)."
   V6.6.3:
     status: pass
     method: automated_test

@@ -5,6 +5,14 @@ import { setNav, setTitle } from "/ui/shell.js";
 
 const code = (text) => h("code", {}, text);
 
+function usageLine(usage) {
+  if (!usage.calls) return `The model has not been called in the last ${usage.days} days.`;
+  const o = usage.outcomes;
+  return `In the last ${usage.days} days the model was called ${usage.calls} times: ${o.accepted} replies shown, `
+    + `${o.abstained} with nothing to say, ${o.rejected} discarded by Kotidam's checks, `
+    + `${o.blocked} not sent because the text read like an instruction to the model, ${o.error} failed.`;
+}
+
 function question(title, ...body) {
   return h("details", {}, h("summary", {}, title), body.map((part) => h("p", {}, part)));
 }
@@ -58,8 +66,12 @@ export async function helpPage(meta) {
         h("li", {}, "When on, it talks only to a model running on this computer through Ollama. Nothing goes to an online service."),
         h("li", {}, "It can explain and suggest. It cannot decide anything, change a record or run anything."),
         h("li", {}, "What it writes is labelled as unchecked. A small local model can be wrong, and can sound sure when it is.")),
-      h("p", { class: "muted" }, "To switch it on, install a model in Ollama yourself (for example ", code("ollama pull gemma4:e2b"),
-        ", a download of several gigabytes), then run ", code("kotidam ai enable --model gemma4:e2b"), ". To switch it off: ", code("kotidam ai disable"), ".")),
+      meta.ai.usage ? h("p", {}, usageLine(meta.ai.usage)) : null,
+      meta.ai.usage && meta.ai.usage.warning ? h("p", {}, h("b", {}, "Worth a look: "), meta.ai.usage.warning) : null,
+      h("p", { class: "muted" }, "To switch it on, install a model in Ollama yourself (a download of several gigabytes), then run ",
+        code("kotidam ai enable --model NAME"), " with the name ", code("ollama list"),
+        " shows. Kotidam first puts a few test questions to the model and tells you if it did badly. After that it uses only that exact model file: if the model is updated or replaced, the assistant stops until you approve the new one. To switch it off: ",
+        code("kotidam ai disable"), ".")),
 
     h("h2", {}, "Where Kotidam is open"),
     sessionsCard(sessions),

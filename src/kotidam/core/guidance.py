@@ -76,8 +76,14 @@ def import_pack(connection: sqlite3.Connection, path: Path) -> dict[str, Any]:
             raise PackError(f"pack has two entries for {entry.requirement}")
         seen.add(entry.requirement)
     existing = connection.execute(
-        "SELECT digest FROM guidance_pack WHERE id = ?", (pack.id,)
+        "SELECT digest, version FROM guidance_pack WHERE id = ?", (pack.id,)
     ).fetchone()
+    if existing and existing["digest"] != digest and existing["version"] == pack.version:
+        # What a version of a pack says, and where it came from, is fixed once it is installed.
+        raise PackError(
+            f"pack {pack.id} {pack.version} is already installed with different content; "
+            "a changed pack needs a new version number"
+        )
     if existing and existing["digest"] == digest:
         return {
             "id": pack.id,

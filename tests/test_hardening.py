@@ -25,6 +25,7 @@ from kotidam.web.sessions import SessionStore, issue_bootstrap_code
 
 from .conftest import ORIGIN, PORT
 from .test_ai import FakeOllama
+from .test_governance import sensible
 from .test_rules import AI
 from .test_web import WEB_PROFILE
 
@@ -178,14 +179,15 @@ def test_switching_the_assistant_on_and_off_is_in_the_audit_trail(
     home = tmp_path / "data"
     assert cli.main(["--home", str(home), "init"]) == 0
     base = ["--home", str(home), "ai"]
+    ollama.reply = sensible
     assert cli.main([*base, "enable", "--model", "tiny", "--port", str(ollama.port)]) == 0
     assert cli.main([*base, "disable"]) == 0
     connection = connect(home / "kotidam.sqlite3")
     recorded = {e["action"]: e["detail"] for e in audit.events(connection)}
     connection.close()
     assert recorded["ai.enabled"] == {
-        "model": "tiny", "model_before": "", "model_digest": "abc123", "port": ollama.port,
-        "was_on": False, "where": "cli",
+        "model": "tiny", "model_before": "", "model_digest": "abc123abc123", "port": ollama.port,
+        "was_on": False, "where": "cli", "check_passed": True,
     }  # fmt: skip
     assert recorded["ai.disabled"] == {"was_on": True, "where": "cli"}
 

@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
 from kotidam.ai.assistant import MAX_REPLY_CHARS
 from kotidam.ai.redaction import prompt_text
+from kotidam.ai.screening import instruction_like, repeats_instructions
 from kotidam.core import evidence, sources, triage
 from kotidam.storage.database import utc_now
 
@@ -133,6 +134,8 @@ def check_reply(raw: str, finding: dict[str, Any]) -> tuple[_Reply | None, str]:
     except (ValueError, ValidationError, RecursionError):
         return None, "reply was not in the required format"
     text = " ".join([reply.summary, *reply.checks])
+    if repeats_instructions(text, SYSTEM_PROMPT):
+        return None, "reply repeated its instructions"
     if _VERDICT.search(text):
         return None, "reply judged the finding instead of explaining it"
     if _REQUIREMENT_LIKE.search(text) or _ADDRESS.search(text):
@@ -175,8 +178,17 @@ def explain(
         sources.get_source(connection, project_id), finding, seen[0]["file_digest"] if seen else ""
     )
     started = time.monotonic()
+    described = describe(finding, code)
+    rule = instruction_like(described)
+    if rule:
+        _record(connection, project_id, adapter, "blocked", f"finding or code: {rule}", started)
+        result["notice"] = (
+            "Something in this finding or the code around it reads like an instruction to an "
+            "AI model, so nothing was sent to the assistant. Read it yourself with that in mind."
+        )
+        return result
     try:
-        completion = adapter.complete(SYSTEM_PROMPT, describe(finding, code), SCHEMA)
+        completion = adapter.complete(SYSTEM_PROMPT, described, SCHEMA)
     except ModelUnavailable as exc:
         _record(connection, project_id, adapter, "error", "model unavailable", started)
         result["notice"] = str(exc)

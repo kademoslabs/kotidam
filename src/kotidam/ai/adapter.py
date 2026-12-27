@@ -49,6 +49,30 @@ class ModelAdapter(Protocol):
         ...
 
 
+class UnapprovedAdapter:
+    """The assistant is switched on, but no exact model file has been approved for it."""
+
+    def __init__(self, model: str) -> None:
+        self._model = model
+
+    def status(self) -> ModelStatus:
+        return ModelStatus(
+            enabled=True,
+            ready=False,
+            adapter="ollama",
+            model=self._model,
+            digest="",
+            detail=(
+                "The AI assistant was switched on by an earlier version of Kotidam, which did "
+                "not check the model. To check and approve it run: "
+                f"kotidam ai enable --model {self._model}"
+            ),
+        )
+
+    def complete(self, system: str, user: str, schema: dict[str, Any]) -> Completion:
+        raise ModelUnavailable(self.status().detail)
+
+
 class NullAdapter:
     """The default: no model. Every feature falls back to search."""
 

@@ -116,7 +116,7 @@ Missing information is never read as a pass. The rules live in a small policy fi
 
 ## Project status
 
-**Beta, version 0.8.0. Not yet 1.0.**
+**Beta, version 0.9.0. Not yet 1.0.**
 
 Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14, and the test suite also runs on macOS and Windows. A stable 1.0 is waiting on things only other people can provide:
 
