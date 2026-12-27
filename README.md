@@ -5,34 +5,11 @@
 </p>
 
 <p align="center">
-  <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main">
-    <img alt="CircleCI build status on main"
-         src="https://img.shields.io/circleci/build/github/kademoslabs/kotidam/main?style=flat&amp;label=build">
-  </a>
-  <a href="https://pypi.org/project/kotidam/">
-    <img alt="Version on the Python Package Index"
-         src="https://img.shields.io/pypi/v/kotidam?style=flat&amp;color=2167b8">
-  </a>
-  <a href="https://github.com/kademoslabs/kotidam/blob/main/pyproject.toml">
-    <img alt="Supported Python versions: 3.12, 3.13 and 3.14"
-         src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-2167b8?style=flat">
-  </a>
-  <a href="https://github.com/kademoslabs/kotidam/blob/main/LICENSE">
-    <img alt="Code licence: Apache-2.0"
-         src="https://img.shields.io/badge/license-Apache--2.0-087d6d?style=flat">
-  </a>
-  <a href="https://github.com/kademoslabs/kotidam/blob/main/LICENSES/CC-BY-SA-4.0.txt">
-    <img alt="Guidance licence: CC BY-SA 4.0"
-         src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d?style=flat">
-  </a>
-  <a href="https://github.com/kademoslabs/kotidam/blob/main/standards/README.md">
-    <img alt="Referenced standard: OWASP ASVS 5.0.0"
-         src="https://img.shields.io/badge/OWASP%20ASVS-5.0.0-081521?style=flat">
-  </a>
-  <a href="https://github.com/kademoslabs/kotidam/blob/main/standards/README.md">
-    <img alt="Referenced standard: OWASP AISVS 1.01"
-         src="https://img.shields.io/badge/OWASP%20AISVS-1.01-081521?style=flat">
-  </a>
+  <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main"><img alt="Build status on the main branch" src="https://dl.circleci.com/status-badge/img/gh/kademoslabs/kotidam/tree/main.svg?style=shield"></a>
+  <a href="https://pypi.org/project/kotidam/"><img alt="Version on the Python Package Index" src="https://img.shields.io/pypi/v/kotidam?color=2167b8"></a> <a href="pyproject.toml"><img alt="Python 3.12, 3.13 and 3.14" src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-2167b8"></a>
+  <a href="LICENSE"><img alt="Code licence: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-087d6d"></a> <a href="LICENSES/CC-BY-SA-4.0.txt"><img alt="Guidance licence: CC BY-SA 4.0" src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d"></a>
+  <a href="standards/README.md"><img alt="OWASP ASVS 5.0.0" src="https://img.shields.io/badge/OWASP%20ASVS-5.0.0-081521"></a>
+  <a href="standards/README.md"><img alt="OWASP AISVS 1.01" src="https://img.shields.io/badge/OWASP%20AISVS-1.01-081521"></a>
 </p>
 
 <p align="center">
