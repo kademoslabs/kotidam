@@ -154,7 +154,8 @@ def run(home: Path) -> dict[str, Any]:
         report["record_has_checksum"] = len(record["integrity"]["digest"]) == 64
 
         opened = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
-                                capture_output=True, text=True, check=False)  # fmt: skip
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", check=False)  # fmt: skip
         again = re.search(r"#code=([\w-]+)", opened.stdout)
         report["second_link"] = bool(again) and again.group(1) != code if again else False
         report["outside_reachable"] = _outside_reachable()

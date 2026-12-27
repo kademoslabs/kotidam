@@ -467,7 +467,7 @@ def test_the_private_copy_leaves_out_links_history_and_large_files(tmp_path: Pat
     assert taken.files == 1 and not taken.truncated
     assert taken.skipped == {"links": 2, "skipped_folders": 2, "large_files": 1}
     assert "TOP-SECRET-OUTSIDE" not in "".join(
-        p.read_text() for p in copy.rglob("*") if p.is_file()
+        p.read_text(encoding="utf-8", errors="replace") for p in copy.rglob("*") if p.is_file()
     )
     (caution,) = taken.cautions()
     assert "2 link(s) were not followed" in caution and "larger than 5 MB" in caution

@@ -442,7 +442,10 @@ def test_real_scanners_find_what_is_planted_in_the_demo_project(
         assert scan["components_count"] == expected["components"]
     stored = json.dumps([dict(r) for r in connection.execute("SELECT * FROM finding")])
     planted = (
-        (demo / "notes_api" / "app.py").read_text().split('EXPORT_API_KEY = "')[1].split('"')[0]
+        (demo / "notes_api" / "app.py")
+        .read_text(encoding="utf-8")
+        .split('EXPORT_API_KEY = "')[1]
+        .split('"')[0]
     )
     assert planted not in stored, "the secret's value is never stored"
     assert _leftovers(home) == []

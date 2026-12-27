@@ -263,7 +263,14 @@ def _settle_sbom(path: Path, standards: list[dict[str, Any]], epoch: int) -> Non
 
 def _run(*command: str, cwd: Path = REPO, env: dict[str, str] | None = None) -> str:
     result = subprocess.run(  # noqa: S603
-        command, cwd=cwd, env=env, capture_output=True, text=True, check=False
+        command,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
     if result.returncode != 0:
         raise ReleaseError(f"{' '.join(command[:4])} failed:\n{result.stderr.strip()[-2000:]}")
@@ -432,7 +439,7 @@ def check_offline(folder: Path) -> dict[str, Any]:
             # The journey script lives in the source tree; Kotidam itself comes from the bundle.
             result = subprocess.run(  # noqa: S603
                 wrapped, cwd=REPO if name == "journey" else work, env=clean,
-                capture_output=True, text=True, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             )  # fmt: skip
             if result.returncode != 0:
                 raise ReleaseError(
@@ -447,7 +454,8 @@ def check_offline(folder: Path) -> dict[str, Any]:
                 )
         gate = subprocess.run(  # noqa: S603
             _isolated([str(py), "-m", "kotidam", "gate", "--record", str(work / "record.json")])[0],
-            cwd=work, env=clean, capture_output=True, text=True, check=False,
+            cwd=work, env=clean, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", check=False,
         )  # fmt: skip
         report["gate_on_sample_record"] = gate.returncode
     return report
@@ -720,7 +728,7 @@ def check_portable(archive: Path) -> dict[str, Any]:
             # The journey script lives in the source tree; Kotidam itself comes from the package.
             result = subprocess.run(  # noqa: S603
                 wrapped, cwd=REPO if name in ("journey", "where") else work, env=clean,
-                capture_output=True, text=True, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             )  # fmt: skip
             if result.returncode != expected:
                 raise ReleaseError(
