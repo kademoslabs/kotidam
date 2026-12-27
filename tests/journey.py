@@ -135,6 +135,17 @@ def run(home: Path) -> dict[str, Any]:
         _, meta = _call(port, "GET", "/api/meta", token=token)
         report["ai_enabled"] = meta["ai"]["enabled"]
         report["packs"] = [pack["id"] for pack in meta["packs"]]
+        # Lessons, the quiz and the guided path: all from files shipped with the program.
+        _, lesson_list = _call(port, "GET", "/api/lessons", token=token)
+        report["lessons"] = len(lesson_list)
+        _, marked = _call(
+            port, "POST", "/api/lessons/secrets/answers", {"answers": [1, 2, 1]}, token
+        )
+        report["quiz_correct"] = marked["correct"]
+        _, path = _call(port, "GET", f"{base_path}/pathway", token=token)
+        report["path_stages"] = path["total"]
+        _, suggested = _call(port, "GET", f"{base_path}/lessons", token=token)
+        report["lesson_suggested"] = bool(suggested)
 
         opened = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
                                 capture_output=True, text=True, check=False)  # fmt: skip

@@ -1,6 +1,7 @@
 // Design diagrams and threat review. Words are kept plain: "part", "data flow", "trust boundary".
 import { api } from "/ui/api.js";
 import { citation, download, fail, field, h, s, select, show } from "/ui/dom.js";
+import { projectFrame, setTitle } from "/ui/shell.js";
 
 const KINDS = [
   ["person", "Person", "Someone who uses the application"],
@@ -79,8 +80,8 @@ export async function designsPanel(projectId) {
       } catch (error) { status.replaceChildren(fail(error)); }
     } });
   return h("section", {},
-    h("h2", {}, "Design and threats"),
-    h("p", { class: "muted" }, "Draw how your application fits together. Kotidam points out what could go wrong and which requirements help."),
+    h("h1", {}, "Design and threats"),
+    h("p", { class: "lead" }, "Draw how your application fits together. Kotidam points out what could go wrong and which requirements help."),
     designs.map((d) => h("a", { class: "card link-card", href: `#/p/${projectId}/d/${d.id}` },
       h("b", {}, d.name),
       h("div", { class: "muted" },
@@ -105,6 +106,7 @@ export async function designPage(projectId, designId) {
   const base = `/api/projects/${projectId}`;
   const view = { selected: null, threat: null, filter: "review", message: null, compare: null };
   let design;
+  let project;
   let graph;
   let threats;
   let meta;
@@ -121,8 +123,10 @@ export async function designPage(projectId, designId) {
   const saveBar = h("div", { class: "row savebar" });
 
   async function load() {
-    [design, threats] = await Promise.all([
-      api.get(`${base}/designs/${designId}`), api.get(`${base}/designs/${designId}/threats`)]);
+    [design, threats, project] = await Promise.all([
+      api.get(`${base}/designs/${designId}`), api.get(`${base}/designs/${designId}/threats`),
+      api.get(base)]);
+    setTitle(`${design.name} · ${project.name}`);
     graph = structuredClone(design.graph);
     saved = JSON.stringify(graph);
     last = saved;
@@ -591,7 +595,7 @@ export async function designPage(projectId, designId) {
       ...t.requirements.map((r) => [r.id, citation(r.id)])], "");
 
     return [
-      h("p", {}, h("button", { type: "button", onclick: () => { view.threat = null; render(); } }, "← Back to the design")),
+      h("p", {}, h("button", { type: "button", class: "quiet", onclick: () => { view.threat = null; render(); } }, "← Back to the design")),
       h("h1", {}, t.title),
       h("p", {},
         t.stale ? h("span", { class: "tag stale" }, "Needs another look") : null,
@@ -714,7 +718,7 @@ export async function designPage(projectId, designId) {
     drawEditor();
     drawSaveBar();
     show(
-      h("p", {}, h("a", { href: `#/p/${projectId}` }, "← Back to the project")),
+      projectFrame(project, "design", design.name),
       h("h1", {}, design.name),
       h("div", { class: "next" }, h("b", {}, "Your next step: "), design.summary.next_step.text),
       view.message ? h("div", { class: "notice", role: "status" }, view.message) : null,
@@ -754,7 +758,7 @@ export async function designPage(projectId, designId) {
         h("button", { type: "button", disabled: dirty, onclick: () => exportAs("json").catch((e) => status.replaceChildren(fail(e))) }, "Download design file (JSON)"),
         h("button", { type: "button", class: "danger", onclick: async () => {
           if (!window.confirm(`Delete “${design.name}” with its threats and decisions? This cannot be undone.`)) return;
-          try { await api.del(`${base}/designs/${designId}`); dirty = false; location.hash = `#/p/${projectId}`; }
+          try { await api.del(`${base}/designs/${designId}`); dirty = false; location.hash = `#/p/${projectId}/design`; }
           catch (error) { status.replaceChildren(fail(error)); }
         } }, "Delete this design")),
     );

@@ -1,0 +1,81 @@
+// Help that works offline: what stays private, common questions, and how to leave.
+import { h, show } from "/ui/dom.js";
+import { setNav, setTitle } from "/ui/shell.js";
+
+const code = (text) => h("code", {}, text);
+
+function question(title, ...body) {
+  return h("details", {}, h("summary", {}, title), body.map((part) => h("p", {}, part)));
+}
+
+export async function helpPage(meta) {
+  setNav("help");
+  setTitle("Help");
+  show(
+    h("h1", {}, "Help"),
+    h("p", { class: "lead" }, "How Kotidam treats your information, answers to common questions, and how to take your data out or remove it."),
+
+    h("h2", {}, "What stays private"),
+    h("div", { class: "card" },
+      h("ul", {},
+        h("li", {}, "Everything you enter is kept in one folder on this computer. There is no account and no sign-up."),
+        h("li", {}, "While it runs, Kotidam makes no connection to the internet. It sends no usage data and checks for no updates."),
+        h("li", {}, "The page you are looking at is served by a program on this computer, to this computer only. Other computers on your network cannot open it."),
+        h("li", {}, "Scanners run on a private copy of your code with the network switched off. Your own folder is never changed."),
+        h("li", {}, "Kotidam never downloads scanners, vulnerability data or AI models by itself. It uses only what you have installed.")),
+      h("p", { class: "muted" }, "Installing or updating Kotidam is different: that is done by you, with your package tool, and does use the internet.")),
+
+    h("h2", {}, "The AI assistant"),
+    h("div", { class: "card" },
+      h("p", {}, h("b", {}, meta.ai.enabled ? "It is switched on. " : "It is switched off. "), meta.ai.detail),
+      h("ul", {},
+        h("li", {}, "It is optional. Every feature works without it, including the lessons."),
+        h("li", {}, "When on, it talks only to a model running on this computer through Ollama. Nothing goes to an online service."),
+        h("li", {}, "It can explain and suggest. It cannot decide anything, change a record or run anything."),
+        h("li", {}, "What it writes is labelled as unchecked. A small local model can be wrong, and can sound sure when it is.")),
+      h("p", { class: "muted" }, "To switch it on, install a model in Ollama yourself (for example ", code("ollama pull gemma4:e2b"),
+        ", a download of several gigabytes), then run ", code("kotidam ai enable --model gemma4:e2b"), ". To switch it off: ", code("kotidam ai disable"), ".")),
+
+    h("h2", {}, "Common questions"),
+    h("div", { class: "faq" },
+      question("Where do I start?",
+        "Open a project and follow “Your next step”. The overview shows four stages; you can do them in any order and come back later.",
+        "If you only want to look around, open the sample project from the Projects page. It is filled in with invented answers and can be deleted."),
+      question("I do not know the answer to a question. What should I choose?",
+        "Choose “Not sure”. Kotidam then keeps the related requirements on a list for you to decide later, instead of guessing."),
+      question("Does a scan with no findings mean my code is secure?",
+        "No. A scanner finds some kinds of problem and misses others. Each scan lists what it does not cover. Treat findings as leads and an empty result as “nothing of the kinds this tool looks for”."),
+      question("Does Kotidam say my application complies with a standard?",
+        "No. It keeps a working record of what applies, what you decided and what evidence you noted. It is not a certificate and it does not verify your evidence."),
+      question("Which scanners can I use?",
+        "Kotidam can run Semgrep, Gitleaks and Trivy if you have installed them, on Linux. On macOS and Windows, and for any other scanner, import its results as a SARIF or CycloneDX file.",
+        ["Run ", code("kotidam scan tools"), " to see what is available on this computer."]),
+      question("Can I use it from the terminal?",
+        ["Yes. ", code("kotidam --help"), " lists every command. ", code("kotidam next <project>"), " shows where a project stands, and ", code("kotidam learn"), " lists the lessons."]),
+      question("Something is not working.",
+        ["Run ", code("kotidam doctor"), ". It checks the installation and suggests a fix for each problem it finds."]),
+      question("Why does the page ask me to open it from the terminal again?",
+        "For your protection the page opens only through a one-time link, and it signs you out after a period without use or when the program restarts.",
+        ["Run ", code("kotidam open"), " for a new link."])),
+
+    h("h2", {}, "Taking your data out, or removing it"),
+    h("div", { class: "card" },
+      h("ul", {},
+        h("li", {}, h("b", {}, "One project: "), "open it, then “Numbers, export and delete” on its overview. Designs and findings have their own export buttons on their pages."),
+        h("li", {}, h("b", {}, "Everything, as a backup: "), code("kotidam backup"), ". Bring it back with ", code("kotidam restore <file>"), "."),
+        h("li", {}, h("b", {}, "Delete one project: "), "“Delete this project” on its overview. This cannot be undone."),
+        h("li", {}, h("b", {}, "Delete everything: "), code("kotidam uninstall"), " removes the data folder after asking you to confirm. Then remove the program with ", code("uv tool uninstall kotidam"), "."),
+        h("li", {}, h("b", {}, "Quiz results: "), "“Forget my results” at the bottom of the Learn page."))),
+
+    h("h2", {}, "Using the keyboard"),
+    h("div", { class: "card" },
+      h("ul", {},
+        h("li", {}, "Tab and Shift+Tab move between links, buttons and fields. Enter or Space activates them."),
+        h("li", {}, "“Skip to content” is the first stop on every page."),
+        h("li", {}, "In the design diagram, Tab reaches each part and arrow, Enter selects it, the arrow keys move a part, and Ctrl+Z undoes."),
+        h("li", {}, "The Light and Dark buttons at the top right choose the colours. Your choice is remembered in this browser."))),
+
+    h("p", { class: "muted small gap-top" }, `Kotidam ${meta.version}. `,
+      meta.standards.map((s) => `${s.name} ${s.version}`).join(" and "), ", both licensed CC BY-SA 4.0."),
+  );
+}

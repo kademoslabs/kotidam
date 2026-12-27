@@ -27,5 +27,8 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-017](ADR-017-findings-and-imported-results.md) | Scanner results are untrusted input, stored as bounded findings, never proof | Accepted |
 | [ADR-018](ADR-018-finding-decisions.md) | People decide about findings with a reason; decisions come back when facts change; nothing is merged automatically | Accepted |
 | [ADR-019](ADR-019-evidence-view-and-ai-explanation.md) | The evidence view keeps no code; the AI may explain a finding and may not judge it | Accepted |
+| [ADR-020](ADR-020-lessons-recommendations-and-tutor.md) | Lessons are fixed text chosen by fixed rules; the AI tutor was measured and is not shipped | Accepted |
+| [ADR-021](ADR-021-interface-and-themes.md) | One stylesheet built on named tokens, with a light and a dark theme the person chooses | Accepted |
+| [ADR-022](ADR-022-editor-integration-deferred.md) | No editor extension yet; the command line and standard file formats are the integration | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

@@ -164,7 +164,8 @@ def test_an_m1_database_is_upgraded_with_a_safety_copy(tmp_path: Path) -> None:
                 "checksum TEXT NOT NULL, applied_at TEXT NOT NULL)")  # fmt: skip
     migrate(old)
     old.execute("DELETE FROM schema_migration WHERE version >= 2")
-    for table in ("finding_explanation", "finding_review_history", "finding_review",
+    for table in ("lesson_result", "finding_explanation", "finding_review_history",
+                  "finding_review",
                   "finding_observation",
                   "finding_requirement", "component", "finding", "scan", "project_source",
                   "verification_task", "threat_requirement", "threat", "design_snapshot",

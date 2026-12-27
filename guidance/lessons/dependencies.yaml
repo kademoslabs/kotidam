@@ -1,0 +1,111 @@
+format: kotidam-lesson
+schema_version: 1
+id: dependencies
+kind: lesson
+title: Looking after the code you did not write
+topic: Dependency security
+minutes: 6
+summary: >-
+  Most of an application is third-party code. This lesson covers knowing what you use,
+  keeping it current, and deciding sensibly when a weakness is announced in one of the parts.
+sections:
+  - heading: Why it matters
+    text: |
+      A typical application contains far more lines written by others than by its own team. When a weakness in a popular library is published, attackers look for applications still running the old version, often within days.
+
+      The parts you install also run with your application's rights, so a malicious or mistaken package is as dangerous as a flaw in your own code.
+  - heading: What goes wrong
+    text: |
+      Nobody can say which versions are in use, because versions are left open and each install picks something different.
+
+      Updates are put off until a single large, risky jump is needed.
+
+      A package is added for one small function, bringing dozens of others with it.
+
+      A name is mistyped, or an internal package name also exists on the public index, and the wrong package is installed.
+
+      An announced weakness is either ignored or treated as an emergency without asking whether the affected part is used at all.
+  - heading: What to do
+    text: |
+      Record exact versions in a lock file and install from it, so that every build uses the same parts. Keep the list of parts (an SBOM) so that you can answer "do we use this?" quickly.
+
+      Agree how quickly updates are applied, with shorter times for serious weaknesses, and then follow it. Small, regular updates are easier than rare large ones.
+
+      When a weakness is announced, find out whether you use the affected version and the affected feature, then update, or record why not and until when.
+
+      Add a dependency deliberately: who maintains it, how many others does it bring, do you need it? Install only from the sources you expect.
+patterns:
+  - title: Pin exact versions and install from the lock file
+    why: A lock file makes builds repeatable and makes "which version do we run?" a question with an answer.
+    examples:
+      - language: python
+        avoid: |
+          # requirements.txt
+          requests
+          pyyaml>=5
+        prefer: |
+          # pyproject.toml lists what you need; the lock file records exact versions.
+          #   uv lock            # write or refresh uv.lock
+          #   uv sync --locked   # install exactly what the lock file says
+      - language: typescript
+        avoid: |
+          // package.json
+          // "dependencies": { "express": "*", "lodash": "latest" }
+        prefer: |
+          // Commit package-lock.json and install from it:
+          //   npm ci             // installs exactly what the lock file says
+  - title: Check the parts you use against published weaknesses
+    why: You cannot fix what you have not heard about. A regular check turns surprises into routine work.
+    examples:
+      - language: python
+        avoid: |
+          # No check. Weaknesses are noticed when someone reads the news.
+        prefer: |
+          # In the build, and on a schedule:
+          #   uv audit --locked --preview-features audit-command
+          # or scan the project folder with a scanner such as Trivy.
+      - language: typescript
+        avoid: |
+          // No check. Weaknesses are noticed when someone reads the news.
+        prefer: |
+          // In the build, and on a schedule:
+          //   npm audit --omit=dev
+review:
+  - Is there a lock file, and does the build install from it?
+  - Can the team list the third-party parts and versions in use today?
+  - Is there an agreed time limit for applying updates, and is anything past it?
+  - For each new dependency in this change, is it needed, maintained, and from the expected source?
+  - For each open weakness, is there a decision with a reason and a date?
+references:
+  requirements:
+    - asvs:5.0.0:V15.1.1
+    - asvs:5.0.0:V15.1.2
+    - asvs:5.0.0:V15.2.1
+  cwe: [CWE-1104, CWE-1395]
+  threats: []
+  finding_kinds: [dependency]
+questions:
+  - text: A scanner reports a published weakness in a library you use. What is the best first step?
+    options:
+      - Ignore it, the library is popular
+      - Find out whether your version and the affected feature are in use, then update or record a decision
+      - Remove the scanner
+      - Rewrite the library yourself
+    answer: 1
+    why: Some reports do not affect you, and many are fixed by a small update. Either way the outcome should be a recorded decision, not silence.
+  - text: Why install from a lock file?
+    options:
+      - It makes the application faster
+      - Every build then uses the same, known versions
+      - It hides the list of dependencies
+      - It removes the need for updates
+    answer: 1
+    why: Without a lock file two installs can differ, and nobody can say for certain which version is running. The lock file does not replace updating; it makes updates deliberate.
+  - text: Which is the better update habit?
+    options:
+      - Small updates on a regular schedule
+      - One large update each year
+      - Only when something breaks
+      - Never, if the application works
+    answer: 0
+    why: Small steps are easier to test and to undo, and they keep the distance to a security fix short when one is needed in a hurry.

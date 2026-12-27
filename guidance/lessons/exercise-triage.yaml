@@ -1,0 +1,86 @@
+format: kotidam-lesson
+schema_version: 1
+id: exercise-triage
+kind: exercise
+title: "Exercise: decide what to do about three findings"
+topic: Triage
+minutes: 10
+summary: >-
+  A scanner has reported three things in an invented piece of code. Decide which is a real
+  problem, which is a false alarm, and what you would need to check before saying so.
+sections:
+  - heading: How to approach it
+    text: |
+      A scanner reports patterns. It does not know where a value came from or what your application is for. Each finding is a lead: look at the code, follow the value back to where it enters, and then decide.
+
+      A decision needs a reason. Calling something a false alarm needs a note of what you checked, because the next person, or you in six months, cannot otherwise tell a careful judgement from a guess. Accepting a risk is not fixing it; it needs an owner and an end date.
+scenario:
+  text: |
+    The code below is invented for this exercise. A scanner reports three findings: (A) line 8, SQL built by joining text; (B) line 14, SQL built by joining text; (C) line 18, use of MD5.
+  code:
+    language: python
+    text: |
+      import hashlib, sqlite3
+
+      SORT_COLUMNS = {"newest": "created", "title": "title"}
+
+      def search(db: sqlite3.Connection, owner: str, word: str):
+          # word comes from the search box
+          return db.execute(
+              "SELECT * FROM notes WHERE owner = ? AND title LIKE '%" + word + "%'", (owner,)
+          ).fetchall()
+
+      def listing(db: sqlite3.Connection, owner: str, order: str):
+          # order comes from the page address
+          column = SORT_COLUMNS.get(order, "created")
+          return db.execute("SELECT * FROM notes WHERE owner = ? ORDER BY " + column, (owner,)).fetchall()
+
+      def cache_key(text: str) -> str:
+          # names a file in the page cache; never used for passwords or signatures
+          return hashlib.md5(text.encode()).hexdigest()
+patterns: []
+review:
+  - For each finding, where does the value come from, and can someone outside control it?
+  - If you call it a false alarm, what did you check, and would a colleague reach the same view from your note?
+  - If it is real, what is the fix and how will a later scan or test confirm it?
+  - If the risk is accepted, who owns it and when does the acceptance end?
+references:
+  requirements:
+    - asvs:5.0.0:V1.2.4
+    - asvs:5.0.0:V11.4.2
+  cwe: [CWE-89, CWE-328]
+  threats: []
+  finding_kinds: []
+questions:
+  - text: Finding A (line 8). The search word is joined into the query. What is the right decision?
+    options:
+      - False alarm, because the owner is passed as a parameter
+      - Confirmed. The word comes from outside and becomes part of the query; pass it as a parameter
+      - Risk accepted, because it is only a search
+      - Duplicate of finding B
+    answer: 1
+    why: One value being a parameter does not protect the other. The word reaches the query text directly, so a visitor can change the query. The fix is a second parameter, with the % signs added to the value.
+  - text: Finding B (line 14). The column name is joined into the query. What is the right decision, and what should the note say?
+    options:
+      - Confirmed. Any joined text is injection
+      - False alarm. The text joined in is chosen from a fixed list in the code, never the visitor's own text; the note names the list and the line
+      - Fixed, because it looks safe
+      - False alarm, with no note needed
+    answer: 1
+    why: The visitor's value is only used to look up one of two fixed column names; anything else falls back to "created". That is the accepted way to vary a column, since column names cannot be parameters. The note should say what was checked so that the judgement can be reviewed, and it should be looked at again if the function changes.
+  - text: Finding C (line 18). MD5 is used to name cache files. What is the most reasonable decision?
+    options:
+      - "Confirmed and urgent: MD5 is always a vulnerability"
+      - A false alarm or a low-priority change, provided you have checked that the value is never used for passwords, signatures or anything an attacker gains from colliding
+      - Risk accepted with no owner
+      - Delete the finding
+    answer: 1
+    why: MD5 is unsafe where collisions or guessing matter. Naming a cache file is usually not such a use, but you have to check how the result is used before saying so, and write that down. Moving to SHA-256 is also cheap and stops the question coming back.
+  - text: A colleague marks finding A as "fixed" straight after changing the code. When should it count as confirmed fixed?
+    options:
+      - Immediately
+      - When a later scan or a test no longer reports it
+      - When the colleague says so twice
+      - Never
+    answer: 1
+    why: Calling it fixed is a claim until something checks it. A later scan that no longer reports the finding, or a test that tries the attack, turns the claim into evidence.

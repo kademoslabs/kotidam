@@ -127,6 +127,18 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-61 | Text in code or a scanner message makes the AI dismiss, downgrade or suppress a finding | T, E | The AI can only explain: explanations are stored apart and nothing reads them to decide; strict reply shape; invented citations refused (ADR-019) | `aisvs:1.01:C9.3.2` | Built (M4); tested with hostile text and a local model. A phrase filter for verdicts is best effort and missed all 12 reworded cases |
 | T-62 | Source code shown for an explanation leaves the computer | I | Local model only, off by default; at most eleven filtered lines; none for secret findings | — | Built (M4); tested with the outbound-connection recorder |
 
+### Lessons and the interface
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-63 | A lesson teaches something wrong or unsafe | T | Lessons are fixed files written by the project; requirement text is quoted from the pinned catalogue, never restated; every reference must resolve; Python examples are parsed and one is run | — | Built (M5); tested. **Content not reviewed by a second person** |
+| T-64 | A damaged or planted lesson file runs code or breaks the page | T, E | Safe YAML loader, 64 KiB limit, strict shape with unknown fields refused; lessons come only from the installation, never from an upload; shown as text | `asvs:5.0.0:V1.5.2` | Built (M5); tested |
+| T-65 | An AI tutor gives unsafe advice that looks as if it came from the lesson | T | The tutor is not shipped: it repeated a planted false lesson on 1 of 34 held-out questions. No route, page or command reaches it | — | Built (M5); a test keeps it unreachable |
+| T-66 | Choosing a lesson sends the user's code somewhere, or reads it at all | I | Recommendations use only stored finding, threat and requirement facts | — | Built (M5); tested by making the code readers fail |
+| T-67 | Quiz results are used to rank or expose a person | I | One latest score per lesson, on this computer, with no name; not exported; erasable | — | Built (M5); tested |
+| T-68 | The theme choice becomes a way to store or leak data in the browser | I | Local storage holds only the word `light` or `dark`; session token stays in tab memory | — | Built (M5); tested in a real browser |
+| T-69 | Other software recolours the page until warnings or states cannot be read | T | Own light and dark themes with measured contrast; `darkreader-lock`; colour scheme declared to the browser; states carry words, not colour alone | — | Built (M5); contrast tested. **Not verified with a recolouring extension installed** |
+
 ### Accountability
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
@@ -165,6 +177,10 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Different problems are never merged | `evals/triage/duplicates.json` through `tests/test_triage.py` |
 | The evidence view cannot read outside the source folder and never shows a secret finding's code | `tests/test_triage.py` |
 | An AI reply cannot change a decision; malformed replies and invented citations are refused | `tests/test_triage.py`, `evals/triage/explanations.json` |
+| Lesson files are strictly checked, cite only real requirements, hold no web address or secret-shaped value, and cannot run code | `tests/test_lessons.py` |
+| Lesson recommendations never read source code; the tutor is unreachable | `tests/test_lessons.py` |
+| Lessons, quiz and guided path work with no network at all | `tests/test_cli.py` (journey inside an empty network namespace) |
+| Text contrast in both themes; theme choice, keyboard focus and page titles | `tests/test_web.py`, `tests/test_browser.py` |
 
 ## Open questions
 
@@ -174,3 +190,4 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
 5. Windows and macOS have each been tried on one machine (test suite and first start). On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
 6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.
+7. The lessons were written and checked by one person. The interface has not been checked with a screen reader, with a recolouring extension installed, or by anyone other than the author. The lesson tutor failed its release bar with the one model tried; other models were not tried.

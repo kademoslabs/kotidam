@@ -361,3 +361,61 @@ def test_errors_do_not_leak_internals(client: TestClient, home: runtime.Home) ->
     response = client.get("/api/projects")
     assert response.status_code == 500
     assert str(home.root) not in response.text and "Traceback" not in response.text
+
+
+# --- the look: themes and readable colours ------------------------------------------------------
+
+
+def _tokens(theme: str) -> dict[str, str]:
+    css = (UI_DIR / "app.css").read_text(encoding="utf-8")
+    block = css.split(f':root[data-theme="{theme}"] {{', 1)[1].split("}", 1)[0]
+    return dict(re.findall(r"--([a-z-]+):\s*(#[0-9a-f]{6})", block))
+
+
+def _contrast(first: str, second: str) -> float:
+    def luminance(colour: str) -> float:
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_text_is_readable_in_both_themes(theme: str) -> None:
+    """WCAG contrast: 4.5 to 1 for text, 3 to 1 for the edges of fields and buttons."""
+    tokens = _tokens(theme)
+    text_pairs = [
+        ("text", "bg"), ("text", "surface"), ("text", "sunken"), ("text", "accent-soft"),
+        ("muted", "bg"), ("muted", "surface"), ("muted", "sunken"), ("muted", "accent-soft"),
+        ("accent", "bg"), ("accent", "surface"), ("accent", "accent-soft"),
+        ("on-accent", "accent"), ("on-accent", "accent-strong"),
+        ("good", "good-soft"), ("good", "surface"), ("warn", "warn-soft"), ("warn", "surface"),
+        ("bad", "bad-soft"), ("bad", "surface"),
+    ]  # fmt: skip
+    for front, back in text_pairs:
+        ratio = _contrast(tokens[front], tokens[back])
+        assert ratio >= 4.5, f"{theme}: {front} on {back} is only {ratio:.2f} to 1"
+    for back in ("surface", "bg"):
+        assert _contrast(tokens["border-strong"], tokens[back]) >= 3
+
+
+def test_both_themes_define_the_same_colours_and_nothing_else_states_one() -> None:
+    assert set(_tokens("light")) == set(_tokens("dark"))
+    css = (UI_DIR / "app.css").read_text(encoding="utf-8")
+    rules = css.split("/* ---- 2. Base", 1)[1]
+    rules = rules.split("@media print", 1)[0]
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rules), "a colour outside the token blocks"
+
+
+def test_the_page_sets_its_theme_before_drawing_and_asks_not_to_be_recoloured() -> None:
+    page = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    assert '<meta name="darkreader-lock">' in page
+    assert '<meta name="color-scheme" content="light dark">' in page
+    assert page.index('src="/ui/theme.js"') < page.index('href="/ui/app.css"')
+    theme = (UI_DIR / "theme.js").read_text(encoding="utf-8")
+    assert theme.count("setItem(") == 1 and "sessionStorage" not in theme
+    for other in UI_DIR.glob("*.js"):
+        if other.name != "theme.js":
+            assert "localStorage" not in other.read_text(encoding="utf-8"), other.name

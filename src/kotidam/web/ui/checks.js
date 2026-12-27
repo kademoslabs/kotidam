@@ -1,6 +1,7 @@
 // Checks on your code: run an approved scanner, or import results from one you already use.
 import { api } from "/ui/api.js";
 import { citation, download, fail, field, h, show } from "/ui/dom.js";
+import { projectFrame, setTitle } from "/ui/shell.js";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const SEVERITY = { critical: "Critical", high: "High", medium: "Medium", low: "Low",
@@ -14,18 +15,6 @@ let timer = null;
 function stopWatching() {
   if (timer) clearTimeout(timer);
   timer = null;
-}
-
-// The short card on the project page.
-export async function checksPanel(projectId) {
-  const data = await api.get(`/api/projects/${projectId}/checks`);
-  const s = data.summary;
-  return h("section", {},
-    h("h2", {}, "Checks on your code"),
-    h("p", { class: "muted" }, "Run a scanner on your code, or bring in results from one you already use."),
-    h("a", { class: "card link-card", href: `#/p/${projectId}/checks` },
-      h("b", {}, s.scans ? `${plural(s.present, "finding")} from ${plural(s.scans, "scan")}` : "No checks yet"),
-      h("div", { class: "muted" }, s.next_step.text)));
 }
 
 function when(scan) {
@@ -262,6 +251,8 @@ export async function checksPage(projectId) {
     return h("div", {},
       h("h3", {}, "The code"), codeBlock(view.code),
       h("h3", {}, "How to fix this kind of problem"), fixNotes(view.how_to_fix),
+      view.lesson ? h("p", {}, "Want the background? Read the lesson ",
+        h("a", { href: `#/learn/${view.lesson.id}` }, view.lesson.title), ".") : null,
       view.guidance.map((g) => h("p", {}, h("span", { class: "cite" }, g.citation), " ", g.summary, " ", g.how)),
       h("h3", {}, "Related requirements"),
       f.requirements.map((r) => h("div", { class: "found" },
@@ -337,13 +328,14 @@ export async function checksPage(projectId) {
 
   function render() {
     stopWatching();
+    setTitle(`Checks · ${project.name}`);
     const scrolled = drawn ? window.scrollY : 0;
     const present = findings.filter((f) => f.state === "present");
     const todo = present.filter((f) => !f.review.settled);
     const settled = present.filter((f) => f.review.settled);
     const gone = findings.filter((f) => f.state === "not_seen");
     show(
-      h("p", {}, h("a", { href: `#/p/${projectId}` }, `← ${project.name}`)),
+      projectFrame(project, "checks"),
       h("h1", {}, "Checks on your code"),
       h("div", { class: "next" }, h("b", {}, "Your next step: "), data.summary.next_step.text),
       h("p", { class: "muted" }, "A scanner finds some kinds of problem and misses others. Findings are leads to look into, and a scan with no findings is not proof that the code is secure."),

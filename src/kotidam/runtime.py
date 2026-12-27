@@ -193,6 +193,15 @@ def diagnose(root: Path | None = None) -> list[Check]:
     except (ManifestError, OSError) as exc:
         checks.append(Check("Bundled standards", False, str(exc), "Reinstall Kotidam."))
 
+    try:
+        from kotidam.core import lessons
+
+        lessons.library.cache_clear()
+        count = len(lessons.library())
+        checks.append(Check("Lessons", count > 0, f"{count} readable, no network or AI needed"))
+    except (lessons.LessonError, OSError) as exc:
+        checks.append(Check("Lessons", False, str(exc), "Reinstall Kotidam."))
+
     ui = Path(__file__).parent / "web" / "ui" / "index.html"
     checks.append(
         Check(

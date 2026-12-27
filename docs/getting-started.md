@@ -25,17 +25,35 @@ Works on Linux (including WSL2), macOS and Windows. Running scanners is Linux-on
 - **Look at a sample project** creates an invented example you can explore and delete.
 - **Start a new project** asks about your application: what it is, how people sign in, what data it holds and whether it uses AI. Answer **Not sure** whenever you are not sure. Kotidam will not hide requirements because of an uncertain answer; it marks them "to be decided".
 
-You then get your requirements list:
+### Finding your way around
+
+The bar at the top has three places: **Projects**, **Learn** and **Help**. At the top right, **Light** and **Dark** choose the colours; until you choose, Kotidam follows your computer's setting. Your choice is remembered in that browser.
+
+A project has four pages, linked under its name:
+
+| Page | What it is for |
+|---|---|
+| **Overview** | One next step, and where the project stands in four stages. "Numbers, export and delete" is folded away at the bottom |
+| **Requirements** | The security requirements that fit your application |
+| **Design and threats** | A drawing of how the application fits together, and what could go wrong |
+| **Checks on your code** | What security scanners report, and your decisions about it |
+
+You can do the stages in any order. From a terminal, `uv run kotidam next "My project"` shows the same four stages.
+
+### Requirements
+
+On the **Requirements** page:
 
 - **Apply / To be decided / Do not apply.** Every exclusion shows its reason. You can overrule any decision; excluding a requirement needs a short written reason.
 - **Met / Not met / Not assessed.** Marking a requirement as met needs a pointer to evidence, such as a test name or a document.
 - **Your next step.** Kotidam always suggests exactly one thing to do next.
+- Open a requirement to read it in plain language. Where a lesson covers the subject, a link to it is shown.
 
 The numbers are a working record. They are not a certificate or a statement of compliance.
 
 ### Design and threats
 
-On a project page, **Design and threats** lets you draw how the application fits together. Start from the closest of three examples, or from an empty page.
+The **Design and threats** page lets you draw how the application fits together. Start from the closest of three examples, or from an empty page.
 
 - **Parts** are people, services, data stores, outside services and AI models. **Data flows** are arrows between them. A **trust boundary** groups parts that trust each other, for example "our systems" or "the internet".
 - Select a part or an arrow to answer a few questions about it: is it encrypted, does it carry sensitive data, and so on. **Not sure yet** is always allowed; Kotidam then assumes the cautious answer and lists what the diagram does not say.
@@ -49,7 +67,7 @@ If the optional AI assistant is on, **Ask for more ideas** asks the local model 
 
 ### Checks on your code
 
-On a project page, **Checks on your code** collects what security scanners say about your code.
+The **Checks on your code** page collects what security scanners say about your code.
 
 **Bring in results you already have.** Choose **Import a results file** and pick a SARIF 2.1.0 or CycloneDX JSON file from any scanner, up to 20 MB. No scanner needs to be installed, and this works on every system. Kotidam keeps the findings, not the file, and removes anything that looks like a secret.
 
@@ -109,6 +127,41 @@ uv run kotidam scan decide "My project" 7b20d4aa --as accepted_risk \
 uv run kotidam scan reopen "My project" 3f9a1c2e
 ```
 
+### Learn
+
+**Learn** holds six short lessons and two exercises. They are part of Kotidam: they work offline and need no AI.
+
+| Lesson | About |
+|---|---|
+| Knowing who is signing in | Storing passwords, slowing down guessing, sessions |
+| Deciding what each person may do | Checking every request on the server; whose data is it? |
+| Keeping outside text from becoming instructions | Injection into queries, commands and pages |
+| Keeping passwords and keys out of the code | Where secrets live, and what to do after a leak |
+| Looking after the code you did not write | Lock files, updates, announced weaknesses |
+| Drawing the line around an AI model | What goes into a prompt, untrusted replies, limited abilities |
+
+Each lesson shows what goes wrong and what to do, patterns in **Python and TypeScript** ("avoid" beside "prefer"), questions to ask when reviewing code, the OWASP requirements it rests on, and a few questions to check your understanding. Other programming languages are not covered yet.
+
+The two exercises use an invented application: find the threats in a small design, and decide what to do about three scanner findings.
+
+- Your latest score for each lesson is kept on this computer so that you can see what you have done. It is not sent anywhere, not compared with anyone and not exported. **Forget my results** on the Learn page erases it.
+- A project's overview suggests lessons when there is a reason, and says what the reason is: an open finding on the subject, a threat awaiting a decision, a requirement recorded as not met, or the use of AI. Kotidam does not read your code to choose a lesson.
+- The lessons are general teaching material written by the Kotidam project. They do not know your code, and they have not yet been reviewed by a second security specialist.
+
+From the terminal:
+
+```
+uv run kotidam learn
+uv run kotidam learn show input-handling --language typescript
+uv run kotidam learn for "My project"
+```
+
+There is no AI tutor. One was built and tested, and it did not meet the bar for release; see [ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md).
+
+### Help
+
+**Help** explains, offline, what stays private, how the optional AI assistant works, answers to common questions, how to take your data out or delete it, and how to use Kotidam from the keyboard. The same answers are in the [FAQ](faq.md) and the [privacy notes](privacy.md).
+
 If you open a new browser tab, or you are signed out after 30 minutes without activity, run `uv run kotidam open` for a new link.
 
 ## Everyday commands
@@ -122,6 +175,8 @@ Run these from the `kotidam` folder with `uv run` in front, for example `uv run 
 | `kotidam stop` | Stop the server from another terminal (or press `Ctrl+C` where it runs) |
 | `kotidam doctor` | Check the installation and say how to fix what is wrong. The report stays on your computer |
 | `kotidam projects` | List projects |
+| `kotidam next "My project"` | Where a project stands and what to do next |
+| `kotidam learn` / `learn show ID` / `learn for "My project"` | List lessons, print one, or list those that fit a project |
 | `kotidam export "My project" -o requirements.md` | Export as Markdown; add `--format json` for a file Kotidam can import again |
 | `kotidam import requirements.json` | Create a project from an exported JSON file |
 | `kotidam backup` | Save a copy of all your data |

@@ -33,6 +33,8 @@ from kotidam.core import (
     exchange,
     findings,
     guidance,
+    lessons,
+    pathway,
     projects,
     sample,
     settings,
@@ -184,6 +186,10 @@ class FindingDecision(_Strict):
     carry_decision: bool = False
 
 
+class LessonAnswers(_Strict):
+    answers: list[int] = Field(min_length=1, max_length=8)
+
+
 class AskRequest(_Strict):
     question: str = Field(min_length=2, max_length=MAX_QUERY_CHARS)
 
@@ -261,6 +267,10 @@ def create_app(config: AppConfig) -> FastAPI:
     async def not_found(_: Request, exc: projects.NotFound) -> JSONResponse:
         return _error(404, str(exc))
 
+    @app.exception_handler(lessons.NoSuchLesson)
+    async def no_lesson(_: Request, exc: lessons.NoSuchLesson) -> JSONResponse:
+        return _error(404, str(exc))
+
     @app.exception_handler(projects.Invalid)
     async def invalid(_: Request, exc: projects.Invalid) -> JSONResponse:
         return _error(422, str(exc))
@@ -327,6 +337,13 @@ def create_app(config: AppConfig) -> FastAPI:
         return item
 
     ItemId = Annotated[str, Depends(item_id)]
+
+    def lesson_id(lesson: str) -> str:
+        if not re.fullmatch(r"[a-z][a-z0-9-]{2,40}", lesson):
+            raise lessons.NoSuchLesson("no such lesson")
+        return lesson
+
+    LessonId = Annotated[str, Depends(lesson_id)]
 
     # Scans run in the background. Each running one has a switch that cancels it.
     kotidam_home = config.database.parent
@@ -423,7 +440,10 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/projects")
     def list_projects(connection: Db) -> Any:
-        return projects.list_projects(connection)
+        listed = projects.list_projects(connection)
+        for project in listed:
+            project["pathway"] = pathway.pathway(connection, project["id"])
+        return listed
 
     @app.post("/api/projects", status_code=201)
     def create_project(connection: Db, body: ProjectCreate) -> Any:
@@ -479,7 +499,10 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/projects/{project}/requirements/{requirement}")
     def get_requirement(connection: Db, pid: ProjectId, rid: RequirementIdParam) -> Any:
-        return projects.get_project_requirement(connection, pid, rid)
+        requirement = projects.get_project_requirement(connection, pid, rid)
+        lesson = lessons.for_requirement(rid)
+        requirement["lesson"] = lessons.title_of(lesson) if lesson else None
+        return requirement
 
     @app.put("/api/projects/{project}/requirements/{requirement}/applicability")
     def set_applicability(
@@ -749,5 +772,31 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.post("/api/projects/{project}/findings/{item}/explain")
     def explain_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
         return finding_explainer.explain(connection, pid, fid, make_adapter(connection))
+
+    # --- lessons and the guided path ---------------------------------------------
+
+    @app.get("/api/lessons")
+    def list_lessons(connection: Db) -> Any:
+        return lessons.list_lessons(connection)
+
+    @app.delete("/api/lessons/results")
+    def forget_lesson_results(connection: Db) -> Any:
+        return {"forgotten": lessons.forget_results(connection)}
+
+    @app.get("/api/lessons/{lesson}")
+    def get_lesson(connection: Db, lesson: LessonId) -> Any:
+        return lessons.get_lesson(connection, lesson)
+
+    @app.post("/api/lessons/{lesson}/answers")
+    def answer_lesson(connection: Db, lesson: LessonId, body: LessonAnswers) -> Any:
+        return lessons.answer(connection, lesson, body.answers)
+
+    @app.get("/api/projects/{project}/lessons")
+    def project_lessons(connection: Db, pid: ProjectId) -> Any:
+        return lessons.recommend(connection, pid)
+
+    @app.get("/api/projects/{project}/pathway")
+    def project_pathway(connection: Db, pid: ProjectId) -> Any:
+        return pathway.pathway(connection, pid)
 
     return app

@@ -13,7 +13,7 @@
 
 ## Project status
 
-**Early alpha (milestone M4).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. You can also draw how your application fits together, get a list of what could go wrong, decide what to do about each item, and link it to requirements and planned checks. You can import results from security scanners (SARIF and CycloneDX), or on Linux have Kotidam run Gitleaks, Semgrep or Trivy if you already have them, inside a sandbox with no network and no access to your other files. For each finding you can see the code, read a short note on how to fix that kind of problem, and record a decision with your reason: confirmed, fixed, false alarm, risk accepted until a date, or duplicate. Kotidam asks you to look again when a decision's basis changes, and never counts an accepted risk as fixed. The optional local AI can explain a finding; it cannot decide anything. It has had no independent security review; do not rely on it for anything important yet.
+**Early alpha (milestone M5).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. You can also draw how your application fits together, get a list of what could go wrong, decide what to do about each item, and link it to requirements and planned checks. You can import results from security scanners (SARIF and CycloneDX), or on Linux have Kotidam run Gitleaks, Semgrep or Trivy if you already have them, inside a sandbox with no network and no access to your other files. For each finding you can see the code, read a short note on how to fix that kind of problem, and record a decision with your reason: confirmed, fixed, false alarm, risk accepted until a date, or duplicate. Kotidam asks you to look again when a decision's basis changes, and never counts an accepted risk as fixed. The optional local AI can explain a finding; it cannot decide anything. Each project has an overview with one next step, and six short lessons and two exercises, with examples in Python and TypeScript, work offline without any AI. The pages have a light and a dark theme that you choose. It has had no independent security review; do not rely on it for anything important yet.
 
 What Kotidam is designed to be:
 
@@ -42,6 +42,7 @@ Stop with `Ctrl+C`. If something looks wrong, run `uv run kotidam doctor`. More 
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, use, back up and remove |
+| [FAQ](docs/faq.md) and [privacy](docs/privacy.md) | Common questions; what stays on your computer |
 | [Roadmap](docs/ROADMAP.md) | Where the project is going |
 | [Architecture](docs/architecture.md) | How it is designed |
 | [Threat model](security/threat-model.md) and [security assurance](security/README.md) | How Kotidam applies the standards to itself |

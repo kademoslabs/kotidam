@@ -126,9 +126,16 @@ def test_requirements_screens_from_sign_in_to_sign_out(session: Session) -> None
         page.wait_for_timeout(50)
     page.wait_for_selector("text=How thorough should the list be?")
     page.get_by_role("button", name="Create my requirements list").click()
-    page.wait_for_selector("h2:has-text('Requirements')")
+    page.wait_for_selector("text=Where this project stands")
     assert page.inner_text("h1") == "Browser test shop"
+    assert page.title() == "Browser test shop · Kotidam"
     assert re.search(r"/#/p/[0-9a-f-]{36}$", page.url)
+    assert page.locator("ol.path > li").count() == 4
+    assert page.locator("ol.path > li.current").count() == 1
+
+    # The overview's next step leads to the list of requirements.
+    page.locator(".hero").get_by_role("link").click()
+    page.wait_for_selector("h1:has-text('Requirements')")
 
     # Search.
     page.locator("#ask").fill("how should passwords be stored?")
@@ -137,6 +144,7 @@ def test_requirements_screens_from_sign_in_to_sign_out(session: Session) -> None
     assert page.locator("[aria-live] .req").count() > 0
 
     # One requirement: overrule it (a reason is demanded), then record evidence.
+    page.get_by_role("button", name=re.compile(r"^Apply \(")).click()
     page.locator("button.req").filter(has_text="v5.0.0-1.2.4").first.click()
     page.wait_for_selector("text=Does it apply to this project?")
     assert page.locator("text=In plain language").count() == 1
@@ -150,7 +158,7 @@ def test_requirements_screens_from_sign_in_to_sign_out(session: Session) -> None
     page.wait_for_selector(".tag.pass")
     page.get_by_role("button", name=re.compile("Back to the list")).click()
     page.get_by_role("button", name=re.compile(r"^Met \(1\)")).click()
-    assert page.locator("main > button.req").count() == 1, "search results aside, one is met"
+    assert page.locator("#list > button.req").count() == 1, "search results aside, one is met"
 
     # Sign out: the session is gone and the old tab cannot read anything.
     page.get_by_role("button", name="Sign out").click()
@@ -168,7 +176,9 @@ def test_design_editor_and_threat_review(session: Session) -> None:
     page = session.page
     session.sign_in()
     page.get_by_role("button", name="Look at a sample project").click()
-    page.wait_for_selector("text=Design and threats")
+    page.wait_for_selector("text=Where this project stands")
+    page.get_by_role("link", name="Design and threats", exact=True).click()
+    page.wait_for_selector("h1:has-text('Design and threats')")
     page.get_by_role("button", name=re.compile("Application with an AI assistant")).click()
     page.wait_for_selector("svg.diagram g.part")
     assert page.locator("svg.diagram g.part").count() == 5
@@ -228,9 +238,10 @@ def test_design_editor_and_threat_review(session: Session) -> None:
     assert page.locator("svg.diagram b").count() == 0
 
     # Leaving with unsaved work asks first; declining keeps the work.
+    trail = page.get_by_role("navigation", name="You are here")
     design_url = page.url
     page.once("dialog", lambda dialog: dialog.dismiss())
-    page.get_by_role("link", name=re.compile("Back to the project")).click()
+    trail.get_by_role("link", name="Design and threats").click()
     page.wait_for_timeout(200)
     assert page.url == design_url
     assert page.locator("g.part.selected text.name").text_content() == "Audit <b>log</b>"
@@ -281,7 +292,7 @@ def test_design_editor_and_threat_review(session: Session) -> None:
     with page.expect_download() as download:
         page.get_by_role("button", name="Download summary as Markdown").click()
     assert download.value.suggested_filename == "kotidam-design.md"
-    page.get_by_role("link", name=re.compile("Back to the project")).click()
+    trail.get_by_role("link", name="Design and threats").click()
     page.wait_for_selector("text=1 need another look")
 
     assert session.errors == []
@@ -307,7 +318,8 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
     page.on("dialog", on_dialog)
     session.sign_in()
     page.get_by_role("button", name="Look at a sample project").click()
-    page.get_by_role("link", name=re.compile("No checks yet")).click()
+    page.wait_for_selector("text=Where this project stands")
+    page.get_by_role("link", name="Checks on your code", exact=True).click()
     page.wait_for_selector("h1:has-text('Checks on your code')")
     assert "Run a check on your code, or import results" in page.inner_text(".next")
     assert page.get_by_role("button", name="Run", exact=True).first.is_disabled(), "no folder yet"
@@ -397,3 +409,93 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
     assert session.refused == [422, 422, 422], (
         "the decision without evidence, the damaged file and the refused folder"
     )
+
+
+def test_themes_keyboard_lessons_and_help(session: Session) -> None:
+    page = session.page
+    theme = "document.documentElement.dataset.theme"
+    background = "getComputedStyle(document.body).backgroundColor"
+
+    # With no choice made, the computer's own setting is followed.
+    page.emulate_media(color_scheme="dark")
+    session.sign_in()
+    assert page.evaluate(theme) == "dark"
+    assert page.evaluate("localStorage.getItem('kotidam.theme')") is None
+    dark = page.evaluate(background)
+    # Tools that recolour pages are asked to leave this one alone.
+    assert page.locator("meta[name=darkreader-lock]").count() == 1
+
+    # A choice wins over the computer's setting, is remembered, and survives a reload.
+    page.get_by_role("button", name="Light", exact=True).click()
+    assert page.evaluate(theme) == "light" and page.evaluate(background) != dark
+    assert page.get_by_role("button", name="Light", exact=True).get_attribute("aria-pressed") == (
+        "true"
+    )
+    assert page.locator("meta[name=color-scheme]").get_attribute("content") == "only light"
+    page.reload()
+    page.wait_for_selector("text=Start a new project")
+    assert page.evaluate(theme) == "light"
+    assert page.evaluate("localStorage.length") == 1, "only the theme is kept in the browser"
+    page.get_by_role("button", name="Dark", exact=True).click()
+    assert page.evaluate(background) == dark
+    assert page.locator("meta[name=color-scheme]").get_attribute("content") == "dark"
+
+    # Keyboard only: the first stop skips to the content; every stop shows where it is.
+    page.reload()
+    page.wait_for_selector("text=Start a new project")
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.textContent") == "Skip to content"
+    seen = []
+    for _ in range(12):
+        page.keyboard.press("Tab")
+        seen.append(page.evaluate("document.activeElement.textContent.trim()"))
+        outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+        assert outline != "none", f"no visible focus on {seen[-1]!r}"
+        if seen[-1] == "Learn":
+            break
+    assert seen[:3] == ["Kotidam", "Projects", "Learn"], seen
+    page.keyboard.press("Enter")
+    page.wait_for_selector("h1:has-text('Learn')")
+    assert page.title() == "Learn · Kotidam"
+    assert page.locator("nav[aria-label=Main] a[aria-current=page]").inner_text() == "Learn"
+    assert page.locator(".lessons a.card").count() == 8
+
+    # A lesson: examples in both languages, the standard quoted, and a quiz that explains.
+    page.get_by_role("link", name=re.compile("Keeping outside text")).click()
+    page.wait_for_selector("h2:has-text('Check your understanding')")
+    assert page.locator(".compare").count() == 6, "three patterns, each in two languages"
+    assert "v5.0.0-1.2.4" in page.inner_text("main")
+    page.get_by_role("button", name="Check my answers").click()
+    page.wait_for_selector("[role=alert]:has-text('Answer every question')")
+    for question in range(3):
+        page.locator(f"input[name=q{question}]").nth(1).focus()
+        page.keyboard.press("Space")
+    page.get_by_role("button", name="Check my answers").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".verdict.wrong")
+    assert page.locator(".verdict.right").count() == 2
+    assert "2 of 3 right" in page.inner_text("main")
+    page.get_by_role("link", name="Learn", exact=True).first.click()
+    page.wait_for_selector("text=Quiz: 2 of 3")
+    page.locator("summary:has-text('Your quiz results')").click()
+    page.get_by_role("button", name="Forget my results").click()
+    page.wait_for_selector("text=No results yet", state="attached")
+    assert page.locator("text=Quiz: 2 of 3").count() == 0
+
+    # An exercise shows its invented code with line numbers. Help works with no AI and offline.
+    page.get_by_role("link", name=re.compile("three findings")).click()
+    page.wait_for_selector("text=The scenario")
+    assert '  8          "SELECT' in page.inner_text("pre.code")
+    page.get_by_role("link", name="Help", exact=True).click()
+    page.wait_for_selector("h2:has-text('What stays private')")
+    assert "It is switched off." in page.inner_text("main")
+    assert page.locator(".faq details").count() >= 6
+
+    # A project suggests a lesson once there is a reason to.
+    page.get_by_role("link", name="Projects", exact=True).click()
+    page.get_by_role("button", name="Look at a sample project").click()
+    page.wait_for_selector("text=Worth reading for this project")
+    assert "This project uses an AI model." in page.inner_text(".lessons")
+
+    assert session.errors == [] and session.elsewhere == []
+    assert session.refused == [], "the unanswered quiz is stopped in the page, not by the server"

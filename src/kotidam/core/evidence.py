@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kotidam.ai.redaction import redact
-from kotidam.core import findings, remediation, sources, triage
+from kotidam.core import findings, lessons, remediation, sources, triage
 from kotidam.core.threats import _guidance
 
 CONTEXT_LINES = 5
@@ -99,6 +99,7 @@ def gather(connection: sqlite3.Connection, project_id: str, finding_id: str) -> 
         (finding_id,),
     ).fetchone()
     scanned_digest = seen[0]["file_digest"] if seen else ""
+    lesson = lessons.for_finding(finding)
     return {
         "finding": finding,
         "code": code_context(sources.get_source(connection, project_id), finding, scanned_digest),
@@ -109,6 +110,7 @@ def gather(connection: sqlite3.Connection, project_id: str, finding_id: str) -> 
             "How much it matters in your application is for you to judge."
         ),
         "how_to_fix": remediation.for_finding(finding),
+        "lesson": lessons.title_of(lesson) if lesson else None,
         "guidance": [
             {"requirement": r["id"], "citation": r["citation"], **note}
             for r in related

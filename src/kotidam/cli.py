@@ -28,6 +28,8 @@ from kotidam.core import (
     exchange,
     findings,
     guidance,
+    lessons,
+    pathway,
     projects,
     sample,
     settings,
@@ -520,6 +522,96 @@ def cmd_pack(args: argparse.Namespace) -> int:
     return 0
 
 
+def _indented(text: str) -> str:
+    return "\n".join(f"    {line}" for line in text.rstrip().splitlines())
+
+
+def _print_lesson(lesson: dict[str, Any], language: str | None) -> None:
+    _say(f"{lesson['title']}  ({lesson['topic']}, about {lesson['minutes']} minutes)")
+    _say("")
+    _say(lesson["summary"])
+    for section in lesson["sections"]:
+        _say(f"\n{section['heading'].upper()}\n")
+        _say(section["text"].rstrip())
+    if lesson["scenario"]:
+        _say(f"\nTHE SCENARIO\n\n{lesson['scenario']['text'].rstrip()}")
+        if lesson["scenario"]["code"]:
+            _say("")
+            for number, line in enumerate(lesson["scenario"]["code"]["text"].splitlines(), 1):
+                _say(f"  {number:>3}  {line}")
+    for pattern in lesson["patterns"]:
+        _say(f"\nPATTERN: {pattern['title']}\n{pattern['why']}")
+        for example in pattern["examples"]:
+            if language and example["language"] != language:
+                continue
+            _say(f"\n  {lessons.LANGUAGES[example['language']]}, avoid:")
+            _say(_indented(example["avoid"]))
+            _say(f"\n  {lessons.LANGUAGES[example['language']]}, prefer:")
+            _say(_indented(example["prefer"]))
+    _say("\nWHEN REVIEWING CODE, ASK\n")
+    for question in lesson["review"]:
+        _say(f"  - {question}")
+    _say("\nWHAT THE STANDARDS SAY\n")
+    for requirement in lesson["requirements"]:
+        _say(f"  {_citation(requirement['id'])}  {requirement['text']}")
+    _say(f"\n{len(lesson['questions'])} questions to check your understanding are in the "
+         "browser: kotidam start, then Learn.")  # fmt: skip
+    _say(f"{lesson['source']} Licence {lesson['licence']}. General teaching material; "
+         "the examples are invented.")  # fmt: skip
+
+
+def _citation(requirement_id: str) -> str:
+    from kotidam.standards import parse_requirement_id
+
+    return parse_requirement_id(requirement_id).citation()
+
+
+def cmd_learn(args: argparse.Namespace) -> int:
+    _, connection = _prepared(args)
+    try:
+        if args.learn_command == "show":
+            try:
+                lesson = lessons.get_lesson(connection, args.lesson)
+            except lessons.NoSuchLesson:
+                raise CliError(
+                    f"There is no lesson called '{args.lesson}'. Run 'kotidam learn list'."
+                ) from None
+            _print_lesson(lesson, args.language)
+        elif args.learn_command == "for":
+            project_id = _find_project(connection, args.project)
+            suggested = lessons.recommend(connection, project_id)
+            if not suggested:
+                _say("Nothing in this project points to a particular lesson yet. "
+                     "Run 'kotidam learn list' to see them all.")  # fmt: skip
+            for item in suggested:
+                _say(f"{item['id']}  {item['title']}")
+                for reason in item["reasons"]:
+                    _say(f"    {reason}")
+        else:
+            for item in lessons.list_lessons(connection):
+                done = (f"  [quiz: {item['result']['correct']} of {item['result']['total']}]"
+                        if item["result"] else "")  # fmt: skip
+                _say(f"{item['id']:<28}{item['title']}  ({item['minutes']} min){done}")
+            _say("\nRead one with: kotidam learn show <id>")
+    finally:
+        connection.close()
+    return 0
+
+
+def cmd_next(args: argparse.Namespace) -> int:
+    _, connection = _prepared(args)
+    try:
+        path = pathway.pathway(connection, _find_project(connection, args.project))
+    finally:
+        connection.close()
+    marks = {"done": "done ", "todo": "to do", "attention": "LOOK "}
+    for number, stage in enumerate(path["stages"], 1):
+        pointer = ">" if stage["current"] else " "
+        _say(f"{pointer} {number}. [{marks[stage['state']]}] {stage['title']}: {stage['detail']}")
+    _say(f"\nNext: {path['next']['action']}. {path['next']['detail']}")
+    return 0
+
+
 def cmd_ai(args: argparse.Namespace) -> int:
     from kotidam.ai.ollama import OllamaAdapter, valid_model_name
     from kotidam.web.app import adapter_from_settings
@@ -668,6 +760,17 @@ def build_parser() -> argparse.ArgumentParser:
     pack_import.add_argument("file")
     pack_remove = pack_commands.add_parser("remove", help="remove a pack and its guidance")
     pack_remove.add_argument("id")
+    learn = add("learn", cmd_learn, "Read short security lessons, offline")
+    learn_commands = learn.add_subparsers(dest="learn_command")
+    learn_commands.add_parser("list", help="show every lesson and exercise")
+    learn_show = learn_commands.add_parser("show", help="print one lesson")
+    learn_show.add_argument("lesson", help="an id shown by: kotidam learn list")
+    learn_show.add_argument("--language", choices=sorted(lessons.LANGUAGES),
+                            help="show code examples in this language only")  # fmt: skip
+    learn_for = learn_commands.add_parser("for", help="lessons that fit what a project has open")
+    learn_for.add_argument("project", help="project name or id")
+    following = add("next", cmd_next, "Show where a project stands and what to do next")
+    following.add_argument("project", help="project name or id")
     ai = add("ai", cmd_ai, "Switch the optional local AI assistant on or off")
     ai_commands = ai.add_subparsers(dest="ai_command", required=True)
     ai_commands.add_parser("status", help="show whether the assistant can be used")
@@ -691,6 +794,7 @@ _EXPECTED = (
     projects.Invalid,
     exchange.ImportRejected,
     guidance.PackError,
+    lessons.LessonError,
     FileExistsError,
 )
 
@@ -724,3 +828,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:
+        # The reader went away (for example "kotidam learn show x | head"). Stop quietly.
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0

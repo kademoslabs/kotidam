@@ -139,7 +139,7 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestones M1 to M4, all inside one Python package (`src/kotidam`):
+Built in milestones M1 to M5, all inside one Python package (`src/kotidam`):
 
 | Part | Where | What it does |
 |---|---|---|
@@ -159,5 +159,8 @@ Built in milestones M1 to M4, all inside one Python package (`src/kotidam`):
 | Scanner runner | `runner/`, `core/sources.py`, `rules/` | Fixed adapters for Gitleaks, Semgrep and Trivy, run on a private copy in an unprivileged sandbox with no network (Linux); see [ADR-016](adr/ADR-016-scanner-sandbox-and-tool-broker.md) |
 | Decisions about findings | `core/triage.py`, `core/evidence.py`, `core/remediation.py`, `guidance/remediation/` | Review states with required reasons, flags when a decision's basis changes, duplicate suggestions that a person accepts, a live evidence view that stores no code, fixed how-to-fix notes; see [ADR-018](adr/ADR-018-finding-decisions.md) |
 | Finding explanation | `ai/finding_explainer.py`, `triage_eval.py`, `evals/triage/` | Optional explanation of one finding by the local model; it cannot decide. Evaluation of duplicates and replies; see [ADR-019](adr/ADR-019-evidence-view-and-ai-explanation.md) |
+| Lessons and guided path | `core/lessons.py`, `core/pathway.py`, `guidance/lessons/`, `web/ui/learn.js` | Fixed lessons and exercises with a quiz; lessons suggested from stored facts, never from source code; four project stages and one next step |
+| Lesson tutor (not shipped) | `ai/tutor.py`, `tutor_eval.py`, `evals/tutor/` | Kept only to repeat the measurement; it missed its release bar and nothing reaches it |
+| Interface | `web/ui/app.css`, `theme.js`, `shell.js`, `help.js` | One stylesheet on named colour tokens, light and dark themes chosen by the person, shared navigation, offline help |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).
