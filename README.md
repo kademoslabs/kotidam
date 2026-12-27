@@ -116,11 +116,11 @@ Missing information is never read as a pass. The rules live in a small policy fi
 
 ## Project status
 
-**Beta, version 0.7.0. Not yet 1.0.**
+**Beta, version 0.8.0. Not yet 1.0.**
 
 Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14, and the test suite also runs on macOS and Windows. A stable 1.0 is waiting on things only other people can provide:
 
-- **No independent security review yet.** Kotidam applies OWASP ASVS and AISVS to itself and publishes the result, gaps included, in [security/](security/README.md). Nobody outside the project has checked it.
+- **No independent security review yet.** Kotidam applies OWASP ASVS and AISVS to itself and publishes the result, gaps included, in [security/](security/README.md): every applicable requirement has been assessed by the project, and the ones it fails are listed. Nobody outside the project has checked it.
 - **No pilot users yet.** Ease of use has been tested by automated journeys and by the maintainers, not by a group of developers.
 - **One author.** Lessons, rules and decision records have not been reviewed by a second person.
 - **Releases are checksummed, not signed.** macOS and Windows warn about the self-contained packages; `pip` is unaffected.
@@ -148,6 +148,7 @@ What is tested on which system is listed in [What works where](docs/capabilities
 | [What works where](docs/capabilities.md) | Each capability, the systems it is tested on, and its limits |
 | [Architecture](docs/architecture.md) and [decision records](docs/adr/README.md) | How it is built and why |
 | [Threat model](security/threat-model.md) and [security assurance](security/README.md) | How Kotidam applies the standards to itself |
+| [Security reference](docs/security-reference.md) | Input rules, limits, sessions, secrets, logs and known shortfalls in one place |
 | [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md) | Where it is going and what changed |
 
 ## Contributing

@@ -24,6 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 EXPECTED_JOURNEY = {
     "page": 200,
     "without_session": 401,
+    "forwarded_header_ignored": True,
     "sign_in": 200,
     "code_reused": 401,
     "create": 201,

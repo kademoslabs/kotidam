@@ -1,6 +1,8 @@
 // Build page elements without ever treating text as HTML.
 export function h(tag, attrs, ...children) {
   const element = document.createElement(tag);
+  // Code blocks scroll sideways when a line is long; a keyboard user must be able to reach them.
+  if (tag === "pre") element.tabIndex = 0;
   for (const [name, value] of Object.entries(attrs || {})) {
     if (value === false || value === null || value === undefined) continue;
     if (name === "class") element.className = value;

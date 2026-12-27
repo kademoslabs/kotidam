@@ -1,6 +1,6 @@
 [project]
 name = "kotidam"
-version = "0.7.0"
+version = "0.8.0"
 description = "A private, local-first application security workspace: requirements, threat modelling, scan triage, lessons and a release check, all on your own computer."
 dynamic = ["readme"]
 # The code is Apache-2.0. The bundled OWASP standards and the plain-language guidance
@@ -58,6 +58,7 @@ dev = [
 #   uv run --group browser playwright install chromium
 #   uv run --group browser pytest -m browser
 browser = [
+    "axe-playwright-python>=0.1.10",
     "playwright",
 ]
 
@@ -70,6 +71,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kotidam"]
+# The lesson tutor missed its release bar (ADR-020). Its code stays in the repository so the
+# measurement can be repeated, and is left out of what people install.
+exclude = ["src/kotidam/ai/tutor.py", "src/kotidam/tutor_eval.py"]
 
 # The pinned standards and built-in guidance travel inside the wheel so an
 # installed copy works offline with nothing else to download.

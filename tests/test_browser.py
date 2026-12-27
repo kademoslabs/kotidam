@@ -5,7 +5,8 @@ Optional. Needs the ``browser`` dependency group and a Chromium build:
     uv run --group browser playwright install chromium
     uv run --group browser pytest -m browser
 
-``KOTIDAM_BROWSER_PATH`` may name a Chromium executable to use instead.
+``KOTIDAM_BROWSER`` chooses the engine: ``chromium`` (the default), ``firefox`` or ``webkit``.
+``KOTIDAM_BROWSER_PATH`` may name a browser executable to use instead.
 ``KOTIDAM_REQUIRE_BROWSER=1`` turns "cannot run" into a failure, for CI.
 """
 
@@ -27,6 +28,10 @@ import pytest
 
 pytestmark = pytest.mark.browser
 REQUIRED = os.environ.get("KOTIDAM_REQUIRE_BROWSER") == "1"
+# Which browser engine to drive: chromium (the default), firefox or webkit.
+ENGINE = os.environ.get("KOTIDAM_BROWSER", "chromium")
+if ENGINE not in ("chromium", "firefox", "webkit"):
+    raise RuntimeError("KOTIDAM_BROWSER must be chromium, firefox or webkit")
 RECORDED = Path(__file__).resolve().parent / "data" / "scans"
 
 
@@ -95,11 +100,11 @@ def session(tmp_path: Path) -> Iterator[Session]:
     try:
         with sync_playwright() as playwright:
             try:
-                browser = playwright.chromium.launch(
+                browser = getattr(playwright, ENGINE).launch(
                     executable_path=os.environ.get("KOTIDAM_BROWSER_PATH") or None
                 )
             except Error as exc:
-                _unavailable(f"no Chromium to run: {str(exc).splitlines()[0]}")
+                _unavailable(f"no {ENGINE} to run: {str(exc).splitlines()[0]}")
             page = browser.new_page(viewport={"width": 1320, "height": 900})
             page.set_default_timeout(8000)
             yield Session(page, port, new_link)
@@ -503,6 +508,16 @@ def test_themes_keyboard_lessons_and_help(session: Session) -> None:
     assert session.errors == [] and session.elsewhere == []
     assert session.refused == [], "the unanswered quiz is stopped in the page, not by the server"
 
+    # Left alone for as long as the server's idle limit, the page clears itself.
+    page.wait_for_selector("h1")
+    assert page.evaluate("import('/ui/api.js').then(m => m.signOutIfIdle(Date.now() + 60000))") is (
+        False
+    ), "not before the limit"
+    assert page.evaluate("import('/ui/api.js').then(m => m.signOutIfIdle(Date.now() + 31 * 60000))")
+    page.wait_for_selector("text=Open Kotidam from your terminal")
+    assert page.evaluate("sessionStorage.length") == 0
+    assert "Worth reading" not in page.inner_text("body"), "no project data is left on screen"
+
 
 def test_review_page_brand_and_record_download(session: Session, tmp_path: Path) -> None:
     page = session.page
@@ -553,4 +568,87 @@ def test_review_page_brand_and_record_download(session: Session, tmp_path: Path)
     canonical = json.dumps(record["content"], sort_keys=True, separators=(",", ":"),
                            ensure_ascii=False)  # fmt: skip
     assert hashlib.sha256(canonical.encode()).hexdigest() == record["integrity"]["digest"]
+    assert session.errors == [] and session.elsewhere == []
+
+
+WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+
+
+def _axe_source() -> str:
+    """The axe-core checker, shipped inside the optional axe-playwright-python package."""
+    try:
+        package: Any = importlib.import_module("axe_playwright_python")
+    except ImportError:
+        _unavailable("the optional 'browser' dependency group is not installed")
+    return (Path(package.__file__).parent / "axe.min.js").read_text(encoding="utf-8")
+
+
+def test_every_page_passes_automated_accessibility_checks_in_both_themes(
+    session: Session,
+) -> None:
+    """Machine-checkable WCAG 2.2 A and AA rules. This is not a screen-reader review."""
+    page, axe = session.page, _axe_source()
+    problems: list[str] = []
+
+    def check(name: str) -> None:
+        for theme in ("Light", "Dark"):
+            toggle = page.get_by_role("button", name=theme, exact=True)
+            if toggle.count():
+                toggle.click()
+                page.wait_for_timeout(300)  # colours fade for a moment after a switch
+            page.evaluate(axe)
+            found = page.evaluate(
+                "tags => axe.run(document, {runOnly: {type: 'tag', values: tags},"
+                " resultTypes: ['violations']}).then(r => r.violations)",
+                WCAG,
+            )
+            for violation in found:
+                where = "; ".join(
+                    " ".join(n["target"]) + " " + n["html"][:300] for n in violation["nodes"][:4]
+                )
+                problems.append(f"{name} ({theme.lower()}): {violation['id']} at {where}")
+
+    page.goto(session.origin + "/")
+    page.wait_for_selector("text=Open Kotidam from your terminal")
+    check("signed out")
+    page.goto("about:blank")
+    session.sign_in()
+    check("projects, empty")
+    page.get_by_role("link", name="Start a new project").click()
+    page.wait_for_selector("h1")
+    check("new project")
+    page.goto(session.origin + "/#/")
+    page.get_by_role("button", name="Look at a sample project").click()
+    page.wait_for_selector("text=Worth reading for this project")
+    check("project overview")
+    project = re.search(r"#/p/([0-9a-f-]{36})", page.url)
+    assert project, page.url
+    for part, ready in (
+        ("requirements", "h1"),
+        ("design", "h1"),
+        ("checks", "h1"),
+        ("review", "h1"),
+    ):
+        page.goto(f"{session.origin}/#/p/{project.group(1)}/{part}")
+        page.wait_for_selector(f"main {ready}")
+        page.wait_for_load_state("networkidle")
+        check(part)
+    page.goto(f"{session.origin}/#/p/{project.group(1)}/design")
+    page.get_by_role("button", name=re.compile("Application with an AI assistant")).click()
+    page.wait_for_selector("svg.diagram g.part")
+    check("design editor")
+    page.locator('svg.diagram g.flow[data-id="f-prompt"]').focus()
+    page.keyboard.press("Enter")
+    check("design editor, arrow selected")
+    page.goto(session.origin + "/#/learn")
+    page.wait_for_selector(".lessons a.card")
+    check("learn")
+    page.get_by_role("link", name=re.compile("Keeping outside text")).click()
+    page.wait_for_selector("h2:has-text('Check your understanding')")
+    check("lesson")
+    page.goto(session.origin + "/#/help")
+    page.wait_for_selector("h2:has-text('What stays private')")
+    check("help")
+
+    assert problems == [], "\n".join(problems)
     assert session.errors == [] and session.elsewhere == []

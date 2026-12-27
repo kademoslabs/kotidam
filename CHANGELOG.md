@@ -4,6 +4,39 @@ What changed in each version of Kotidam, newest first. The format follows [Keep 
 
 Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
+## [0.8.0] - 2026-12-27
+
+Kotidam checked itself against every applicable requirement of OWASP ASVS 5.0.0 and AISVS 1.01, fixed what it could and wrote down the rest.
+
+### Security
+
+- **Assurance record:** text from a project name, a person or a scanner could become live markup in the readable (Markdown) record. It is now escaped.
+- **Scans:** two requests arriving together could both start a scan for one project. The database now allows one.
+- **Sessions:** signing in again in a tab now ends the session it held. Help lists every open session and can end the others. The page signs itself out when the server's idle limit passes.
+- **Forwarded headers** such as `X-Forwarded-Proto` are no longer believed; nothing sits in front of Kotidam.
+- **A security log.** Sign-ins, refused requests, unexpected errors and switching the AI assistant on or off are recorded in the audit trail, with no code, token or content. The audit trail now refuses changes.
+- **AI assistant:** text is made plain before it reaches a model (hidden characters and chat markers are removed); at most two model calls run at once; replies have a length limit; token counts are recorded.
+- The unshipped lesson tutor's code is no longer installed.
+- Exports of findings are always downloads; the icon states its character set.
+
+### Added
+
+- [Security reference](docs/security-reference.md): input rules, file rules, limits, sessions, secrets, logs and known shortfalls.
+- Browser tests in Firefox and WebKit as well as Chromium, with automated accessibility checks (axe-core, WCAG 2.2 A and AA) on every page in both themes.
+- [ADR-029](docs/adr/ADR-029-security-log-and-recorded-exceptions.md).
+
+### Changed
+
+- The control matrices in `security/controls/` now hold a result for every applicable requirement: ASVS 119 met, 1 not met, 18 not settled; AISVS 31 met, 28 not met, 18 not settled. Several section notes that described controls which were never built have been corrected.
+- The password lesson's scrypt example uses the cost OWASP recommends (N=2^17). Every weakness number in the lessons was checked against the CWE list.
+- Code blocks can be reached and scrolled with the keyboard; parts of a design diagram are announced by the words drawn on them.
+- The database is upgraded to schema 6 on first start; a copy of the old one is kept, as always.
+
+### Not included
+
+- A list of approved AI models, a digest check, a test a model must pass, and detection of injected instructions. These are the AISVS requirements Kotidam does not meet.
+- An independent security review. The assessment above is the project's own.
+
 ## [0.7.0] - 2026-12-27
 
 Install it the ordinary way, on Linux, macOS and Windows.

@@ -40,6 +40,7 @@ Kotidam never does any of these for you.
 ## Limits you should know
 
 - Anyone who can use your user account on this computer can read the private folder. Kotidam does not encrypt it; use your system's disk encryption.
+- Kotidam keeps a record of changes and of security events, such as sign-ins and refused requests, in the same private folder. It holds no codes, passwords or content. **Deleting a project does not delete its entries in this record**; deleting the data folder does (`kotidam uninstall`). The [security reference](security-reference.md) lists what is recorded.
 - Exports, backups and assurance records are ordinary files. Once you save one, where it goes is up to you.
 - An assurance record holds your decisions, reasons, file names from findings and the names of owners. Text that looks like a secret is removed from what was typed, but that is a safety net: read a record before sharing it or committing it to a repository other people can see.
 - The release check in a build pipeline reads a record file. Kotidam sends nothing there; you put the file there.

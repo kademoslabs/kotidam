@@ -205,13 +205,22 @@ jobs:
           destination: release
 
       - run:
-          name: Drive the real page in headless Chromium
+          name: Drive the real page in real browsers, with accessibility checks
           environment:
             KOTIDAM_REQUIRE_BROWSER: "1"
           command: |
             set -euo pipefail
-            uv run --group browser playwright install --with-deps chromium
-            uv run --group browser pytest -m browser
+            # Chromium on every Python. Firefox and WebKit (Safari's engine) once, on one
+            # Python, since the page is the same whichever Python serves it.
+            engines="chromium"
+            if [ "<< parameters.python >>" = "<< pipeline.parameters.package-python >>" ]; then
+              engines="chromium firefox webkit"
+            fi
+            uv run --group browser playwright install --with-deps $engines
+            for engine in $engines; do
+              echo "== $engine =="
+              KOTIDAM_BROWSER="$engine" uv run --group browser pytest -m browser
+            done
 
       - run:
           name: Audit dependencies for known vulnerabilities

@@ -236,6 +236,11 @@ def _brief(exc: Exception) -> str:
     return type(exc).__name__
 
 
+def markdown_cell(text: str) -> str:
+    """Make arbitrary text inert in a Markdown document: no markup, links, HTML or new rows."""
+    return _cell(text)
+
+
 def _cell(text: str) -> str:
     """Make arbitrary text safe inside a Markdown table cell."""
     escaped = (

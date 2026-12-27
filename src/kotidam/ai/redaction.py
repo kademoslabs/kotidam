@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -24,6 +25,42 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("long-token", re.compile(r"\b(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{24,}\b")),
 )
+
+
+# Markers that chat models read as "a new speaker starts here". Text from a project must
+# never be able to write one.
+_TEMPLATE_TOKEN = re.compile(
+    r"<\|[^|<>\n]{0,60}\|>|</?(?:start_of_turn|end_of_turn|s|bos|eos)>"
+    r"|\[/?INST\]|<</?SYS>>",
+    re.IGNORECASE,
+)
+
+
+def neutralise(text: str) -> str:
+    """Make outside text plain before it goes into a prompt.
+
+    * Look-alike characters are folded to their ordinary form (Unicode NFKC), so that
+      later checks see what a model would read.
+    * Characters that cannot be seen are dropped: zero-width and direction-changing
+      marks, the invisible "tag" alphabet, private-use characters and control characters
+      other than tab and new line. Text can be hidden from a reader in these.
+    * Chat-template markers such as ``<|im_start|>`` are replaced by ``[marker removed]``.
+
+    This narrows what injected text can do. It does not detect instructions written
+    in plain words; the checks on the model's reply are what stop those from mattering.
+    """
+    folded = unicodedata.normalize("NFKC", text)
+    visible = "".join(
+        char
+        for char in folded
+        if char in "\n\t" or unicodedata.category(char) not in ("Cf", "Cc", "Co", "Cs", "Cn")
+    )
+    return _TEMPLATE_TOKEN.sub("[marker removed]", visible)
+
+
+def prompt_text(text: str) -> tuple[str, int]:
+    """Outside text made ready for a prompt: made plain, then likely secrets removed."""
+    return redact(neutralise(text))
 
 
 def redact(text: str) -> tuple[str, int]:

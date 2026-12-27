@@ -287,7 +287,8 @@ export async function designPage(projectId, designId) {
       const label = e.name.length > 20 ? `${e.name.slice(0, 19)}…` : e.name;
       nodes.push(s("g", { class: `part ${e.type}${isSelected("element", e.id) ? " selected" : ""}`,
         "data-id": e.id, tabindex: 0, role: "button", transform: `translate(${e.x} ${e.y})`,
-        "aria-label": `${KIND_NAME[e.type]}: ${e.name}. Arrow keys move it.`,
+        // The spoken name starts with the words drawn on the part, so voice control can find it.
+        "aria-label": `${label} ${KIND_NAME[e.type]}.${label === e.name ? "" : ` Full name: ${e.name}.`} Arrow keys move it.`,
         onpointerdown: (event) => {
           const point = toDiagram(event);
           drag = { id: e.id, dx: point.x - e.x, dy: point.y - e.y, moved: false };
@@ -310,6 +311,7 @@ export async function designPage(projectId, designId) {
         } },
         s("rect", { width: W, height: H, rx: e.type === "store" ? 2 : e.type === "person" ? 28 : 10 }),
         s("text", { x: W / 2, y: 24, "text-anchor": "middle", class: "name" }, label),
+        " ",
         s("text", { x: W / 2, y: 42, "text-anchor": "middle", class: "kind" }, KIND_NAME[e.type])));
     }
     if (!graph.elements.length) {

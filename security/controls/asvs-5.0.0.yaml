@@ -3,11 +3,11 @@
 # Scope: the local single-user profile (browser UI and CLI on one workstation,
 # bound to loopback). A team or server profile needs its own matrix.
 #
-# Status: PROPOSED. Decisions are made per section, with per-requirement
-# overrides where a section is mixed. They need review by a security reviewer
-# before `review_status` may change to `reviewed`.
+# Status: PROPOSED. Every applicable requirement was assessed by the project
+# itself for version 0.8 (27 December 2026), with AI assistance. No independent
+# reviewer has checked these results; `review_status` stays `proposed` until one has.
 #
-# Requirements with no entry under `verification` are `not_assessed`.
+# A `not_assessed` entry says what is still missing before a result can be given.
 # This file makes no compliance claim.
 standard: asvs
 version: "5.0.0"
@@ -64,15 +64,15 @@ sections:
   V10.5: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
   V10.6: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
   V10.7: {applicability: not_applicable, rationale: "Kotidam is not an OAuth or OIDC client, resource server or provider in the local profile."}
-  V11.1: {applicability: applicable, milestone: M1, rationale: "A short inventory of secrets, digests and signatures in use must be kept."}
+  V11.1: {applicability: applicable, milestone: M1, rationale: "The secrets, digests and uses of cryptography are listed in docs/security-reference.md."}
   V11.2: {applicability: applicable, milestone: M1, rationale: "Only the standard library and vetted libraries are used for cryptography; none is written in-house."}
-  V11.3: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether Kotidam encrypts its own data at rest or relies on operating-system protection."}
+  V11.3: {applicability: not_applicable, rationale: "Kotidam performs no encryption of its own: data at rest is left to the operating system's disk encryption (ADR-029). Revisit if any encryption is added."}
   V11.4: {applicability: applicable, milestone: M0, rationale: "SHA-256 digests protect the integrity of pinned standards, and later of knowledge packs and evidence."}
   V11.5: {applicability: applicable, milestone: M1, rationale: "Session tokens, bootstrap codes and CSRF tokens must be unguessable."}
-  V11.6: {applicability: unknown, milestone: M6, rationale: "Depends on the signing design for releases and offline packs."}
+  V11.6: {applicability: not_applicable, rationale: "Kotidam uses no public-key cryptography: releases are checksummed, not signed (ADR-025). Applies once releases are signed."}
   V12.1: {applicability: not_applicable, rationale: "Documented exception: the local profile serves plain HTTP on the loopback interface only and has no TLS listener. Compensating controls are the loopback-only bind and Host and Origin checks. Requires security reviewer sign-off; applies in full to any team profile."}
   V12.2: {applicability: not_applicable, rationale: "Documented exception: the service is not external facing; it refuses to bind to a non-loopback address. Applies in full to any team profile."}
-  V12.3: {applicability: applicable, milestone: M1, rationale: "The explicit update and import command connects outward and must use TLS with certificate validation."}
+  V12.3: {applicability: applicable, milestone: M1, rationale: "Kotidam's only outgoing connection is plain HTTP to the model runtime on the loopback address; it has no TLS client. The requirements here rest on the documented loopback exception (V12.1)."}
   V13.1: {applicability: applicable, milestone: M0, rationale: "All communication needs are documented; at runtime there are none beyond loopback."}
   V13.2: {applicability: applicable, milestone: M1, rationale: "Connections to the local model runtime and scanners must be least privilege and restricted by an allowlist."}
   V13.3: {applicability: applicable, milestone: M1, rationale: "The install secret and session secrets must be stored with least privilege."}
@@ -93,31 +93,60 @@ sections:
   V17.3: {applicability: not_applicable, rationale: "Kotidam does not use WebRTC."}
 
 overrides:
+  V1.2.6: {applicability: not_applicable, rationale: "Kotidam has no LDAP client or library: runtime dependencies are pyyaml, fastapi, uvicorn and pydantic (pyproject.toml), storage is SQLite only, and a search of src/ finds no such code."}
+  V1.2.7: {applicability: not_applicable, rationale: "Kotidam has no XPath or XML query client or library: runtime dependencies are pyyaml, fastapi, uvicorn and pydantic (pyproject.toml), storage is SQLite only, and a search of src/ finds no such code."}
+  V1.2.8: {applicability: not_applicable, rationale: "Kotidam runs no LaTeX processor; exports are JSON, Markdown and SARIF only (web/app.py export routes), and scanners are the only external programs started (runner/adapters.py)."}
+  V1.3.1: {applicability: not_applicable, rationale: "Kotidam accepts no HTML input and has no rich-text editor: every user or imported string is shown through DOM text nodes (web/ui/dom.js h()/s()), which tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text enforces, so there is nothing to sanitise with an HTML sanitiser."}
+  V1.3.4: {applicability: not_applicable, rationale: "Users cannot supply SVG: imports are JSON only (design, project, SARIF, CycloneDX), the only .svg served is the bundled favicon from a start-up allowlist (web/app.py ui_file; tests/test_web.py::test_only_known_ui_files_are_served), and the diagram is drawn from validated JSON with createElementNS and text nodes (web/ui/dom.js s())."}
+  V1.3.8: {applicability: not_applicable, rationale: "Kotidam is Python and browser JavaScript; there is no Java runtime and no JNDI lookup anywhere in the product."}
+  V1.3.9: {applicability: not_applicable, rationale: "Kotidam uses no memcache or any other network cache; the only store is one SQLite file (src/kotidam/storage/database.py) and in-memory session hashes."}
+  V1.3.11: {applicability: not_applicable, rationale: "Kotidam sends and reads no mail: no smtplib/imaplib or mail dependency, and the product makes no outbound connection except to a local model on loopback (docs/privacy.md; tests/test_cli.py::test_first_use_journey_works_with_no_network_at_all)."}
+  V1.5.1: {applicability: not_applicable, rationale: "Kotidam contains no XML parser (no xml, lxml, defusedxml or DOMParser use in src/; inputs are JSON and safe-loaded YAML). An XML file offered as a scan result is refused as 'not readable JSON' (case in tests/test_scans.py::test_unreadable_files_are_refused_with_a_reason)."}
   V3.4.1: {applicability: not_applicable, rationale: "Strict-Transport-Security has no effect without TLS; see the documented exception under V12.1."}
+  V3.5.5: {applicability: not_applicable, rationale: "No file under src/kotidam/web/ui/ calls postMessage or listens for 'message' events (grep of all UI files; the only custom event is the page's own 'kotidam:signed-out'). There is nothing to receive cross-document messages."}
+  V5.2.3: {applicability: not_applicable, rationale: "Kotidam accepts no compressed files: no code under src/kotidam/ imports zipfile, tarfile, gzip, bz2 or lzma, and every import is read as plain JSON or YAML with a byte limit applied before parsing. (scripts/release.py opens archives, but only the ones it has just built.)"}
+  V5.4.3: {applicability: not_applicable, rationale: "Kotidam does not store or serve files obtained from elsewhere: imports are parsed into validated, length-limited database fields and the original bytes are discarded; downloads are generated afresh as JSON or Markdown text (src/kotidam/core/exchange.py, scan_formats.py, assurance.py). There is no antivirus scanning and none is planned for a local tool."}
   V6.1.2: {applicability: not_applicable, rationale: "A context-specific word list is for user-chosen passwords, which Kotidam does not have."}
-  V6.3.3: {applicability: unknown, milestone: M1, rationale: "Level 2 expects multi-factor authentication. Whether possession of a secret readable only by the signed-in operating-system user is acceptable for a single-user loopback tool needs a security reviewer decision."}
+  V6.3.3: {applicability: unknown, rationale: "Awaiting a security reviewer's decision. Sign-in is a single factor: possession of a one-time code that only the operating-system user can obtain (printed in their terminal, hash kept in an owner-only file). There is no second factor (src/kotidam/web/sessions.py, docs/adr/ADR-010-sign-in-and-sessions.md). Recommend keeping this as a reviewer decision. As written the requirement is not met; relaxing it 'requires a fully documented rationale and a comprehensive set of mitigating controls'. ADR-010 explains the design but never mentions multi-factor authentication. Before review, add a short section to ADR-010 (or a new ADR) arguing that the operating-system login is the first factor and listing the mitigations (loopback-only bind, owner-only data folder, Host and Origin checks, short one-time code, sessions that die with the server)."}
   V6.4.3: {applicability: not_applicable, rationale: "There is no password to reset; a new bootstrap code is issued from the CLI."}
   V6.4.4: {applicability: not_applicable, rationale: "There are no multi-factor authenticators to lose in the local profile."}
   V6.6.1: {applicability: not_applicable, rationale: "No codes are delivered by telephone or SMS."}
   V7.1.3: {applicability: not_applicable, rationale: "There is no federated identity system in the local profile."}
   V7.4.2: {applicability: not_applicable, rationale: "There are no user accounts to disable or delete in the single-user profile."}
+  V7.4.3: {applicability: not_applicable, rationale: "There is no authentication factor a user can change or remove: no password, no MFA, no recovery (src/kotidam/web/sessions.py has only the one-time code exchange). The matrix already marks V7.5.1, V6.4.3 and V6.4.4 not applicable for the same reason."}
   V7.5.1: {applicability: not_applicable, rationale: "There are no account attributes such as an email address or password to change."}
   V11.4.2: {applicability: not_applicable, rationale: "No passwords are stored."}
+  V11.4.4: {applicability: not_applicable, rationale: "No secret key is derived from a password anywhere: there are no passwords (ADR-010) and no encryption keys. The matrix already marks V11.4.2 not applicable for the same reason."}
+  V12.3.1: {applicability: unknown, rationale: "Awaiting a security reviewer's decision. The matrix rationale is out of date: no 'update and import' network command exists; src/ and scripts/ contain no TLS or HTTP client except http.client.HTTPConnection to 127.0.0.1 (src/kotidam/ai/ollama.py, src/kotidam/runtime.py). Every connection Kotidam has is plain HTTP on loopback: the browser to the service and the service to Ollama. Read strictly ('all inbound and outbound connections') this is not met; the project covers it by the documented exceptions at V12.1 and V12.3.3, which themselves await reviewer sign-off. Correct the V12.3 rationale in security/controls/asvs-5.0.0.yaml and the 'Update and import' row of docs/architecture.md (a command that is not built). Then either add a requirement-level documented exception for V12.3.1 matching V12.1, or have the reviewer rule on it. Do not record a pass."}
+  V12.3.2: {applicability: not_applicable, rationale: "Kotidam contains no TLS client: no ssl, urllib, httpx or requests use in src/ or scripts/ (grep), and tests/test_web.py::test_fresh_user_creates_a_project_and_requirements_list plus tests/test_cli.py::test_first_use_journey_works_with_no_network_at_all show it makes no outbound connection. Downloads happen only through the user's own pip/uv and CI's curl."}
   V12.3.3: {applicability: not_applicable, rationale: "Documented exception: the only internal HTTP connection is to the model runtime on the loopback interface of the same host."}
   V12.3.4: {applicability: not_applicable, rationale: "Documented exception: there are no TLS connections between internal services in the local profile."}
-  V13.3.1: {applicability: unknown, milestone: M1, rationale: "Not yet decided whether an owner-only file meets the intent of a secrets management solution on a workstation, or whether the operating-system keyring is needed."}
+  V13.2.3: {applicability: not_applicable, rationale: "No credential is used for service-to-service authentication anywhere (no database password, no Ollama key, no scanner credentials), so there is no default credential to replace. See V13.2.1 for the consequence."}
+  V13.3.1: {applicability: unknown, rationale: "Awaiting a security reviewer's decision. Recommend 'applicable'. Facts for the reviewer: at runtime Kotidam keeps no long-lived secret - only the SHA-256 of a 5-minute one-time code in an owner-only file and session-token hashes in memory (src/kotidam/web/sessions.py); the plain code also sits briefly in the owner-only forwarding page (src/kotidam/runtime.py open_browser). Release tokens are in a restricted CircleCI context (tests/test_release.py::test_only_the_approved_release_jobs_can_see_a_secret). No secret is in source (Gitleaks in CI) or in the wheel. Reviewer to decide whether an owner-only file for a 5-minute code meets the intent on a workstation. If yes, record a pass with the evidence above; an OS keyring would add little because nothing long-lived is stored."}
   V15.3.4: {applicability: not_applicable, rationale: "There is no proxy or middleware layer in front of the service."}
   V16.4.3: {applicability: not_applicable, rationale: "Sending logs to a separate system conflicts with the no-outbound-connection rule of the local profile. Applies to a team profile."}
 
 verification:
-  V11.4.1:
+  V1.1.1:
     status: pass
     method: automated_test
-    evidence: "tests/test_standards.py::test_altered_file_is_refused - pinned standards are verified with SHA-256."
-  V1.5.2:
+    evidence: "tests/test_web.py::test_only_known_ui_files_are_served and tests/test_web.py::test_bad_project_identifiers_find_nothing - percent-encoded path values are decoded once by the framework and then matched against exact names or a UUID pattern. Each imported file is decoded once (one json.loads / yaml.safe_load per input); src/kotidam contains no unquote, unescape or base64 decoding after validation."
+  V1.1.2:
     status: pass
     method: automated_test
-    evidence: "tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network and tests/test_design_web.py::test_hostile_design_input_over_the_api - untrusted files are parsed as JSON only and must match a closed schema of known types; unknown fields and types are refused. No pickle, marshal or unsafe YAML loading is used on untrusted input."
+    evidence: "tests/test_rules.py::test_hostile_text_is_stored_as_data_and_limited and tests/test_web.py::test_script_in_a_project_name_comes_back_as_plain_json_text (text is stored and returned unencoded), tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text (the browser encodes via DOM text nodes), tests/test_exchange.py::test_markdown_export_is_honest_and_escapes_user_text (escaping at export time)."
+  V1.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_the_readable_assurance_record_cannot_carry_markup and tests/test_exchange.py::test_search_syntax_cannot_be_injected - text from people and scanners is escaped before it enters any Markdown export (fixed in 0.8: the assurance record used a weaker escape)."
+  V1.2.2:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/ui/*.js: every href is a literal '#/...' fragment plus a server-issued UUID or lesson id, or a blob: URL made in dom.js download(); free-text values in request paths go through encodeURIComponent (app.js:280,302; design.js:572,626; checks.js:260). No untrusted URL is ever rendered as a link: tests/test_scans.py::test_addresses_and_outside_paths_are_never_followed and ::test_hostile_text_is_kept_as_text_and_secrets_are_removed show scan addresses and 'javascript:' are dropped at import."
+  V1.2.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_script_in_a_project_name_comes_back_as_plain_json_text (JSON is produced by the serializer with application/json), tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code and ::test_ui_files_are_self_contained_and_never_build_html_from_text (no inline or generated script; the UI sends bodies with JSON.stringify)."
   V1.2.4:
     status: pass
     method: automated_test
@@ -126,6 +155,47 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_runner.py::test_arguments_are_never_interpreted_by_a_shell and tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused - scanners are started from fixed argument lists with no shell; the API accepts only the identifier of a built-in check."
+  V1.2.9:
+    status: pass
+    method: design_evidence
+    evidence: "No untrusted text is ever placed in a regular expression pattern. Every pattern in src/kotidam is a constant; the three built at run time use constants only (web/ui/app.js:437 joins two literal pieces; core/scan_formats.py::_field is called only with the literals 'Package', 'Installed Version', 'Fixed Version'; scripts/release.py:758 applies re.escape to the version). User search text goes to SQLite FTS, not a regex: tests/test_exchange.py::test_search_syntax_cannot_be_injected."
+  V1.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text (no eval( in any UI file) and tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code (script-src 'self' without unsafe-eval, so the browser refuses eval and new Function). Python: no eval, exec, compile-of-input, pickle or dynamic import of input in src/ or scripts/; ruff's S rules are enabled in pyproject.toml; lessons and policies use yaml.safe_load (tests/test_lessons.py::test_a_lesson_file_cannot_run_code_or_be_oversized)."
+  V1.3.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_arguments_are_never_interpreted_by_a_shell and tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused (process context: fixed argument lists, tool chosen by identifier), tests/test_scans.py::test_only_a_sensible_project_folder_is_accepted and tests/test_triage.py::test_code_is_read_only_from_inside_the_project_and_never_shows_secrets (file paths), tests/test_scans.py::test_limits_on_counts_and_mixed_tools and tests/test_rules.py::test_hostile_text_is_stored_as_data_and_limited (control characters refused, long text cut), tests/test_ai.py::test_cloud_and_malformed_model_names_are_refused (model name allowlist pattern)."
+  V1.3.5:
+    status: pass
+    method: automated_test
+    evidence: "Markdown, CSS and similar content from users, scanners and the model is never rendered, only shown as text: tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text, tests/test_scans.py::test_hostile_text_is_kept_as_text_and_secrets_are_removed (SARIF message markdown is ignored) and tests/test_browser.py::test_checks_page_import_review_and_run (hostile text appears as text in a real browser and opens no dialog). CSP style-src 'self' and no style attributes built from data."
+  V1.3.6:
+    status: pass
+    method: automated_test
+    evidence: "The only outbound call is to the local model: host fixed to 127.0.0.1, fixed paths, port range-checked and set only from the command line, model name matched against an allowlist pattern (src/kotidam/ai/ollama.py). tests/test_ai.py::test_redirects_and_bad_replies_are_not_followed_or_trusted, ::test_proxy_settings_are_ignored, ::test_cloud_and_malformed_model_names_are_refused, ::test_model_that_runs_remotely_is_refused; imported files cannot trigger a fetch: tests/test_scans.py::test_addresses_and_outside_paths_are_never_followed and tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network."
+  V1.3.7:
+    status: pass
+    method: design_evidence
+    evidence: "No template engine is used (no Jinja/Mako/string.Template; dependencies in pyproject.toml). The only templating is str.format on constant templates with untrusted values passed as arguments, never as the template: core/threats.py:409-410 (RULES titles), core/scan_formats.py:290, runner/snapshot.py:50, scripts/release.py. The UI builds pages with DOM calls, not templates."
+  V1.3.10:
+    status: pass
+    method: design_evidence
+    evidence: "Untrusted text is never used as a format string: the four str.format call sites in src/ (core/threats.py:409-410, core/scan_formats.py:290, runner/snapshot.py:50) format constant templates, each exactly once, with untrusted values as arguments; there is no %-formatting or logging of untrusted text as a format."
+  V1.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network and tests/test_design_web.py::test_hostile_design_input_over_the_api - untrusted files are parsed as JSON only and must match a closed schema of known types; unknown fields and types are refused. No pickle, marshal or unsafe YAML loading is used on untrusted input."
+  V2.1.1:
+    status: not_assessed
+    evidence: "Partly documented, in ADRs only: requirement identifier format (docs/adr/ADR-007), design file schema and limits (ADR-014), SARIF/CycloneDX rules and limits (ADR-017), sign-in code (ADR-010), model name and reply schema (ADR-013). The API's own field rules (name 1-120 characters, text up to 4000, no control characters, UUID path values, 64 KiB bodies, JSON only) exist only in code (web/app.py models, web/security.py, core/projects.py). To settle it: Add one 'Input validation rules' section (docs/architecture.md or a new docs/validation.md) listing each input, its format and limits, with links to the ADRs; then record design_evidence. A small test comparing documented limits with the constants would keep it honest."
+  V2.1.2:
+    status: not_assessed
+    evidence: "Some combined-field rules are documented: finding decisions (docs/adr/ADR-018: accepted risk needs owner and end date within 366 days, duplicate must name a non-duplicate finding in the same project), verified needs method and evidence (ADR-008), release-gate exceptions (ADR-023). Others are enforced but not written down in docs: a flow must join two different existing parts and a part's boundary must exist (core/design.py), verification only on an applicable requirement, a threat review needs reason/owner/risk by disposition. To settle it: Add the cross-field rules to the same validation document proposed for V2.1.1 (one table: rule, where enforced, test). Then design_evidence can be recorded."
+  V2.1.3:
+    status: not_assessed
+    evidence: "Limits are documented piecemeal: file and count limits (ADR-014, ADR-017), one-time code lifetime and five wrong guesses (ADR-010), model context of at most six requirements (ADR-013), 64 KiB lesson/policy files (security/threat-model.md T-64, T-71). Not documented anywhere in docs/ or security/: at most 8 sessions (web/sessions.py MAX_SESSIONS), one running scan per project (runner/broker.py), scan time and output caps as numbers, request body limits (web/security.py), model reply size and 120 s timeout (ai/ollama.py). There is no statement of per-user versus global limits (single user, so they coincide, but that is not stated). To settle it: Add a 'Limits' table to docs/architecture.md naming every limit, its value and its constant, and stating that the single local user makes per-user and global limits the same."
   V2.2.1:
     status: pass
     method: automated_test
@@ -138,26 +208,36 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_design.py::test_diagram_limits_are_enforced (a flow must join two existing, different parts; a part's boundary must exist), ::test_a_review_needs_a_reason_an_owner_and_a_risk and ::test_the_database_itself_refuses_an_unexplained_review (a decision must carry the fields its kind requires, enforced in code and by database constraints)."
+  V2.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_rules.py::test_verification_needs_method_and_evidence_and_applicability (cannot verify before the requirement applies), tests/test_runner.py::test_a_scan_cannot_start_without_a_folder_or_while_another_runs, tests/test_triage.py::test_a_fix_counts_only_when_a_later_scan_agrees (an import or a decision cannot skip the confirming scan), tests/test_web.py::test_one_time_code_works_exactly_once, tests/test_lessons.py::test_answers_are_not_sent_until_the_quiz_is_marked, tests/test_gate.py::test_a_new_project_cannot_be_judged_and_that_is_not_a_pass. All are enforced in core/ on the server, not in the UI."
+  V2.3.2:
+    status: pass
+    method: automated_test
+    evidence: "Each documented limit has a test: ADR-014 design limits - tests/test_design.py::test_diagram_limits_are_enforced and ::test_hostile_design_files_are_refused_without_touching_the_network; ADR-017 scan limits - tests/test_scans.py::test_limits_on_counts_and_mixed_tools and ::test_unreadable_files_are_refused_with_a_reason; ADR-018 decision rules - tests/test_triage.py::test_every_decision_needs_what_its_kind_requires; ADR-010 code lifetime and guesses - tests/test_web.py::test_code_expires_and_guessing_destroys_it; body size - tests/test_web.py::test_oversized_and_non_json_bodies_are_refused."
+  V2.3.3:
+    status: not_assessed
+    evidence: "Almost every multi-step write runs in BEGIN IMMEDIATE with rollback (core/projects.py, design.py, threats.py, findings.py, triage.py, exchange.py, guidance.py, sources.py set_source), proven for some by tests/test_design.py (test_a_failed_save_leaves_the_design_exactly_as_it_was), tests/test_web.py (test_hostile_import_files_are_refused_whole) and tests/test_scan_web.py (test_bad_uploads_are_refused_and_nothing_is_stored). Two operations are not atomic: core/findings.py::unlink_requirement (line 398) and core/sources.py::clear_source (line 77) run a DELETE and then audit.record in autocommit mode, so a failure of the audit write leaves the change without its audit event. runner/broker.py::start also checks and inserts without a transaction. To settle it: Wrap those two functions (and broker.start) in BEGIN IMMEDIATE/COMMIT/ROLLBACK like their neighbours, and add a test per module that monkeypatches audit.record to raise and asserts the link / source folder is still there. Rollback is tested only for designs and imports; a parametrised test over decide, review, set_verification would close the rest."
+  V2.3.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_the_database_allows_only_one_running_scan_per_project - a unique index allows one running scan per project, so two requests arriving together cannot both start one (fixed in 0.8). Other multi-step writes run inside one transaction."
+  V2.4.1:
+    status: not_assessed
+    evidence: "Partly met. Every function except health and sign-in needs a session; sign-in guessing cancels the code; bodies are size-limited; one scan runs per project; at most two model calls run at once (tests/test_hardening.py (test_only_so_many_model_calls_run_at_once), added in 0.8). Not limited: how many scans run across projects at once, and how many records a signed-in person creates. docs/security-reference.md says so; a reviewer must decide whether that is enough for a single local user."
+  V3.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_security_headers_on_every_response (nosniff and a 'default-src none' policy on pages, files, API replies and refusals) and tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session (an API address opened directly carries no Authorization header and gets a 401 JSON refusal). Requirement, design and assurance exports are sent with 'Content-Disposition: attachment' (tests/test_gate.py::test_review_from_the_browser)."
   V3.2.2:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text - the UI inserts text with DOM text nodes only."
-  V5.2.1:
+  V3.4.2:
     status: pass
     method: automated_test
-    evidence: "tests/test_web.py::test_oversized_and_non_json_bodies_are_refused and tests/test_exchange.py::test_import_rejects_oversize_and_adversarial_files"
-  V7.2.1:
-    status: pass
-    method: automated_test
-    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session - tokens are checked by the server on every API request."
-  V7.2.3:
-    status: pass
-    method: design_evidence
-    evidence: "src/kotidam/web/sessions.py - session tokens come from secrets.token_urlsafe(32), a CSPRNG; only their SHA-256 is held."
-  V7.4.1:
-    status: pass
-    method: automated_test
-    evidence: "tests/test_web.py::test_sign_out_ends_the_session and ::test_sessions_time_out_and_sign_out_works"
+    evidence: "tests/test_web.py::test_security_headers_on_every_response asserts no Access-Control-Allow-Origin header on a page, a UI file, an API reply, a refusal and a 404; src/kotidam/web/app.py installs no CORS middleware, so no origin is ever reflected."
   V3.4.3:
     status: pass
     method: automated_test
@@ -178,14 +258,145 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_cross_origin_writes_are_refused_even_with_a_session and tests/test_web.py::test_write_without_origin_is_refused - every request that changes something must carry the application's own Origin; the session token travels in a header the browser never adds by itself."
+  V3.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_cross_origin_writes_are_refused_even_with_a_session, tests/test_web.py::test_write_without_origin_is_refused and tests/test_web.py::test_oversized_and_non_json_bodies_are_refused (a form-encoded body gets 415). The server does not rely on preflight: every non-safe request must carry the application's own Origin, a body must be application/json, and the session travels in the Authorization header, which is not CORS-safelisted."
+  V3.5.3:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/app.py: every route that creates, changes or deletes project data is POST, PUT, PATCH or DELETE; GET routes only read. In addition every /api GET needs the Authorization header, which a navigation or image load cannot send (tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session)."
+  V3.5.4:
+    status: not_assessed
+    evidence: "Kotidam is one application on its own origin (127.0.0.1:<port>), sets no cookies (tests/test_web.py (test_security_headers_on_every_response) asserts no Set-Cookie) and keeps its token in sessionStorage, which is scoped to origin including port (docs/adr/ADR-010-sign-in-and-sessions.md, Context). But it shares the hostname 127.0.0.1 with any other local web application, including the optional Ollama runtime on port 11434, so the literal 'different hostnames' clause is not met and cannot be met by a loopback tool. To settle it: Needs a reviewer decision recorded in security/controls/asvs-5.0.0.yaml: either accept 'no hostname-scoped state is used' as meeting the intent, or record an exception. Supporting test to add in tests/test_web.py: no response on any route (including sign-in and exports) carries Set-Cookie, and the UI files never touch document.cookie."
+  V3.7.1:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/ui/ holds only HTML, ES-module JavaScript, CSS and one SVG, and the server serves only those four file types (_MEDIA_TYPES in src/kotidam/web/app.py); docs/adr/ADR-011-ui-without-a-build-step.md records the choice. The policy 'default-src none' (which covers object-src) blocks plugins (tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code)."
+  V3.7.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text (no UI file names any external address, so the page cannot navigate away by itself) and tests/test_web.py::test_unexpected_host_is_refused (the only server redirect, the trailing-slash 307, is built from a Host value that must be 127.0.0.1:<port> or localhost:<port>). src/kotidam/web/ui/api.js sends every request with redirect: 'error'; the forwarding page in src/kotidam/runtime.py open_browser points only at http://127.0.0.1:<port>."
+  V4.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_every_reply_states_its_type_and_exports_are_downloads - pages, scripts, styles, the icon, API replies, refusals and exports each state a type, with a character set for every text type."
+  V4.1.2:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/app.py and src/kotidam/cli.py cmd_start: there is no TLS listener and no HTTP-to-HTTPS redirect of any kind; the service is plain HTTP on loopback only (docs/adr/ADR-026-local-only-deployment.md, exception recorded under V12.1 in security/controls/asvs-5.0.0.yaml). The only redirect is the framework's same-scheme trailing-slash 307."
+  V4.1.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_cli.py::test_real_server_first_use_journey (the 'forwarded_header_ignored' step in tests/journey.py) - the real server is started with forwarded headers switched off; a request claiming an HTTPS proxy gets a plain-http redirect (fixed in 0.8)."
+  V4.2.1:
+    status: not_assessed
+    evidence: "Plausibly met: the HTTP parser is h11 (httptools is not installed), and the application refuses any write that carries Transfer-Encoding or lacks a numeric Content-Length (tests/test_web.py (test_oversized_and_non_json_bodies_are_refused), 411). A one-off probe of a live server showed Transfer-Encoding taking precedence over Content-Length and duplicate Content-Length values refused with 400. To settle it: No test in the repository sends raw bytes to the real server, so the parser's behaviour is not held by a test and could change with a dependency update (for example if httptools became installed). Add to the real-server journey (tests/journey.py): over a raw socket send (a) a POST with both Content-Length and Transfer-Encoding followed by a second request, (b) two differing Content-Length headers; assert 411/400 and that no second request is misread."
+  V5.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'File rules' - every accepted file with its form, size limit and other limits; states that no archive is unpacked and that file names and extensions are not trusted."
+  V5.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_oversized_and_non_json_bodies_are_refused and tests/test_exchange.py::test_import_rejects_oversize_and_adversarial_files"
+  V5.2.2:
+    status: not_assessed
+    evidence: "The content half is met and tested: every accepted file is parsed as JSON (or safe YAML for policies) against a closed schema and refused whole otherwise - tests/test_web.py (test_hostile_import_files_are_refused_whole), tests/test_scan_web.py (test_bad_uploads_are_refused_and_nothing_is_stored), tests/test_design_web.py (test_hostile_design_input_over_the_api), tests/test_exchange.py (test_oversized_or_non_json_pack_is_refused), tests/test_storage.py (test_restore_refuses_a_file_that_is_not_a_kotidam_database), tests/test_cli.py (test_hostile_files_given_to_the_command_line_are_refused). To settle it: The extension half is not met: no code checks a file extension. The API receives a JSON body with no file name; the browser pickers only hint with an 'accept' attribute; 'kotidam import', 'design import', 'scan import', 'pack import', 'gate --policy', 'evidence verify' and 'restore' read any path given (src/kotidam/cli.py). Either add an extension check to the CLI commands with a test in tests/test_cli.py, or have a reviewer record that content validation alone is accepted because the extension is never used for any decision."
+  V5.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_only_known_ui_files_are_served - only the fixed UI files found in the installed package at start-up are served, as static files with fixed media types; nothing from the data folder or from any import is reachable by URL, and imported content is stored as database rows, never executed (src/kotidam/web/app.py ui_file)."
+  V5.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_triage.py::test_code_is_read_only_from_inside_the_project_and_never_shows_secrets (a path taken from scanner output must be relative, must not climb, and must resolve inside the source folder), tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused (the user-typed source folder is resolved and broad or overlapping folders refused), tests/test_web.py::test_only_known_ui_files_are_served. Files Kotidam writes use names it generates itself (src/kotidam/runtime.py, src/kotidam/storage/database.py)."
   V5.4.1:
     status: pass
     method: automated_test
     evidence: "tests/test_gate.py::test_review_from_the_browser - downloads carry a Content-Disposition file name fixed by the server; no file name supplied by a user is ever used."
+  V5.4.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_gate.py::test_review_from_the_browser and tests/test_design_web.py::test_design_journey_offline_without_ai assert the Content-Disposition value. Every download name is a fixed ASCII literal in src/kotidam/web/app.py (kotidam-requirements.json/.md, kotidam-design.json/.md, kotidam-assurance.json/.md); no project name or other user text is ever placed in a header."
+  V6.1.1:
+    status: not_assessed
+    evidence: "docs/security-reference.md, 'Sessions and sign-in' now documents the five-attempt limit, the five-minute lifetime and lock-out. Lock-out of a pending link by a program running as the user is possible by design and is explained there, not prevented. A reviewer must decide whether that meets the requirement."
+  V6.1.3:
+    status: pass
+    method: design_evidence
+    evidence: "docs/adr/ADR-010-sign-in-and-sessions.md, 'Decision' - there is one sign-in pathway for the browser (one-time code exchanged for a header token) and it states that every API route except the health check and the code exchange needs a session; security/threat-model.md T-04 repeats it. The command line has no sign-in: it reads the owner-only data folder directly (docs/adr/ADR-005-local-web-ui-and-cli.md)."
+  V6.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_code_expires_and_guessing_destroys_it - the code dies after five minutes and after five wrong guesses, as ADR-010 states (CODE_LIFETIME_SECONDS = 300, MAX_FAILED_EXCHANGES = 5 in src/kotidam/web/sessions.py). The code and the session token each carry 256 random bits."
+  V6.3.2:
+    status: pass
+    method: design_evidence
+    evidence: "There are no user accounts at all: the schema in src/kotidam/storage/migrations/*.sql has no user or credential table, and src/kotidam/web/sessions.py accepts only a freshly issued one-time code. tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session shows a made-up token is refused."
+  V6.3.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session - one middleware in src/kotidam/web/app.py refuses every /api path except /api/health and /api/session without a live session, including paths that do not exist; the only way to get a session is the one-time code exchange. No API-key, cookie, basic-auth or debug pathway exists in the code, and the API documentation routes are off (tests/test_web.py::test_api_documentation_is_not_exposed)."
+  V6.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_time_code_works_exactly_once and tests/test_web.py::test_code_expires_and_guessing_destroys_it - the code comes from secrets.token_urlsafe(32), stops working after first use or five minutes, and is only ever exchanged for a separate session token, so it cannot become a lasting credential. There is no password policy to follow because there are no passwords."
+  V6.4.2:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/app.py SessionRequest accepts exactly one field, 'code', and refuses anything else; there are no passwords, hints or secret questions anywhere in the code or schema."
+  V6.5.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_time_code_works_exactly_once - the second exchange of the same code gets 401 and the stored record is gone; the exchange runs under a lock (src/kotidam/web/sessions.py)."
+  V6.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_time_code_works_exactly_once asserts the code itself is not in the stored file. src/kotidam/web/sessions.py stores only SHA-256 of a code with 256 random bits (above the 112-bit line at which a standard hash is allowed), in an owner-only file."
+  V6.5.3:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/sessions.py issue_bootstrap_code uses secrets.token_urlsafe(32), the standard library's cryptographically secure generator."
+  V6.5.4:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/sessions.py - the code is 32 random bytes (256 bits), far above 20 bits; the API also refuses codes shorter than 20 characters (SessionRequest in src/kotidam/web/app.py)."
+  V6.5.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_code_expires_and_guessing_destroys_it - a code is refused one second after CODE_LIFETIME_SECONDS, which is 300 (five minutes, under the ten-minute maximum) in src/kotidam/web/sessions.py."
+  V6.6.2:
+    status: not_assessed
+    evidence: "Plausibly met: src/kotidam/web/sessions.py issue_bootstrap_code overwrites the single stored record, so each 'kotidam start' or 'kotidam open' invalidates the code of the previous request, and a used code is deleted. A one-off probe confirmed an earlier code gets 401 once a newer one is issued. To settle it: No test in the repository checks it. Add to tests/test_web.py: issue code A, issue code B, assert A is refused and B works; and assert a code issued before a server restart is refused after it (runtime.clear_server). Note for the reviewer: the code is not tied to a particular browser; whoever presents it first gets the session, which is inherent to a link printed in a terminal."
+  V6.6.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_code_expires_and_guessing_destroys_it - five wrong guesses destroy the code, and the code has 256 bits of entropy (src/kotidam/web/sessions.py)."
+  V7.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/adr/ADR-010-sign-in-and-sessions.md and docs/security-reference.md, 'Sessions and sign-in' - 30 minutes idle and 12 hours absolute, stated as the NIST SP 800-63B AAL2 values, with the reason for each."
+  V7.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_a_ninth_session_ends_the_one_used_least_recently; documented in docs/adr/ADR-010-sign-in-and-sessions.md - at most 8 sessions, the least recently used is ended."
+  V7.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session - tokens are checked by the server on every API request."
   V7.2.2:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_one_time_code_works_exactly_once and tests/test_web.py::test_sessions_are_not_shared_between_server_runs - a new random token per sign-in, valid for one server run; there is no static key."
+  V7.2.3:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/sessions.py - session tokens come from secrets.token_urlsafe(32), a CSPRNG; only their SHA-256 is held."
+  V7.2.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_signing_in_again_ends_the_session_the_tab_held - a new token on every sign-in, and the session held before is ended on the server (fixed in 0.8)."
   V7.3.1:
     status: pass
     method: automated_test
@@ -194,18 +405,160 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_sessions_time_out_and_sign_out_works - a session ends after 12 hours however busy; the value and its reason are in ADR-010."
+  V7.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_sign_out_ends_the_session and ::test_sessions_time_out_and_sign_out_works"
+  V7.4.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_browser.py::test_requirements_screens_from_sign_in_to_sign_out clicks the 'Sign out' button and checks the session is gone. The button is in the one shared page header (src/kotidam/web/ui/index.html, id sign-out) and src/kotidam/web/ui/app.js shows it whenever a session exists; the application is a single page so every view has it."
+  V7.4.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_sessions_are_not_shared_between_server_runs - sessions live only in the server's memory, so 'kotidam stop' (src/kotidam/cli.py cmd_stop, which prints 'Everyone is signed out') ends every session. There is one user, so 'all users' and 'an individual user' are the same set."
+  V7.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_sessions_can_be_seen_and_the_others_ended - Help lists every open session and can end the others (added in 0.8). There is no password to re-enter; the caller must hold a live session."
+  V8.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/architecture.md, sections 'Roles', 'Capability matrix' and 'Core records' ('Every record belongs to exactly one project'), and docs/adr/ADR-010-sign-in-and-sessions.md ('Every API route except the health check and the code exchange requires a session') define who may call which function and that data is reached only through its project."
+  V8.1.2:
+    status: not_assessed
+    evidence: "No document sets out field-level read and write rules. The code has them: request models in src/kotidam/web/app.py forbid unknown fields, identifiers/timestamps/audit events are server-set, imported designs never carry reviews (ADR-015), a 'not_applicable' decision needs a rationale. They are scattered across ADRs and not stated as rules. To settle it: Add a short table to docs/architecture.md: per record, which fields a client may write, which are server-set, which are never returned (for example secrets found in code), and state-dependent rules. Then cite it as design evidence."
+  V8.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session - every /api route except /api/health and POST /api/session is refused without a live session, including unknown routes; the check is in the middleware of src/kotidam/web/app.py, not per route. There is one permission level (the signed-in local user)."
+  V8.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_project_cannot_reach_another_projects_records, tests/test_design_web.py::test_design_routes_need_a_session_and_the_right_project, tests/test_scan_web.py::test_scan_routes_need_a_session_the_right_origin_and_the_right_project and tests/test_triage.py::test_decisions_cannot_reach_another_project - a record's identifier is honoured only under its own project. With one user there are no per-user object permissions to bypass."
+  V8.2.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_unknown_fields_and_values_are_refused - every request model derives from _Strict (extra='forbid') in src/kotidam/web/app.py, so a client cannot set a field it was not offered (for example 'id'). There is one consumer with one permission level, so no field is readable by some consumers and not others."
   V8.3.1:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session and tests/test_gate.py::test_review_is_scoped_to_the_project_and_needs_a_session - the session and the project are checked by the server for every route; the page's own checks are for convenience only."
+  V8.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design.py::test_designs_and_threats_cannot_be_reached_through_another_project, tests/test_scans.py::test_scans_cannot_be_reached_through_another_project, tests/test_triage.py::test_decisions_cannot_reach_another_project, tests/test_ai.py::test_results_stay_inside_the_project and tests/test_lessons.py::test_the_path_cannot_reach_another_project - operations on one project cannot read or change another's records."
+  V11.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'Secrets, keys and cryptography' - each secret, where it lives, its lifetime and what to do if it leaks; states that Kotidam holds no long-lived key. Release tokens: docs/release-checklist.md."
+  V11.1.2:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'Secrets, keys and cryptography' - the table of every use of cryptography, with algorithm and library. Kept by hand; no test ties it to the code."
+  V11.2.1:
+    status: pass
+    method: design_evidence
+    evidence: "All cryptographic operations in src/kotidam and scripts/release.py use the Python standard library: hashlib.sha256 (OpenSSL-backed), secrets.token_urlsafe and hmac.compare_digest (src/kotidam/web/sessions.py, src/kotidam/standards/manifest.py, src/kotidam/core/assurance.py). No cryptographic code is written in-house and no third-party crypto library is imported."
+  V11.2.2:
+    status: not_assessed
+    evidence: "SHA-256 is hard-coded at each call site (hashlib.sha256 in about 15 places); stored digests such as migration checksums and assurance-record checksums are not all labelled with their algorithm. Session secrets are regenerated every run, so they can be replaced at any time; nothing is encrypted, so there is nothing to re-encrypt. To settle it: Document in the crypto inventory how the digest algorithm would be changed (which stored values carry an algorithm label, which would need a migration), or route digests through one helper. Low risk today; the design intent is simply not written down."
+  V11.2.3:
+    status: pass
+    method: design_evidence
+    evidence: "The only primitives are SHA-256 (128-bit collision resistance) and 256-bit random secrets from secrets.token_urlsafe(32) in src/kotidam/web/sessions.py. No MD5, SHA-1, RSA or short keys are used for security (grep of src/ and scripts/); uuid5 in scripts/release.py only names the SBOM document."
+  V11.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_standards.py::test_altered_file_is_refused - pinned standards are verified with SHA-256."
+  V11.4.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_standards.py::test_altered_file_is_refused and tests/test_release.py::test_checksums_use_the_standard_format_and_catch_every_kind_of_change - every integrity digest is SHA-256 (256-bit output): src/kotidam/standards/manifest.py, src/kotidam/core/assurance.py, src/kotidam/storage/database.py, scripts/release.py. No shorter hash is used."
+  V11.5.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_time_code_works_exactly_once asserts the session token is at least 43 characters; src/kotidam/web/sessions.py creates both the one-time code and the session token with secrets.token_urlsafe(32) (256 bits from the OS CSPRNG). There is no CSRF token. UUIDs (uuid4) are used only as record identifiers and the public server instance id, never as secrets."
+  V13.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/privacy.md ('While Kotidam runs', 'The optional AI assistant', 'What does use the internet, and when') and docs/architecture.md ('Privacy modes', 'Trust boundaries') list every connection: inbound loopback only, the optional local Ollama, and install-time downloads done by the user. The one user-set location is the Ollama port; the host is fixed to 127.0.0.1 in src/kotidam/ai/ollama.py."
+  V13.2.1:
+    status: fail
+    method: manual_review
+    evidence: "The link to Ollama on the loopback address carries no credential, because Ollama offers none by default. Recorded as an accepted exception in docs/adr/ADR-029-security-log-and-recorded-exceptions.md and as threat T-94; compensating controls are redaction, reply checks and the assistant being off by default. Not accepted by a reviewer."
+  V13.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_a_scanner_sees_the_copy_and_nothing_else_of_yours and tests/test_runner.py::test_a_scanner_has_no_network - scanners run in unprivileged user/mount/net/pid namespaces on a read-only copy; tests/test_ai.py::test_request_to_the_model_carries_no_tools_and_only_project_material - the model gets no tools; tests/test_storage.py::test_database_file_is_owner_only_and_loose_one_is_refused - the data layer is an owner-only file."
+  V13.2.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_proxy_settings_are_ignored, tests/test_ai.py::test_redirects_and_bad_replies_are_not_followed_or_trusted and tests/test_ai.py::test_model_that_runs_remotely_is_refused - the only outbound destination is the constant 127.0.0.1 (src/kotidam/ai/ollama.py LOOPBACK) with a user-set port; tests/test_runner.py::test_a_scanner_has_no_network; tests/test_scans.py::test_only_a_sensible_project_folder_is_accepted limits file access to one named source folder."
+  V13.2.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network and tests/test_web.py::test_fresh_user_creates_a_project_and_requirements_list (asserts no outbound attempt) - the server has one fixed outbound target (loopback Ollama) and never fetches a location named in a request or an imported file; tests/test_web.py::test_only_known_ui_files_are_served - files are served from a fixed set built at start-up."
+  V13.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_storage.py::test_private_file_is_never_world_readable and tests/test_storage.py::test_directory_open_to_others_is_refused - secrets files are created 0600 in a 0700 folder and a looser folder is refused; tests/test_web.py::test_one_time_code_works_exactly_once - only a hash of the code is stored; tests/test_release.py::test_only_the_approved_release_jobs_can_see_a_secret - release tokens reach only the two approved, tag-only jobs."
+  V13.4.1:
+    status: pass
+    method: design_evidence
+    evidence: "pyproject.toml [tool.hatch.build.targets.wheel] ships only src/kotidam plus standards/, guidance/ and rules/ (none contains a .git entry), so an installed copy has no source-control metadata; the web server serves only the fixed UI file set (tests/test_web.py::test_only_known_ui_files_are_served); the scanner copy leaves out version history (ADR-016)."
+  V13.4.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_errors_do_not_leak_internals and tests/test_web.py::test_api_documentation_is_not_exposed - FastAPI is created without debug and without docs routes (src/kotidam/web/app.py), unhandled errors return a fixed message, and src/kotidam/cli.py cmd_start runs uvicorn with no reload, log_level 'warning', access_log off and no Server header. There is no debug flag or environment switch."
+  V13.4.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_only_known_ui_files_are_served - /ui/{name} is a dictionary lookup of file names found at start-up (src/kotidam/web/app.py ui_file); no StaticFiles mount or directory handler exists, so no listing can be produced."
+  V13.4.4:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/app.py declares only GET, POST, PUT, PATCH and DELETE routes, so TRACE gets 405; in addition the middleware treats TRACE as a state-changing method (security.SAFE_METHODS is GET/HEAD/OPTIONS) and refuses it with 403 unless it carries the application's own Origin. Checked by hand against the app: TRACE / , /api/health and /ui/app.js all returned 405."
   V13.4.5:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_api_documentation_is_not_exposed - no /docs, /redoc or /openapi.json; tests/test_web.py::test_only_known_ui_files_are_served."
+  V14.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/architecture.md, 'Data classification' - four classes (Secret, Confidential, Internal, Public) with examples covering install/session secrets, credentials found in scanned code, source code, findings, decisions, audit events and model-run records; docs/privacy.md names quiz scores and owner names."
+  V14.1.2:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'Data handling by class' - for each class: how long it is kept, how it is protected, what may appear in logs; data at rest is stated as not encrypted (ADR-029)."
+  V14.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_browser.py::test_requirements_screens_from_sign_in_to_sign_out asserts the one-time code is erased from the address bar; src/kotidam/runtime.py sign_in_url puts the code after '#', which is not sent to the server; src/kotidam/web/ui/api.js sends the code in a POST body and the session token in the Authorization header. Query strings carry only search text, format names and snapshot numbers (src/kotidam/web/app.py)."
+  V14.2.2:
+    status: pass
+    method: design_evidence
+    evidence: "There is no proxy, load balancer or application cache: src/kotidam/web/app.py opens a database connection per request and holds no response cache; the only in-process cache is the lessons library (public files). tests/test_runner.py::test_a_scan_records_what_was_scanned_and_cleans_up shows the temporary copy of source code is deleted after a scan; tests/test_web.py::test_security_headers_on_every_response shows 'Cache-Control: no-store'."
+  V14.2.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text (no external address in any UI file), tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code, and tests/test_cli.py::test_first_use_journey_works_with_no_network_at_all (whole journey in an empty network namespace)."
+  V14.2.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_rules.py::test_deleting_a_project_removes_its_records_but_keeps_the_audit_trail and tests/test_hardening.py::test_sign_in_and_sign_out_are_logged_without_any_secret - retention and logging behave as docs/security-reference.md says (the document was wrong about audit events before 0.8)."
+  V14.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_browser.py::test_themes_keyboard_lessons_and_help - at the idle limit the page forgets its token and replaces its content with the signed-out page, with no server needed; tests/test_browser.py::test_requirements_screens_from_sign_in_to_sign_out covers sign-out. Runs in CI only (needs a browser)."
   V14.3.2:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_security_headers_on_every_response - 'Cache-Control: no-store' on every response."
+  V14.3.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_browser.py::test_themes_keyboard_lessons_and_help asserts localStorage holds exactly one item (the theme word); tests/test_browser.py::test_requirements_screens_from_sign_in_to_sign_out asserts sessionStorage is empty after sign-out. The only storage calls in src/kotidam/web/ui are the session token (api.js, sessionStorage) and the theme (theme.js, localStorage); no cookies are set (tests/test_web.py::test_security_headers_on_every_response)."
   V15.1.1:
     status: pass
     method: design_evidence
@@ -214,7 +567,97 @@ verification:
     status: pass
     method: design_evidence
     evidence: "scripts/release.py writes a CycloneDX list of every shipped package from uv.lock with each release, checked by tests/test_release.py::test_the_list_of_parts_is_repeatable_and_includes_the_standards; docs/dependencies.md is the reviewed register; uv.lock pins every package to the Python Package Index with hashes."
+  V15.1.3:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'Limits on expensive work' - each time-consuming operation, its limit and whether it runs in the background."
   V15.2.1:
     status: pass
     method: automated_test
     evidence: "The CircleCI step 'Audit dependencies for known vulnerabilities' (uv audit --locked) runs on every pipeline and fails it on a known vulnerability. Run by hand on 27 December 2026: none in 33 packages. This result is true for that day only."
+  V15.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_only_so_many_model_calls_run_at_once and tests/test_hardening.py::test_the_database_allows_only_one_running_scan_per_project - the limits documented in docs/security-reference.md. Not limited: scanner memory, and the number of records a signed-in person creates."
+  V15.2.3:
+    status: pass
+    method: design_evidence
+    evidence: "pyproject.toml excludes the unshipped lesson tutor (ai/tutor.py, tutor_eval.py) from the wheel; tests/test_release.py::test_package_metadata_is_ready_for_the_index checks the exclusion; tests/test_web.py::test_api_documentation_is_not_exposed. The evaluation commands that remain are documented features."
+  V15.3.1:
+    status: not_assessed
+    evidence: "Nothing sensitive to the single user was found in API replies: session and code secrets are never in the database (src/kotidam/web/sessions.py), and the evidence view withholds code for secret findings (tests/test_triage.py). Several handlers return whole rows, e.g. src/kotidam/core/audit.py events() uses 'SELECT *'. To settle it: No test fixes the set of fields each reply may contain. Test in tests/test_web.py: for the main GET routes assert the reply keys equal an allow-list, so a new column cannot leak by default."
+  V15.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_redirects_and_bad_replies_are_not_followed_or_trusted - a 302 from the model runtime is refused and no outbound connection is made; src/kotidam/ai/ollama.py and src/kotidam/runtime.py health() use http.client to 127.0.0.1 only, which never follows redirects. These are the only outbound HTTP calls in the application."
+  V15.3.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_unknown_fields_and_values_are_refused - an extra 'id' field is refused; every request model in src/kotidam/web/app.py inherits _Strict (extra='forbid') and handlers pass named fields only. Raw-body imports use closed schemas: tests/test_web.py::test_hostile_import_files_are_refused_whole and tests/test_design.py::test_hostile_design_files_are_refused_without_touching_the_network."
+  V15.3.5:
+    status: not_assessed
+    evidence: "Python side: every API body is a typed pydantic model and mypy runs in strict mode (pyproject.toml [tool.mypy] strict = true). UI side: a search of src/kotidam/web/ui/*.js found no '==' or '!=' comparisons. To settle it: Pydantic models are in the default lax mode, so \"1\" is accepted for an int (LessonAnswers.answers) and \"yes\" for a bool (FindingDecision.carry_decision). Fix: ConfigDict(extra='forbid', strict=True) on _Strict in src/kotidam/web/app.py with a test in tests/test_web.py posting wrongly typed values; plus a static test that the UI files contain no loose equality."
+  V15.3.6:
+    status: not_assessed
+    evidence: "Reading src/kotidam/web/ui/*.js found no recursive merge, no Object.assign from server data and no '__proto__' use; keyed writes use keys fixed in code or names from the server's fixed questionnaire (app.js 'answers[q.name]'), and server data reaches the page through DOM text nodes (dom.js). To settle it: No test or lint rule enforces this, and plain object literals are used as maps (app.js answers, design.js lookups such as KIND_NAME[e.type] on imported data). Fix: use Map or Object.create(null) for those, and a static test in tests/test_web.py that refuses '__proto__', 'Object.assign(' and bracket writes outside an allow-list."
+  V15.3.7:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/web/app.py - every handler declares where each value comes from (path, Query, or a JSON body model); the framework never merges sources, no cookies or form bodies are read (bodies must be application/json, enforced in enforce_local_profile), and query values are validated against Literal or bounded types."
+  V16.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/security-reference.md, 'Logs' - the one log, its format, location, readers, retention, protection and what it never holds."
+  V16.2.1:
+    status: not_assessed
+    evidence: "Every entry has a time, an actor, an action and, where it concerns one, a project. Security entries added in 0.8 also say whether they came from the web or the command line. Older kinds of entry carry no such field, and no test checks the fields of every kind of entry."
+  V16.2.2:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/storage/database.py utc_now() returns ISO 8601 in UTC with an explicit '+00:00' offset, and src/kotidam/core/audit.py record() uses it for every event. There is one process and one clock, so there is nothing to synchronise."
+  V16.2.3:
+    status: not_assessed
+    evidence: "The inventory now exists (docs/security-reference.md, 'Logs'). No test yet shows that a server run writes nothing outside the listed places."
+  V16.2.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_fresh_user_creates_a_project_and_requirements_list reads the events back through /api/projects/{id}/activity, the only log reader in use; events are rows with fixed columns and a JSON detail (src/kotidam/core/audit.py), ordered by a single increasing id."
+  V16.2.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_scans.py::test_secrets_in_an_imported_file_never_reach_storage searches the audit_event table (with scan, finding and component) for the planted secret. Audit details carry identifiers and fixed words only, never free text (every audit.record call in src/kotidam/core/*.py); session tokens and codes are held only as SHA-256 (src/kotidam/web/sessions.py); there is no request log (src/kotidam/cli.py access_log=False)."
+  V16.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_sign_in_and_sign_out_are_logged_without_any_secret - sign-in started, refused (with the reason) and ended are recorded, with no code or token (added in 0.8)."
+  V16.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_refused_requests_are_logged_with_a_limit - requests refused for host, origin, missing session, invalid input or a broken rule are recorded, at most 30 a minute (added in 0.8)."
+  V16.3.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_refused_requests_are_logged_with_a_limit - the events are defined in docs/security-reference.md, 'Logs'; refusals by input validation, by business rules and by the model-call limit are recorded."
+  V16.3.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_an_unexpected_error_is_logged_but_not_described_to_the_caller - the kind of error and its place in the code are recorded; its message is not (added in 0.8)."
+  V16.4.1:
+    status: pass
+    method: design_evidence
+    evidence: "src/kotidam/core/audit.py - the detail is serialised with json.dumps and inserted with a parameterised statement into separate columns, so text cannot forge a second entry; there are no line-based text logs. The Activity view shows values as DOM text (tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text)."
+  V16.4.2:
+    status: not_assessed
+    evidence: "tests/test_hardening.py (test_the_audit_trail_cannot_be_changed_or_emptied) shows database rules refuse updates and deletes (added in 0.8). A program that can write the database file can remove the rules, and 'kotidam restore' replaces the file, so protection from a determined local attacker is not shown."
+  V16.5.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_errors_do_not_leak_internals - with the database removed the reply is a fixed 500 message with no path or traceback; src/kotidam/web/app.py returns fixed or domain-written messages for every handled error and a generic one for anything else."
+  V16.5.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_stopped_ollama_gives_an_actionable_message_and_no_remote_fallback and ::test_missing_model_gives_an_actionable_message_and_is_never_downloaded (falls back to search, no other connection); tests/test_runner.py::test_missing_scanner_wrong_version_and_changed_database_are_all_visible (a missing scanner is reported, never shown as a clean scan)."
+  V16.5.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_every_bad_ending_is_recorded_as_such_never_as_clean and ::test_an_internal_error_still_ends_the_scan; tests/test_web.py::test_hostile_import_files_are_refused_whole (nothing stored on a refused import); tests/test_gate.py::test_scans_that_failed_are_stale_or_old_say_nothing. Sign-in returns no session on any read or parse error (src/kotidam/web/sessions.py exchange()), and the session check runs before any handler."

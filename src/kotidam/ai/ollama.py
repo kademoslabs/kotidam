@@ -19,6 +19,8 @@ LOOPBACK = "127.0.0.1"
 MAX_RESPONSE_BYTES = 1024 * 1024
 STATUS_TIMEOUT = 3.0
 GENERATE_TIMEOUT = 120.0
+# The longest reply a model may write, in tokens. Every reply Kotidam accepts is far shorter.
+MAX_REPLY_TOKENS = 1024
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,80}(:[A-Za-z0-9._-]{1,40})?$")
 
 
@@ -111,7 +113,7 @@ class OllamaAdapter:
                 "model": self._model,
                 "stream": False,
                 "format": schema,
-                "options": {"temperature": 0, "seed": 0},
+                "options": {"temperature": 0, "seed": 0, "num_predict": MAX_REPLY_TOKENS},
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -123,4 +125,6 @@ class OllamaAdapter:
         text = message.get("content") if isinstance(message, dict) else None
         if not isinstance(text, str):
             raise ModelUnavailable("Ollama sent a reply without any text.")
-        return Completion(text=text, model=self._model, digest=digest)
+        counts = (reply.get("prompt_eval_count"), reply.get("eval_count"))
+        used = tuple(n if isinstance(n, int) and 0 <= n < 10**9 else None for n in counts)
+        return Completion(text=text, model=self._model, digest=digest, tokens=(used[0], used[1]))

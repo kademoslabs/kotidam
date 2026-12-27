@@ -56,7 +56,7 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
 | T-01 | A website uses DNS rebinding to make the browser treat Kotidam as its own origin and read project data | S, I | Answer only exact `Host` values; refuse the rest | — (OWASP testing guidance on DNS rebinding) | Built |
-| T-02 | A website submits a forged write request (CSRF) | T | Require own `Origin` on every write, plus a CSRF token; no CORS; `SameSite=Strict` cookie | `asvs:5.0.0:V3.5.1`, `V3.5.3`, `V3.4.2` | Built |
+| T-02 | A website submits a forged write request (CSRF) | T | Require the application's own `Origin` on every write; the session token travels in a header a browser never adds by itself; no cookies, no CORS | `asvs:5.0.0:V3.5.1`, `V3.5.3`, `V3.4.2` | Built |
 | T-03 | The service is reachable from the network after a configuration mistake | I, E | Refuse to start on a non-loopback address; never offer a "listen on all interfaces" switch | — (basis of the exception to `asvs:5.0.0:V12.2.1`) | Built |
 | T-04 | Another local process or user connects to the port | S, I | Session required for every request; one-time code exchanged for a session token held in the browser tab and sent in a header (no cookie); the code travels in the URL fragment, which is never sent to the server, and is kept out of process arguments | `asvs:5.0.0:V7.2.1`, `V6.5.1`, `V14.2.1` | Built |
 | T-05 | Hostile text (a finding, a file name, model output) runs as script in the UI | T, E | Strict Content-Security-Policy with no inline code; output encoding; markdown rendered through a safe subset | `asvs:5.0.0:V3.4.3`, `V1.2.1`, `V3.2.2` | Built (UI builds pages from text nodes only); real-browser test open |
@@ -72,7 +72,7 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-12 | An imported file makes Kotidam fetch a URL (remote schema, external reference) | I | Parsers never resolve remote references | `asvs:5.0.0:V1.3.6`, `V13.2.4` | Planned M3; fixture ready |
 | T-13 | SQL injection through project data or search text | T, I | Parameterised queries only; search text is never interpreted as query syntax | `asvs:5.0.0:V1.2.4` | Built |
 | T-14 | Another local user reads the database or secrets | I | Owner-only data folder and files; start-up refuses weaker permissions | `asvs:5.0.0:V13.3.2`, `V14.2.4` | Built |
-| T-15 | Secrets end up in logs, exports or sample files | I | Structured logging with redaction; tests search output for secret-shaped text | `asvs:5.0.0:V16.2.5` | Partly built: no request or secret logging exists; redaction applies to model input; log tests M2 |
+| T-15 | Secrets end up in logs, exports or sample files | I | Structured logging with redaction; tests search output for secret-shaped text | `asvs:5.0.0:V16.2.5` | Built: no request content, secret or error message is logged; the security log holds kinds and counts only; tested (0.8) |
 | T-16 | Unsafe deserialisation of YAML or other formats | E | Safe loaders only; no pickle | `asvs:5.0.0:V1.5.2` | Built for YAML |
 
 ### Standards and supply chain
@@ -84,20 +84,20 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-22 | A malicious or vulnerable dependency | T, E | Small dependency budget; lockfile with hashes; audit in CI; update cool-down; register of purpose, licence and network behaviour | `asvs:5.0.0:V15.1.2`, `V15.2.1` | Built |
 | T-23 | CI is abused to steal secrets or publish a tampered release | T, E | The pipeline holds no secrets, contexts or deploy keys; secrets are not passed to builds of fork pull requests; no third-party pipeline components (orbs); tools are downloaded at pinned versions and verified by checksum | `aisvs:1.01:AC.12.1`, `AC.12.3` | Built; not yet run on CircleCI |
 | T-24 | A secret is committed | I | Secret scan of full history in CI; fixtures use one documented fake value | — | Built |
-| T-25 | A model, scanner, rule pack or update is tampered with | T, E | Verify by digest or signature before use; approved list; never download at runtime | `aisvs:1.01:C6.1.2`, `C6.1.3`, `C3.1.3` | Partly built: model must already be installed and its digest is recorded per run; approved-digest list M2 |
+| T-25 | A model, scanner, rule pack or update is tampered with | T, E | Verify by digest or signature before use; approved list; never download at runtime | `aisvs:1.01:C6.1.2`, `C6.1.3`, `C3.1.3` | Partly built: a model must already be installed and its digest is recorded per run and when the assistant is switched on. **Not built: an approved list, and any check of a digest against a known value** |
 
 ### AI boundary
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
 | T-30 | Text in a repository, document or scan result instructs the model (indirect prompt injection) | T, E | Treat all such text as data; give the model no tools and no authority, so a successful injection can change only a suggestion that a human reviews | `aisvs:1.01:C2.1.3`, `C2.1.6`, `C9.3.5` | Built for the M1 assistant (no tools, no authority, replies validated) |
-| T-31 | The model invents a requirement identifier or a source | T | Resolve every emitted identifier against the catalogue; citations come from retrieval metadata, not from the model; reject the whole answer on failure | `aisvs:1.01:C7.4.2`, `C7.1.1` | Identifier resolution built; rest planned M1 |
+| T-31 | The model invents a requirement identifier or a source | T | Resolve every emitted identifier against the catalogue and reject the whole answer on failure. Citations are written by the model and checked to be among the requirements retrieved for the question | `aisvs:1.01:C7.4.2`, `C7.1.1` | Identifier checks built. **Citations do not come from retrieval metadata, as AISVS C7.4.2 asks** |
 | T-32 | The model's suggestion is taken as a decision (auto-suppression, auto-verification) | E, R | Suggestions and human decisions are separate records; no code path lets a suggestion change a status or a gate | `aisvs:1.01:C9.5.3`, `C9.2.1`, `C7.1.3` | Built for M1 (model output is never written to decision tables) |
 | T-33 | Secrets or another project's data reach the model | I | Redact before sending; filter retrieval by project in the query itself | `aisvs:1.01:C8.2.1`, `C5.2.2`, `C9.5.4` | Built (redaction; retrieval limited to the project's standards and level) |
 | T-34 | The AI path silently uses a remote service | I | Adapter accepts loopback endpoints only; no remote fallback exists in the code | `asvs:5.0.0:V13.2.4` | Built |
 | T-35 | Model output rendered in the UI triggers a request or runs script | I, E | Rendered as text or a safe markdown subset; policy blocks remote loads | `aisvs:1.01:C7.3.3` | Built (rendered as text only) |
-| T-36 | Model output is written into trusted knowledge and poisons later answers | T | Model output is never written to the knowledge base; only reviewed, attributed records are | `aisvs:1.01:C8.2.3` | Built (model output is not stored) |
-| T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Partly built: time and size limits and an off-switch; no concurrency limit yet |
+| T-36 | Model output is written into trusted knowledge and poisons later answers | T | Model output is never written to the standards or guidance. AI threat suggestions are stored, labelled as unchecked, and their titles are shown to the model again as "already listed" | `aisvs:1.01:C8.2.3` | Partly built: the knowledge base is untouched; **stored suggestions do re-enter later prompts** |
+| T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Built (0.8): time, size and reply-length limits, at most two calls at once, an off-switch. The off-switch is a command and does not stop a call in progress |
 | T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Built |
 
 ### Scanner execution and results
@@ -161,6 +161,14 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-84 | The user's own environment (`PYTHONPATH`, a personal site folder) makes the packaged Kotidam run other code | T, E | The launcher starts Python in isolated mode | — | Built (0.7); tested |
 | T-85 | A package leaks details of the computer that built it | I | The build refuses to write a package if any file contains the build folder, the builder's home folder or the source folder | — | Built (0.7); it stopped the first build attempt |
 | T-86 | Unsigned packages teach users to click through operating-system warnings | S | Checksums and repeatable builds; the guide tells users to check the checksum first and offers `pip` as the route with no warning. **This does not solve the problem; signing does** | — | Open |
+| T-87 | Two requests arrive together and both start a scan for one project | D | A database rule allows one running scan per project | `asvs:5.0.0:V2.3.4` | Built (0.8); tested |
+| T-88 | Hostile text in a project name or scanner message becomes live markup in the readable assurance record | T | All such text is escaped before it enters the Markdown file | `asvs:5.0.0:V1.2.1` | Built (0.8); tested |
+| T-89 | A client claims to be behind an HTTPS proxy and the server believes it | S | Forwarded headers are never trusted; nothing sits in front of Kotidam | `asvs:5.0.0:V4.1.3` | Built (0.8); tested against a real server |
+| T-90 | Someone on the computer guesses sign-in codes, or a page keeps sending forged requests, and nothing records it | R | Security log in the audit trail, limited to 30 refusals a minute | `asvs:5.0.0:V16.3.1`, `V16.3.2` | Built (0.8); tested |
+| T-91 | A session stays open in a forgotten tab | S | Sessions are listed in Help and can be ended; signing in again ends the tab's earlier session; the page signs out at the idle limit | `asvs:5.0.0:V7.2.4`, `V7.5.2` | Built (0.8); tested |
+| T-92 | The audit trail is edited to hide a change | R, T | Database rules refuse updates and deletes. **A program that can write the database file can remove the rules** | `asvs:5.0.0:V16.4.2` | Partly built (0.8) |
+| T-93 | Text hidden in invisible characters, or a chat marker, changes how a model reads project material | T | Text is made plain before it enters a prompt: look-alikes folded, invisible characters dropped, markers removed. **Instructions in plain words are not detected** | `aisvs:1.01:C2.1.1`, `C2.1.2`, `C2.1.7` | Partly built (0.8); tested |
+| T-94 | Another program on the computer answers in the model's place, or reads what Kotidam sends it | S, I | None. Ollama has no authentication. Harm is limited by redaction, reply checks and the assistant being off by default | `asvs:5.0.0:V13.2.1` | **Accepted without a control** ([ADR-029](../docs/adr/ADR-029-security-log-and-recorded-exceptions.md)); awaiting review |
 
 ### Accountability
 
@@ -213,15 +221,19 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Every test named as evidence in the control matrices exists | `tests/test_controls.py` |
 | Package archives are repeatable and keep nothing of the build machine; the launcher ignores the user's Python settings; unsafe archive paths are refused | `tests/test_release.py`, and the `package` CI job on three systems |
 | Only the approved, tag-only publishing jobs can read a secret | `tests/test_release.py` |
+| Sessions listed and ended, sign-in replaces a session, security log entries and their limit, unexpected errors logged without their message, audit trail refuses changes, one running scan, model-call limit, prompt text made plain, token counts, escaped assurance record, reply types | `tests/test_hardening.py` |
+| Forwarded headers are ignored by the real server | `tests/journey.py` |
+| The pages pass automated accessibility rules in both themes, in Chromium, Firefox and WebKit | `tests/test_browser.py` (CI) |
 
 ## Open questions
 
 1. No second reviewer has examined this model.
-2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
+2. Sign-in is built and tested ([ADR-010](../docs/adr/ADR-010-sign-in-and-sessions.md)). It has one factor, and whether that is acceptable at ASVS level 2 for a local tool has not been decided by a reviewer.
 3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
-4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
+4. Kotidam does not encrypt data at rest and relies on the operating system ([ADR-029](../docs/adr/ADR-029-security-log-and-recorded-exceptions.md)). A reviewer has not accepted this.
 5. Windows and macOS run the test suite in CI from version 0.7; before that each had been tried on one machine. On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
 6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.
 8. The release check's rules, the assurance record and the release tooling (ADR-023 to ADR-025) have not been reviewed by a second person. Releases are not signed. The offline bundle has been installed only inside a network namespace on Linux x86-64, not on a physically separate machine.
+10. The 0.8 self-assessment against ASVS and AISVS was carried out by the project itself, with AI assistance. It found and fixed defects, and it left requirements failing: see [`controls/`](controls/). It is not a substitute for the review in the next point.
 9. **No independent security review of Kotidam has taken place.** This is the main reason the project is not at version 1.0.
-7. The lessons were written and checked by one person. The interface has not been checked with a screen reader, with a recolouring extension installed, or by anyone other than the author. The lesson tutor failed its release bar with the one model tried; other models were not tried.
+7. The lessons were written and checked by one person. The interface passes automated accessibility checks and was checked once with the Dark Reader extension (0.8), but has not been used with a screen reader or by anyone other than the author. The lesson tutor failed its release bar with the one model tried; other models were not tried.

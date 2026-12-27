@@ -336,4 +336,5 @@ def test_adapter_interface_cannot_carry_tools() -> None:
     assert list(inspect.signature(ModelAdapter.complete).parameters) == [
         "self", "system", "user", "schema",
     ]  # fmt: skip
-    assert set(Completion.__dataclass_fields__) == {"text", "model", "digest"}
+    # Only words and counts come back: nothing a model could use to ask for an action.
+    assert set(Completion.__dataclass_fields__) == {"text", "model", "digest", "tokens"}

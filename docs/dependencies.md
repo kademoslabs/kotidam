@@ -33,6 +33,8 @@ Last reviewed: 27 December 2026. `uv audit` reported no known vulnerabilities in
 
 The browser UI has **no** JavaScript dependencies (see ADR-011).
 
+Optional, for the browser tests only (the `browser` group; never installed for users, never shipped): Playwright (Apache-2.0), which downloads browser builds when a developer asks it to, and axe-playwright-python (MIT), which carries the axe-core accessibility checker (MPL-2.0).
+
 ## External tools (not Python dependencies)
 
 | Tool | Version | Purpose | Licence | Notes |

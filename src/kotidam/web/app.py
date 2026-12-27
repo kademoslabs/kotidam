@@ -9,6 +9,7 @@ domain logic in ``kotidam.core`` and return its result.
 import re
 import sqlite3
 import threading
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
@@ -51,16 +52,27 @@ from kotidam.core.search import MAX_QUERY_CHARS, search_requirements
 from kotidam.runner import adapters, broker, sandbox
 from kotidam.standards import InvalidRequirementId, parse_requirement_id
 from kotidam.storage import connect
+from kotidam.storage.database import utc_now
 from kotidam.web import security
-from kotidam.web.sessions import IDLE_TIMEOUT_SECONDS, SessionStore
+from kotidam.web.sessions import (
+    ABSOLUTE_TIMEOUT_SECONDS,
+    IDLE_TIMEOUT_SECONDS,
+    MAX_SESSIONS,
+    SessionStore,
+)
 
 UI_DIR = Path(__file__).parent / "ui"
 _MEDIA_TYPES = {
     ".html": "text/html",
     ".js": "text/javascript",
     ".css": "text/css",
-    ".svg": "image/svg+xml",
+    ".svg": "image/svg+xml; charset=utf-8",
 }
+# Model calls are slow. Only this many run at once; another is asked to wait and try again.
+MAX_MODEL_CALLS = 2
+# At most this many refusals are written to the security log each minute, so that a hostile
+# page or program cannot fill the disk. What was left out is counted in the next entry.
+MAX_REFUSALS_LOGGED_PER_MINUTE = 30
 _OPEN_API_PATHS = frozenset({"/api/health", "/api/session"})
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -219,19 +231,63 @@ def create_app(config: AppConfig) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing is exposed that the UI does not need.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.sessions = sessions
+    model_calls = threading.BoundedSemaphore(MAX_MODEL_CALLS)
+    refusal_minute = [""]
+    counts = [0, 0]  # refusals written this minute; refusals left out since the last one written
+    refusals_lock = threading.Lock()
+
+    def security_event(action: str, **detail: Any) -> None:
+        """Write one entry to the security log (the audit trail, actor 'system').
+
+        Never given a token, a code or request content. Failing to log must not break
+        the request, so a storage problem here is swallowed.
+        """
+        if not config.database.is_file():
+            return
+        try:
+            connection = connect(config.database)
+            try:
+                audit.record(connection, action, actor="system", where="web", **detail)
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            return
+
+    def refused(request: Request, status: int, message: str, reason: str) -> JSONResponse:
+        """Refuse a request and note it in the security log, within the per-minute limit."""
+        minute = utc_now()[:16]
+        with refusals_lock:
+            if refusal_minute[0] != minute:
+                refusal_minute[0], counts[0] = minute, 0
+            write = counts[0] < MAX_REFUSALS_LOGGED_PER_MINUTE
+            left_out = counts[1] if write else 0
+            if write:
+                counts[0], counts[1] = counts[0] + 1, 0
+            else:
+                counts[1] += 1
+        if write:
+            security_event(
+                "request.refused",
+                status=status,
+                reason=reason,
+                method=request.method[:10],
+                path=request.url.path[:200],
+                not_logged_before_this=left_out,
+            )
+        return _error(status, message)
 
     @app.middleware("http")
     async def enforce_local_profile(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         if request.headers.get("host", "") not in hosts:
-            return _error(421, "unrecognised host")
+            return refused(request, 421, "unrecognised host", "host")
         path = request.url.path
         if request.method not in security.SAFE_METHODS:
             # Browsers always send Origin on cross-site state-changing requests.
             # A missing Origin is refused too, so the check cannot be skipped.
             if request.headers.get("origin") not in origins:
-                return _error(403, "cross-origin request refused")
+                return refused(request, 403, "cross-origin request refused", "origin")
             # A body must state its size up front so the limit can be applied
             # before anything is read; a request with no body states nothing.
             declared = request.headers.get("content-length", "0")
@@ -246,7 +302,7 @@ def create_app(config: AppConfig) -> FastAPI:
             else:
                 limit = security.MAX_BODY_BYTES
             if int(declared) > limit:
-                return _error(413, "request body too large")
+                return refused(request, 413, "request body too large", "too_large")
             if int(declared) and not request.headers.get("content-type", "").startswith(
                 "application/json"
             ):
@@ -256,11 +312,22 @@ def create_app(config: AppConfig) -> FastAPI:
             and path not in _OPEN_API_PATHS
             and not sessions.check(_bearer(request))
         ):
-            return _error(401, "sign in again: run 'kotidam open' for a new link")
+            return refused(
+                request, 401, "sign in again: run 'kotidam open' for a new link", "no_session"
+            )
         try:
             response = await call_next(request)
-        except Exception:
-            # Details stay out of the reply; they could reveal paths or data.
+        except Exception as exc:
+            # Details stay out of the reply; they could reveal paths or data. The log keeps
+            # only the kind of error and where in Kotidam's own code it happened.
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            security_event(
+                "server.error",
+                kind=type(exc).__name__,
+                method=request.method[:10],
+                path=request.url.path[:200],
+                at=f"{Path(frame.filename).name}:{frame.lineno}",
+            )
             return _error(500, "something went wrong; run 'kotidam doctor'")
         response.headers.update(security.SECURITY_HEADERS)
         return response
@@ -274,26 +341,40 @@ def create_app(config: AppConfig) -> FastAPI:
         return _error(404, str(exc))
 
     @app.exception_handler(projects.Invalid)
-    async def invalid(_: Request, exc: projects.Invalid) -> JSONResponse:
-        return _error(422, str(exc))
+    async def invalid(request: Request, exc: projects.Invalid) -> JSONResponse:
+        return refused(request, 422, str(exc), "rule")
 
     @app.exception_handler(exchange.ImportRejected)
-    async def import_rejected(_: Request, exc: exchange.ImportRejected) -> JSONResponse:
-        return _error(422, str(exc))
+    async def import_rejected(request: Request, exc: exchange.ImportRejected) -> JSONResponse:
+        return refused(request, 422, str(exc), "rule")
 
     @app.exception_handler(ScanRejected)
-    async def scan_rejected(_: Request, exc: ScanRejected) -> JSONResponse:
-        return _error(422, f"That file was not imported: {exc}")
+    async def scan_rejected(request: Request, exc: ScanRejected) -> JSONResponse:
+        return refused(request, 422, f"That file was not imported: {exc}", "rule")
 
     @app.exception_handler(design.DesignInvalid)
-    async def design_invalid(_: Request, exc: design.DesignInvalid) -> JSONResponse:
-        return _error(422, str(exc))
+    async def design_invalid(request: Request, exc: design.DesignInvalid) -> JSONResponse:
+        return refused(request, 422, str(exc), "rule")
 
     @app.exception_handler(RequestValidationError)
-    async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def bad_request(request: Request, exc: RequestValidationError) -> JSONResponse:
         first = exc.errors()[0]
         where = ".".join(str(part) for part in first["loc"] if part != "body")
-        return _error(422, f"{where}: {first['msg']}" if where else str(first["msg"]))
+        message = f"{where}: {first['msg']}" if where else str(first["msg"])
+        # Input the page itself would never send: worth a line in the security log.
+        return refused(request, 422, message, "invalid_input")
+
+    def with_model(call: Callable[[], Any]) -> Any:
+        """Run one model call, unless as many as allowed are already running."""
+        if not model_calls.acquire(blocking=False):
+            security_event("request.refused", status=429, reason="model_busy")
+            raise HTTPException(
+                429, "The AI assistant is busy with another question. Try again in a moment."
+            )
+        try:
+            return call()
+        finally:
+            model_calls.release()
 
     def db() -> Iterator[sqlite3.Connection]:
         connection = connect(config.database)
@@ -397,18 +478,39 @@ def create_app(config: AppConfig) -> FastAPI:
         return {"status": "ok", "version": kotidam.__version__, "instance": config.instance_id}
 
     @app.post("/api/session")
-    def sign_in(body: SessionRequest) -> dict[str, Any]:
-        token = sessions.exchange(body.code)
+    def sign_in(request: Request, body: SessionRequest) -> dict[str, Any]:
+        token, reason = sessions.exchange_explained(body.code)
         if token is None:
+            security_event("session.refused", reason=reason)
             raise HTTPException(401, "That link has expired or was already used.")
+        # A tab that signs in again gives up the session it held before.
+        replaced = sessions.end(_bearer(request))
+        security_event("session.started", replaced_earlier_session=replaced)
         # The forwarding page that carried the code has done its job.
         (config.run_dir / "open.html").unlink(missing_ok=True)
         return {"token": token, "idle_minutes": IDLE_TIMEOUT_SECONDS // 60}
 
     @app.delete("/api/session", status_code=204)
     def sign_out(request: Request) -> Response:
-        sessions.end(_bearer(request))
+        if sessions.end(_bearer(request)):
+            security_event("session.ended", reason="signed_out")
         return Response(status_code=204)
+
+    @app.get("/api/sessions")
+    def list_sessions(request: Request) -> Any:
+        return {
+            "sessions": sessions.listing(_bearer(request)),
+            "limit": MAX_SESSIONS,
+            "idle_minutes": IDLE_TIMEOUT_SECONDS // 60,
+            "longest_hours": ABSOLUTE_TIMEOUT_SECONDS // 3600,
+        }
+
+    @app.delete("/api/sessions/others")
+    def end_other_sessions(request: Request) -> Any:
+        ended = sessions.end_others(_bearer(request))
+        if ended:
+            security_event("session.ended", reason="ended_from_another_session", count=ended)
+        return {"ended": ended}
 
     # --- catalogue and settings -------------------------------------------------
 
@@ -541,7 +643,9 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.post("/api/projects/{project}/ask")
     def ask(connection: Db, pid: ProjectId, body: AskRequest) -> Any:
-        return assistant.ask(connection, pid, body.question, make_adapter(connection))
+        return with_model(
+            lambda: assistant.ask(connection, pid, body.question, make_adapter(connection))
+        )
 
     # --- designs and threats ----------------------------------------------------
 
@@ -622,7 +726,9 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.post("/api/projects/{project}/designs/{design}/ai-review")
     def ai_review(connection: Db, pid: ProjectId, did: DesignId) -> Any:
-        return threat_review.suggest(connection, pid, did, make_adapter(connection))
+        return with_model(
+            lambda: threat_review.suggest(connection, pid, did, make_adapter(connection))
+        )
 
     @app.get("/api/projects/{project}/designs/{design}/threats")
     def list_threats(connection: Db, pid: ProjectId, did: DesignId) -> Any:
@@ -735,8 +841,13 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.get("/api/projects/{project}/findings/export")
     def export_findings(connection: Db, pid: ProjectId, format: Literal["json", "sarif"]) -> Any:
         if format == "sarif":
-            return triage.export_sarif(connection, pid)
-        return triage.export_json(connection, pid)
+            document, name = triage.export_sarif(connection, pid), "kotidam-findings.sarif"
+        else:
+            document, name = triage.export_json(connection, pid), "kotidam-findings.json"
+        # Always saved as a file, never shown as a page.
+        return JSONResponse(
+            document, headers={"Content-Disposition": f'attachment; filename="{name}"'}
+        )
 
     @app.get("/api/projects/{project}/inventory")
     def inventory(connection: Db, pid: ProjectId) -> Any:
@@ -773,7 +884,9 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.post("/api/projects/{project}/findings/{item}/explain")
     def explain_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
-        return finding_explainer.explain(connection, pid, fid, make_adapter(connection))
+        return with_model(
+            lambda: finding_explainer.explain(connection, pid, fid, make_adapter(connection))
+        )
 
     # --- lessons and the guided path ---------------------------------------------
 

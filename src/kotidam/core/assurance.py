@@ -19,7 +19,7 @@ from typing import Any
 
 import kotidam
 from kotidam.ai.redaction import redact_record
-from kotidam.core import audit, design, findings, gate, projects, threats, triage
+from kotidam.core import audit, design, exchange, findings, gate, projects, threats, triage
 from kotidam.standards import parse_requirement_id
 from kotidam.storage.database import utc_now
 
@@ -324,7 +324,8 @@ def check(
 
 
 def _cell(text: object) -> str:
-    return str(text if text is not None else "").replace("|", "\\|").replace("\n", " ").strip()
+    """Text from a person or a scanner, made inert for a Markdown document."""
+    return exchange.markdown_cell(str(text if text is not None else ""))
 
 
 def markdown(record: dict[str, Any]) -> str:

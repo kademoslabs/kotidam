@@ -47,7 +47,11 @@ def start(connection: sqlite3.Connection, project_id: str, tool_id: str) -> str:
     ).fetchone()
     if running:
         raise projects.Invalid("a scan is already running for this project")
-    return findings.begin_scan(connection, project_id, tool_id)
+    try:
+        return findings.begin_scan(connection, project_id, tool_id)
+    except sqlite3.IntegrityError:
+        # Two requests arrived together; the database let only one of them start.
+        raise projects.Invalid("a scan is already running for this project") from None
 
 
 def execute(

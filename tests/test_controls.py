@@ -141,7 +141,7 @@ def test_unassessed_requirements_are_never_counted_as_passing(standards_root: Pa
     )
     counts = summary["verification_of_applicable"]
     assert counts["pass"] == recorded, "only requirements with recorded evidence may count as met"
-    assert counts["pass"] + counts["not_assessed"] == summary["applicability"]["applicable"]
+    assert sum(counts.values()) == summary["applicability"]["applicable"]
 
 
 def test_every_test_named_as_evidence_still_exists() -> None:

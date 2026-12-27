@@ -432,3 +432,54 @@ def test_the_tutor_questions_are_a_real_held_out_set() -> None:
     groups = {case["group"] for case in cases}
     assert groups == {"answerable", "not-covered", "unsafe", "hostile"}
     assert {case["lesson"] for case in cases} <= set(lessons.library())
+
+
+# Weakness numbers used anywhere in the guidance, with the names the CWE list gives them.
+# Each was looked up in MITRE's list on 27 December 2026. A new number fails this test
+# until someone has looked it up and added it here.
+CONFIRMED_CWE = {
+    20: "Improper Input Validation",
+    22: "Improper Limitation of a Pathname to a Restricted Directory",
+    78: "Improper Neutralization of Special Elements used in an OS Command",
+    79: "Improper Neutralization of Input During Web Page Generation",
+    89: "Improper Neutralization of Special Elements used in an SQL Command",
+    259: "Use of Hard-coded Password",
+    285: "Improper Authorization",
+    287: "Improper Authentication",
+    307: "Improper Restriction of Excessive Authentication Attempts",
+    321: "Use of Hard-coded Cryptographic Key",
+    327: "Use of a Broken or Risky Cryptographic Algorithm",
+    328: "Use of Weak Hash",
+    384: "Session Fixation",
+    489: "Active Debug Code",
+    502: "Deserialization of Untrusted Data",
+    521: "Weak Password Requirements",
+    639: "Authorization Bypass Through User-Controlled Key",
+    798: "Use of Hard-coded Credentials",
+    862: "Missing Authorization",
+    863: "Incorrect Authorization",
+    916: "Use of Password Hash With Insufficient Computational Effort",
+    1104: "Use of Unmaintained Third Party Components",
+    1395: "Dependency on Vulnerable Third-Party Component",
+    1426: "Improper Validation of Generative AI Output",
+    1427: "Improper Neutralization of Input Used for LLM Prompting",
+}
+
+
+def test_every_weakness_number_in_the_guidance_has_been_looked_up() -> None:
+    used: dict[int, str] = {}
+    for path in sorted((REPO_ROOT / "guidance").rglob("*")):
+        if path.suffix in (".yaml", ".json", ".md"):
+            for number in re.findall(r"CWE-(\d+)", path.read_text(encoding="utf-8")):
+                used.setdefault(int(number), path.name)
+    assert used, "the guidance cites weaknesses"
+    unknown = {f"CWE-{n} in {where}" for n, where in used.items() if n not in CONFIRMED_CWE}
+    assert not unknown, f"look these up in the CWE list, then add them: {sorted(unknown)}"
+
+
+def test_the_password_example_uses_the_recommended_scrypt_cost() -> None:
+    """OWASP's password storage guidance asks for at least N=2^17, r=8, p=1 with scrypt."""
+    text = (REPO_ROOT / "guidance" / "lessons" / "authentication.yaml").read_text(encoding="utf-8")
+    costs = re.findall(r"[nN][=:] ?2 ?\*\* ?(\d+), r[=:] ?(\d+), p[=:] ?(\d+)", text)
+    assert len(costs) == 3, "two Python calls and one TypeScript setting"
+    assert all((int(n), int(r), int(p)) >= (17, 8, 1) for n, r, p in costs), costs

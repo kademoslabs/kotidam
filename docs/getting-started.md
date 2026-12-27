@@ -176,7 +176,7 @@ The same check runs in a terminal and in a build pipeline; see [Using the releas
 
 ### Help
 
-**Help** explains, offline, what stays private, how the optional AI assistant works, answers to common questions, how to take your data out or delete it, and how to use Kotidam from the keyboard. The same answers are in the [FAQ](faq.md) and the [privacy notes](privacy.md).
+**Help** explains, offline, what stays private, where Kotidam is open right now (with a button to end the other sessions), how the optional AI assistant works, answers to common questions, how to take your data out or delete it, and how to use Kotidam from the keyboard. The same answers are in the [FAQ](faq.md) and the [privacy notes](privacy.md).
 
 If you open a new browser tab, or you are signed out after 30 minutes without activity, run `kotidam open` for a new link.
 

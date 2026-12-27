@@ -33,6 +33,8 @@ class Completion:
     text: str
     model: str
     digest: str
+    # How many tokens went in and came out, when the runtime reports it.
+    tokens: tuple[int | None, int | None] = (None, None)
 
 
 class ModelAdapter(Protocol):

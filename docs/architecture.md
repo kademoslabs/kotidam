@@ -27,7 +27,7 @@ flowchart TB
         browser["Browser UI"]
         cli["Command-line tool"]
         subgraph service["Kotidam service (one process, loopback only)"]
-            api["Local web boundary<br/>Host and Origin checks, session, CSRF"]
+            api["Local web boundary<br/>Host and Origin checks, session token"]
             core["Core<br/>projects, requirements, decisions, evidence"]
             catalogue["Standards catalogue<br/>pinned and checksummed"]
             policy["Deterministic rules<br/>applicability, gates, approvals"]
@@ -68,7 +68,7 @@ The service is a **modular monolith**: one program, with internal modules that d
 |---|---|---|
 | **Secret** | Credentials found in scanned code; Kotidam's own install and session secrets | Never logged, never sent to a model, never exported. Redacted before storage where possible. Stored owner-only |
 | **Confidential** | The user's source code, architecture, findings, threat models, triage decisions | Stays on the machine. Shared between components only as far as each needs. Project-scoped |
-| **Internal** | Audit events, model-run records, diagnostics | Stays on the machine. Contains no secrets. Deleted with the project |
+| **Internal** | Audit events, model-run records | Stays on the machine. Contains no secrets. Model-run records are deleted with the project; audit events are kept until the data folder is deleted |
 | **Public** | Standards text, lessons, Kotidam's own code and fixtures | No restriction beyond licence terms |
 
 ## Privacy modes
@@ -76,13 +76,13 @@ The service is a **modular monolith**: one program, with internal modules that d
 | Mode | Status | Network |
 |---|---|---|
 | **Local runtime** | The only mode in scope until 1.0 | No outbound connection. Inbound on loopback only |
-| **Update and import** | A separate, explicit command | Outbound only to the sources the user names, over TLS with certificate checks, verified by checksum or signature |
+| **Update and import** | Not built. Installing and updating is done by the user's package tool, outside Kotidam; imports read local files only | None from Kotidam |
 | **Air-gapped** | Later; claimed only once tested on a disconnected machine | None. Content arrives as verified offline bundles |
 | **Private team server** | Not in scope before 1.0. Needs its own threat model | Trusted TLS and real authentication. Never enabled by changing the bind address |
 
 ## Trust boundaries
 
-1. **Browser ↔ service.** Any web page open in the user's browser can try to send requests to `127.0.0.1`. The service trusts a request only if the `Host` and `Origin` are its own and the session and CSRF token are valid.
+1. **Browser ↔ service.** Any web page open in the user's browser can try to send requests to `127.0.0.1`. The service trusts a request only if the `Host` and `Origin` are its own and the request carries a valid session token in a header that a browser never adds by itself ([ADR-010](adr/ADR-010-sign-in-and-sessions.md)).
 2. **Other local users and processes ↔ service and data.** The data folder is owner-only; the session secret is never placed in a URL, log or process argument.
 3. **Imported content ↔ core.** Standards packs, diagrams, scan results and repository files are untrusted input: size-limited, schema-checked and never allowed to trigger a network fetch.
 4. **Core ↔ AI model.** Everything sent to the model is minimised and redacted. Everything returned is untrusted text until it passes schema and identifier checks. The model has no tools.
@@ -106,7 +106,7 @@ The local profile has one human user. Roles still matter because they separate w
 | Capability | Browser UI | CLI | AI model | Scanner |
 |---|:---:|:---:|:---:|:---:|
 | Read project data | Yes, with session | Yes, as the OS user | Only the minimised context it is sent | Only its read-only snapshot |
-| Change project data | Yes, with session and CSRF token | Yes | No | No |
+| Change project data | Yes, with a session token and the application's own Origin | Yes | No | No |
 | Approve, suppress or accept risk | Yes (human action) | Yes (human action) | No | No |
 | Run a program | No | Only fixed, approved tools | No | No |
 | Open a network connection | No | Only the explicit update command | No | No |

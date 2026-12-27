@@ -1,5 +1,5 @@
 import { reviewPage } from "/ui/review.js";
-import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
+import { api, hasSession, signInFromLink, signOut, signOutIfIdle } from "/ui/api.js";
 import { checksPage, closeChecks } from "/ui/checks.js";
 import { closeDesign, designPage, designsPanel, leaveDesign } from "/ui/design.js";
 import { LABELS, citation, download, fail, h, show, tag } from "/ui/dom.js";
@@ -459,6 +459,7 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
+setInterval(signOutIfIdle, 30000);
 window.addEventListener("kotidam:signed-out", () => closeDesign() ||
   signedOutPage("You were signed out after a period of inactivity, or the server restarted."));
 document.getElementById("sign-out").addEventListener("click", async () => {

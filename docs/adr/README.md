@@ -36,5 +36,6 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-026](ADR-026-local-only-deployment.md) | Kotidam stays a single-person, local tool; team use and active scanning are later work | Accepted |
 | [ADR-027](ADR-027-brand-in-the-interface.md) | The interface carries the project's own mark and colours (extends ADR-021) | Accepted |
 | [ADR-028](ADR-028-distribution.md) | Distributed through the Python Package Index and as self-contained packages for three systems | Accepted |
+| [ADR-029](ADR-029-security-log-and-recorded-exceptions.md) | Security events in the audit trail, visible sessions, and exceptions written down | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

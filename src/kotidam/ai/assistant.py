@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
-from kotidam.ai.redaction import redact
+from kotidam.ai.redaction import prompt_text
 from kotidam.core import projects
 from kotidam.core.search import MAX_QUERY_CHARS, search_requirements
 from kotidam.standards import parse_requirement_id
@@ -73,7 +73,7 @@ def build_user_prompt(question: str, requirements: list[dict[str, Any]]) -> str:
     """The text sent to the model: the cleaned question and the retrieved requirements."""
     lines = ["QUESTION", question, "", "REQUIREMENTS"]
     for requirement in requirements:
-        text, _ = redact(requirement["text"])
+        text, _ = prompt_text(requirement["text"])
         lines.append(f"[{requirement['id']}] ({requirement['section_name']}) {text}")
     return "\n".join(lines)
 
@@ -116,11 +116,13 @@ def _record_run(
     started: float,
     model: str = "",
     digest: str = "",
+    tokens: tuple[int | None, int | None] = (None, None),
 ) -> None:
     status = adapter.status() if not model else None
     connection.execute(
         "INSERT INTO model_run (at, project_id, adapter, model, model_digest, prompt_version, "
-        "retrieved, outcome, reject_reason, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "retrieved, outcome, reject_reason, duration_ms, input_tokens, output_tokens) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             utc_now(),
             project_id,
@@ -132,6 +134,7 @@ def _record_run(
             outcome,
             reason,
             int((time.monotonic() - started) * 1000),
+            *tokens,
         ),
     )
 
@@ -168,7 +171,7 @@ def ask(
     if not adapter.status().enabled:
         return outcome
 
-    cleaned, redactions = redact(question)
+    cleaned, redactions = prompt_text(question)
     outcome["redactions"] = redactions
     started = time.monotonic()
     try:
@@ -193,6 +196,7 @@ def ask(
             started,
             completion.model,
             completion.digest,
+            completion.tokens,
         )
         outcome["notice"] = (
             "The AI assistant's answer could not be checked against the standards, "
@@ -210,6 +214,7 @@ def ask(
             started,
             completion.model,
             completion.digest,
+            completion.tokens,
         )
         outcome["mode"] = "ai"
         outcome["abstained"] = True
@@ -228,6 +233,7 @@ def ask(
         started,
         completion.model,
         completion.digest,
+        completion.tokens,
     )
     outcome["mode"] = "ai"
     outcome["answer"] = {

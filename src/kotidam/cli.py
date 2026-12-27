@@ -24,6 +24,7 @@ import kotidam
 from kotidam import paths, runtime
 from kotidam.core import (
     assurance,
+    audit,
     design,
     design_exchange,
     exchange,
@@ -145,6 +146,8 @@ def cmd_start(args: argparse.Namespace) -> int:
             port=args.port,
             access_log=False,
             server_header=False,
+            # Nothing sits in front of Kotidam, so "forwarded" headers are never believed.
+            proxy_headers=False,
             log_level="warning",
         )
     finally:
@@ -761,13 +764,22 @@ def cmd_ai(args: argparse.Namespace) -> int:
             status = OllamaAdapter(args.model, args.port).status()
             if not status.ready:
                 raise CliError(status.detail)
+            was_on = settings.get(connection, settings.AI_ENABLED) == "true"
+            model_before = settings.get(connection, settings.AI_MODEL) or ""
             settings.put(connection, settings.AI_MODEL, args.model)
             settings.put(connection, settings.AI_PORT, str(args.port))
             settings.put(connection, settings.AI_ENABLED, "true")
+            # Which model may speak, and when that changed, belongs in the audit trail.
+            audit.record(
+                connection, "ai.enabled", where="cli", model=args.model, port=args.port,
+                model_digest=status.digest, was_on=was_on, model_before=model_before,
+            )  # fmt: skip
             _say(f"The AI assistant is on, using the local model {args.model}.")
             _say("It explains requirements. It never decides anything for you.")
         elif args.ai_command == "disable":
+            was_on = settings.get(connection, settings.AI_ENABLED) == "true"
             settings.put(connection, settings.AI_ENABLED, "false")
+            audit.record(connection, "ai.disabled", where="cli", was_on=was_on)
             _say("The AI assistant is off.")
         else:
             _say(adapter_from_settings(connection).status().detail)

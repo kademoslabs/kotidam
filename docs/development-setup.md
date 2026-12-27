@@ -116,4 +116,4 @@ Clone into a normal Windows folder such as `C:\Users\you\src`, not into the WSL 
 
 - Tests that need Linux features are reported as skipped with the reason: the sandbox, the no-network journey, the private copy on Windows, and the browser tests unless you install them.
 - Then try it by hand: `uv run kotidam start`, open the sample project, create a design, open **Checks on your code** and import `tests/data/scans/semgrep.sarif`. The page should say that running scanners is supported on Linux only. From a second terminal run `uv run kotidam stop`, then `uv run kotidam start` again to confirm it restarts cleanly.
-- Optional, the real-browser tests: `uv run --group browser playwright install chromium` then `uv run --group browser pytest -m browser`.
+- Optional, the real-browser tests: `uv run --group browser playwright install chromium` then `uv run --group browser pytest -m browser`. They include accessibility checks with axe-core. Set `KOTIDAM_BROWSER=firefox` or `webkit` (after installing that browser the same way) to use another engine; CI runs all three.

@@ -29,12 +29,20 @@ The check fails if the standards files have changed, if a section has no decisio
 
 Scope: the local single-user profile. Status: **proposed, not yet reviewed by a second person.**
 
-| Standard | Level 2 requirements | Applicable | Not applicable | Unknown | Verified |
-|---|---:|---:|---:|---:|---:|
-| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 27 |
-| AISVS 1.01 | 167 | 83 | 77 | 7 | 5 |
+| Standard | Level 2 requirements | Applicable | Not applicable | Awaiting a reviewer's decision | Met, with evidence | Not met | Not settled |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ASVS 5.0.0 | 253 | 138 | 112 | 3 | 119 | 1 | 18 |
+| AISVS 1.01 | 167 | 77 | 86 | 4 | 31 | 28 | 18 |
 
-**Most applicable requirements are not yet verified**: 128 of 155 for ASVS and 78 of 83 for AISVS have no recorded result. That does not mean they are unmet; many are covered by controls described in the threat model. It means nobody has yet recorded evidence against the requirement's exact text, and a requirement without recorded evidence is never counted as met.
+**Every applicable requirement has now been assessed**, for version 0.8, against its exact text. Before that, 32 had a recorded result.
+
+- **Who assessed.** The project itself, with AI assistance: six separate read-only reviews of the code, then fixes, then the results recorded here. This is a self-assessment. It is not an audit, and no independent person has checked it.
+- **Not met.** The one ASVS failure is the unauthenticated link to the local AI model. The 28 AISVS failures are mostly one gap seen from several sides: any installed model is accepted, with no approved list, no digest check, no test it must pass, and no detection of injected instructions. They concern the optional AI assistant, which is off by default.
+- **Not settled.** Partly met, or met with no test or document to prove it. Each entry says what is missing.
+- **Awaiting a decision.** Judgements this project should not make for itself, such as whether one sign-in factor is acceptable for a local tool.
+- **What changed because of the assessment** is in the [changelog](../CHANGELOG.md) under 0.8.0, and the known shortfalls are listed in the [security reference](../docs/security-reference.md).
+
+A requirement without recorded evidence is never counted as met.
 
 - A result is recorded only where a named test, or a named document, demonstrably covers what the requirement says.
 - A test fails if any test named as evidence no longer exists.

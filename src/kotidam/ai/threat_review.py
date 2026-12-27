@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
 from kotidam.ai.assistant import MAX_REPLY_CHARS
-from kotidam.ai.redaction import redact
+from kotidam.ai.redaction import prompt_text
 from kotidam.core import design, threats
 from kotidam.storage.database import utc_now
 
@@ -84,7 +84,7 @@ def describe(graph: design.Graph, listed: list[dict[str, Any]]) -> str:
     """The diagram as text for the model, with likely secrets removed from names."""
 
     def clean(text: str) -> str:
-        return redact(text)[0]
+        return prompt_text(text)[0]
 
     boundaries = {b.id: clean(b.name) for b in graph.boundaries}
     lines = ["DESIGN", "Parts:"]
@@ -109,14 +109,16 @@ def describe(graph: design.Graph, listed: list[dict[str, Any]]) -> str:
 def _record(
     connection: sqlite3.Connection, project_id: str, adapter: ModelAdapter, outcome: str,
     reason: str, started: float, model: str = "", digest: str = "",
+    tokens: tuple[int | None, int | None] = (None, None),
 ) -> None:  # fmt: skip
     status = adapter.status() if not model else None
     connection.execute(
         "INSERT INTO model_run (at, project_id, adapter, model, model_digest, prompt_version, "
-        "retrieved, outcome, reject_reason, duration_ms) VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?)",
+        "retrieved, outcome, reject_reason, duration_ms, input_tokens, output_tokens) "
+        "VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)",
         (utc_now(), project_id, type(adapter).__name__,
          model or (status.model if status else ""), digest or (status.digest if status else ""),
-         PROMPT_VERSION, outcome, reason, int((time.monotonic() - started) * 1000)),
+         PROMPT_VERSION, outcome, reason, int((time.monotonic() - started) * 1000), *tokens),
     )  # fmt: skip
 
 
@@ -152,7 +154,7 @@ def suggest(
         reply = _Reply.model_validate(json.loads(completion.text))
     except (ValueError, ValidationError, RecursionError):
         _record(connection, project_id, adapter, "rejected", "reply was not in the required format",
-                started, completion.model, completion.digest)  # fmt: skip
+                started, completion.model, completion.digest, completion.tokens)  # fmt: skip
         result["notice"] = "The AI assistant's reply could not be checked, so it was discarded."
         return result
     existing = {(t["target_id"], t["title"].casefold()) for t in listed}
@@ -175,7 +177,7 @@ def suggest(
     outcome = "accepted" if result["added"] else "abstained"
     _record(connection, project_id, adapter, outcome,
             f"{result['dropped']} suggestion(s) dropped" if result["dropped"] else "", started,
-            completion.model, completion.digest)  # fmt: skip
+            completion.model, completion.digest, completion.tokens)  # fmt: skip
     if not result["added"]:
         result["notice"] = "The AI assistant had nothing to add."
     return result

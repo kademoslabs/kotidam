@@ -52,6 +52,14 @@ class SessionStore:
 
     def exchange(self, code: str) -> str | None:
         """Swap a valid one-time code for a new session token. The code then stops working."""
+        return self.exchange_explained(code)[0]
+
+    def exchange_explained(self, code: str) -> tuple[str | None, str]:
+        """As ``exchange``, plus why it was refused: for the security log, never for the caller.
+
+        The reason is one of ``no_code``, ``expired``, ``wrong_code`` or ``too_many_wrong_codes``;
+        it is empty on success.
+        """
         path = self._run_dir / BOOTSTRAP_FILE
         with self._lock:
             try:
@@ -59,18 +67,18 @@ class SessionStore:
                 expected, expires = str(record["hash"]), float(record["expires"])
                 failures = int(record["failures"])
             except (OSError, ValueError, KeyError, TypeError):
-                return None
+                return None, "no_code"
             if self._now() > expires:
                 path.unlink(missing_ok=True)
-                return None
+                return None, "expired"
             if not hmac.compare_digest(expected, _digest(code)):
                 failures += 1
                 if failures >= MAX_FAILED_EXCHANGES:
                     path.unlink(missing_ok=True)
-                else:
-                    record["failures"] = failures
-                    write_private_file(path, json.dumps(record).encode("utf-8"))
-                return None
+                    return None, "too_many_wrong_codes"
+                record["failures"] = failures
+                write_private_file(path, json.dumps(record).encode("utf-8"))
+                return None, "wrong_code"
             path.unlink(missing_ok=True)
             self._expire()
             if len(self._sessions) >= MAX_SESSIONS:
@@ -79,7 +87,7 @@ class SessionStore:
             token = secrets.token_urlsafe(32)
             moment = self._now()
             self._sessions[_digest(token)] = (moment, moment)
-            return token
+            return token, ""
 
     def check(self, token: str) -> bool:
         """True if the token belongs to a live session; also records the activity."""
@@ -92,10 +100,33 @@ class SessionStore:
             self._sessions[key] = (session[0], self._now())
             return True
 
-    def end(self, token: str) -> None:
-        """Sign out: forget the session."""
+    def end(self, token: str) -> bool:
+        """Sign out: forget the session. True if there was one."""
         with self._lock:
-            self._sessions.pop(_digest(token), None)
+            return self._sessions.pop(_digest(token), None) is not None
+
+    def listing(self, token: str) -> list[dict[str, object]]:
+        """Every live session, oldest first: when it began, when last used, and which is yours.
+
+        No token or hash is returned; a session cannot be taken over from this list.
+        """
+        mine = _digest(token)
+        with self._lock:
+            self._expire()
+            ordered = sorted(self._sessions.items(), key=lambda item: item[1])
+            return [
+                {"started": created, "last_used": used, "current": key == mine}
+                for key, (created, used) in ordered
+            ]
+
+    def end_others(self, token: str) -> int:
+        """End every session except the caller's. Returns how many were ended."""
+        mine = _digest(token)
+        with self._lock:
+            others = [key for key in self._sessions if key != mine]
+            for key in others:
+                del self._sessions[key]
+            return len(others)
 
     def _expire(self) -> None:
         moment = self._now()

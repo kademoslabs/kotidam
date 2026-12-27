@@ -39,8 +39,8 @@ A release is made by CircleCI from a tag. Nobody uploads from their own computer
 - [ ] Tag that commit and push the tag:
 
   ```bash
-  git tag -a v0.7.0 -m "Kotidam 0.7.0"
-  git push origin v0.7.0
+  git tag -a v0.8.0 -m "Kotidam 0.8.0"
+  git push origin v0.8.0
   ```
 
 - [ ] The `release` workflow runs the checks on three Python versions, builds and uses the package for each system, and assembles the release. Open the `assemble` job's artifacts and read `release.json`: right version, right commit, `"uncommitted_changes": false`, three packages listed.

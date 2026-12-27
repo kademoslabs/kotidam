@@ -1,5 +1,9 @@
 // Talking to the local server. The session token lives only in this browser tab.
 const KEY = "kotidam.session";
+// The server ends a session that has not been used for this long. The page follows suit,
+// so that project data does not stay on a screen nobody is using.
+let idleMinutes = 30;
+let lastUsed = Date.now();
 
 export function hasSession() {
   return Boolean(sessionStorage.getItem(KEY));
@@ -26,6 +30,7 @@ async function send(method, path, body, raw) {
     options.body = typeof body === "string" ? body : JSON.stringify(body);
   }
   const response = await fetch(path, options);
+  if (response.ok) lastUsed = Date.now();
   if (response.status === 401 && path !== "/api/session") {
     forgetSession();
     window.dispatchEvent(new Event("kotidam:signed-out"));
@@ -58,6 +63,15 @@ export async function signInFromLink() {
   history.replaceState(null, "", location.pathname);
   const data = await send("POST", "/api/session", { code: match[1] });
   sessionStorage.setItem(KEY, data.token);
+  if (Number.isInteger(data.idle_minutes) && data.idle_minutes > 0) idleMinutes = data.idle_minutes;
+}
+
+// Called now and then by the page: clear everything once the session must have timed out.
+export function signOutIfIdle(now = Date.now()) {
+  if (!hasSession() || now - lastUsed < idleMinutes * 60000) return false;
+  forgetSession();
+  window.dispatchEvent(new Event("kotidam:signed-out"));
+  return true;
 }
 
 export async function signOut() {

@@ -82,6 +82,16 @@ def run(home: Path) -> dict[str, Any]:
                 time.sleep(0.05)
         report["page"] = _call(port, "GET", "/")[0]
         report["without_session"] = _call(port, "GET", "/api/projects")[0]
+        # A client that claims to be behind an HTTPS proxy is not believed: nothing sits in
+        # front of Kotidam, so the redirect it sends back must still say plain http.
+        probe = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        probe.request("GET", "/ui/app.js/", headers={"X-Forwarded-Proto": "https"})
+        redirect = probe.getresponse()
+        redirect.read()
+        probe.close()
+        report["forwarded_header_ignored"] = not (redirect.getheader("location") or "").startswith(
+            "https"
+        )
         status, session = _call(port, "POST", "/api/session", {"code": code})
         report["sign_in"] = status
         token = session["token"]

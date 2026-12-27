@@ -158,7 +158,15 @@ def _older_database(path: Path) -> None:
     migrate(old)
     latest = schema_version(old)
     old.execute("DELETE FROM schema_migration WHERE version = ?", (latest,))
-    old.execute("DROP TABLE lesson_result")
+    # Undo the newest migration by hand, to stand in for a database from the version before.
+    for undo in (
+        "DROP TRIGGER audit_event_no_update",
+        "DROP TRIGGER audit_event_no_delete",
+        "DROP INDEX scan_one_running_per_project",
+        "ALTER TABLE model_run DROP COLUMN input_tokens",
+        "ALTER TABLE model_run DROP COLUMN output_tokens",
+    ):
+        old.execute(undo)
     old.execute("INSERT INTO setting VALUES ('kept', 'from before the upgrade')")
     old.close()
     path.chmod(0o600)
@@ -358,6 +366,12 @@ def test_package_metadata_is_ready_for_the_index() -> None:
         assert list(REPO.glob(pattern)), f"no file matches {pattern}"
     for minor in (12, 13, 14):
         assert f"Programming Language :: Python :: 3.{minor}" in project["classifiers"]
+    # Code that is not offered to users is not installed for them (the tutor: ADR-020).
+    wheel = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"][
+        "build"
+    ]["targets"]["wheel"]
+    assert set(wheel["exclude"]) == {"src/kotidam/ai/tutor.py", "src/kotidam/tutor_eval.py"}
+    assert all((REPO / path).is_file() for path in wheel["exclude"])
 
 
 def test_only_the_approved_release_jobs_can_see_a_secret() -> None:

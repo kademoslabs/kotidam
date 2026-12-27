@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kotidam.ai.adapter import ModelAdapter, ModelUnavailable
 from kotidam.ai.assistant import MAX_REPLY_CHARS
-from kotidam.ai.redaction import redact
+from kotidam.ai.redaction import prompt_text
 from kotidam.core import evidence, sources, triage
 from kotidam.storage.database import utc_now
 
@@ -100,7 +100,7 @@ def describe(finding: dict[str, Any], code: dict[str, Any]) -> str:
     """The finding as text for the model, with likely secrets removed."""
 
     def clean(text: str) -> str:
-        return redact(str(text))[0]
+        return prompt_text(str(text))[0]
 
     lines = [
         "FINDING",
@@ -148,14 +148,16 @@ def check_reply(raw: str, finding: dict[str, Any]) -> tuple[_Reply | None, str]:
 def _record(
     connection: sqlite3.Connection, project_id: str, adapter: ModelAdapter, outcome: str,
     reason: str, started: float, model: str = "", digest: str = "",
+    tokens: tuple[int | None, int | None] = (None, None),
 ) -> None:  # fmt: skip
     status = adapter.status() if not model else None
     connection.execute(
         "INSERT INTO model_run (at, project_id, adapter, model, model_digest, prompt_version, "
-        "retrieved, outcome, reject_reason, duration_ms) VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?)",
+        "retrieved, outcome, reject_reason, duration_ms, input_tokens, output_tokens) "
+        "VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)",
         (utc_now(), project_id, type(adapter).__name__,
          model or (status.model if status else ""), digest or (status.digest if status else ""),
-         PROMPT_VERSION, outcome, reason, int((time.monotonic() - started) * 1000)),
+         PROMPT_VERSION, outcome, reason, int((time.monotonic() - started) * 1000), *tokens),
     )  # fmt: skip
 
 
@@ -182,14 +184,14 @@ def explain(
     reply, reason = check_reply(completion.text, finding)
     if reply is None:
         _record(connection, project_id, adapter, "rejected", reason, started,
-                completion.model, completion.digest)  # fmt: skip
+                completion.model, completion.digest, completion.tokens)  # fmt: skip
         result["notice"] = "The AI assistant's reply could not be accepted, so it was discarded."
         return result
     summary = reply.summary.strip()
     checks = [check.strip() for check in reply.checks if check.strip()]
     if not summary:
         _record(connection, project_id, adapter, "abstained", "", started,
-                completion.model, completion.digest)  # fmt: skip
+                completion.model, completion.digest, completion.tokens)  # fmt: skip
         result["notice"] = "The AI assistant had nothing to add."
         return result
     connection.execute(
@@ -198,7 +200,7 @@ def explain(
          PROMPT_VERSION, utc_now()),
     )  # fmt: skip
     _record(connection, project_id, adapter, "accepted", "", started,
-            completion.model, completion.digest)  # fmt: skip
+            completion.model, completion.digest, completion.tokens)  # fmt: skip
     result["explanation"] = {"summary": summary, "checks": checks, "model": completion.model,
                              "prompt_version": PROMPT_VERSION}  # fmt: skip
     return result

@@ -2,7 +2,7 @@
 
 This page lists what Kotidam can do, where each capability has been tested, and its limits. It is updated with every release. Where something is untested, it says so.
 
-Version described: **0.7.0**, 27 December 2026.
+Version described: **0.8.0**, 27 December 2026.
 
 ## Systems
 
@@ -14,7 +14,7 @@ Version described: **0.7.0**, 27 December 2026.
 | macOS on Intel, Linux on ARM | Untested. No self-contained package; `pip` should work |
 | Anything else | Untested |
 
-Browsers: automated tests drive Chromium. Firefox and Safari are untested. No screen reader has been used.
+Browsers: automated tests drive Chromium, Firefox and WebKit (the engine of Safari) on Linux, and run axe-core's WCAG 2.2 A and AA rules on every page in both themes. Safari itself, and browsers on macOS and Windows, are untested. The real Dark Reader extension was checked once by hand in Chromium and left the pages alone. No screen reader has been used.
 
 ## Capabilities
 

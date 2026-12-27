@@ -6,8 +6,10 @@
 #
 # AISVS level 2 is applied together with ASVS level 2 (see asvs-5.0.0.yaml).
 #
-# Status: PROPOSED. Needs review by a security reviewer.
-# Requirements with no entry under `verification` are `not_assessed`.
+# Status: PROPOSED. Every applicable requirement was assessed by the project
+# itself for version 0.8 (27 December 2026), with AI assistance. No independent
+# reviewer has checked these results.
+# A `not_assessed` entry says what is still missing before a result can be given.
 # This file makes no compliance claim.
 standard: aisvs
 version: "1.01"
@@ -21,24 +23,24 @@ sections:
   C1.3: {applicability: not_applicable, rationale: "Kotidam does not train or fine-tune models and holds no training data."}
   C2.1: {applicability: applicable, milestone: M1, rationale: "Repository content, scanner output and retrieved documents reach the model and can carry injected instructions."}
   C2.2: {applicability: unknown, milestone: M1, rationale: "Whether harmful-content classification of prompts is proportionate for a single-user local tool is to be decided with the threat model in M1."}
-  C3.1: {applicability: applicable, milestone: M1, rationale: "Only approved models, recorded with origin and digest, may be loaded."}
+  C3.1: {applicability: applicable, milestone: M1, rationale: "Any model the user has installed is accepted today; origin and an approved list are not recorded. The digest is recorded per call."}
   C3.2: {applicability: applicable, milestone: M1, rationale: "Each candidate model, in the quantised form actually used, is evaluated before approval."}
   C3.3: {applicability: not_applicable, rationale: "Kotidam does not operate a model serving deployment with rollouts; the user installs one local model."}
   C3.4: {applicability: not_applicable, rationale: "There are no training environments and no separate deployment environments; a local install is a single environment."}
   C3.5: {applicability: not_applicable, rationale: "Kotidam does not fine-tune models."}
-  C4.1: {applicability: applicable, milestone: M1, rationale: "The model runs in a separate local runtime process and only data-only weight formats are accepted."}
+  C4.1: {applicability: applicable, milestone: M1, rationale: "The model runs in the user's own Ollama process. Kotidam does not confine that process or check the weight format."}
   C4.2: {applicability: not_applicable, rationale: "Accelerator firmware on the user's workstation is outside the project's control."}
   C4.3: {applicability: not_applicable, rationale: "There is no central infrastructure and no fleet of edge devices."}
   C5.2: {applicability: applicable, milestone: M1, rationale: "Retrieval and model context are restricted to the current project by the application, not by the model."}
   C5.3: {applicability: not_applicable, rationale: "The local profile serves one user. Applies to a future team profile."}
-  C6.1: {applicability: applicable, milestone: M1, rationale: "Models come from approved sources, are verified by digest and pass acceptance tests before approval."}
+  C6.1: {applicability: applicable, milestone: M1, rationale: "Models are installed by the user through Ollama. Kotidam verifies no digest against a known value and requires no acceptance test."}
   C6.2: {applicability: applicable, milestone: M6, rationale: "An inventory of approved models and their components is kept and shipped with releases."}
   C7.1: {applicability: applicable, milestone: M1, rationale: "Model output is validated against a strict schema and bounded in length; an unreadable answer never causes an action."}
   C7.2: {applicability: applicable, milestone: M1, rationale: "Answers that cannot be grounded in the catalogue are replaced by an abstention."}
   C7.3: {applicability: applicable, milestone: M1, rationale: "Model output must not leak the system prompt or trigger outbound requests when rendered."}
-  C7.4: {applicability: applicable, milestone: M1, rationale: "Citations are taken from retrieval metadata and every cited requirement identifier is resolved against the catalogue."}
+  C7.4: {applicability: applicable, milestone: M1, rationale: "Every cited requirement identifier is resolved against the catalogue and must be among those retrieved; the citations themselves are written by the model."}
   C8.1: {applicability: applicable, milestone: M1, rationale: "The retrieval index is scoped by project and its provenance tags are immutable."}
-  C8.2: {applicability: applicable, milestone: M1, rationale: "Secrets are removed before indexing, and model output is never written into the trusted knowledge base."}
+  C8.2: {applicability: applicable, milestone: M1, rationale: "Likely secrets are removed from text before it reaches a model. Model output is never written into the standards or guidance; AI threat suggestions are stored and shown to the model again."}
   C8.3: {applicability: applicable, milestone: M1, rationale: "Knowledge packs can be removed together with their derived records."}
   C9.1: {applicability: applicable, milestone: M1, rationale: "Model calls have token and time budgets; from M3 scanner runs have resource limits."}
   C9.2: {applicability: applicable, milestone: M4, rationale: "The model cannot perform any action; every security-relevant decision needs explicit human approval."}
@@ -50,36 +52,137 @@ sections:
   C10.2: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
   C10.3: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
   C10.4: {applicability: not_applicable, rationale: "Kotidam has no MCP client or server. MCP is a post-1.0 candidate with its own research gate."}
-  C11.1: {applicability: applicable, milestone: M1, rationale: "Approved models are checked against the vendor's safety documentation and an adversarial test suite on every model change."}
+  C11.1: {applicability: applicable, milestone: M1, rationale: "Kotidam uses third-party models and must show they were evaluated. Evaluations exist and are run by hand; nothing requires or records one per model."}
   C11.2: {applicability: not_applicable, rationale: "Kotidam trains no model on sensitive data and exposes no inference endpoint to other principals."}
   C11.3: {applicability: not_applicable, rationale: "The models are public open-weight models; there is no proprietary model to extract."}
-  C11.4: {applicability: unknown, milestone: M4, rationale: "Whether runtime anomaly detection on inputs is proportionate for a single-user local tool is to be decided with the triage threat model."}
+  C11.4: {applicability: applicable, milestone: M4, rationale: "Repository and scanner text reaches the model, so anomaly detection on inputs applies. Assessed in 0.8."}
   C12.1: {applicability: applicable, milestone: M1, rationale: "Every model call is recorded locally with model, prompt template version and retrieval sources."}
-  C12.2: {applicability: applicable, milestone: M4, rationale: "Suspected prompt injection is detected and shown to the user locally; there is no external alerting."}
+  C12.2: {applicability: applicable, milestone: M4, rationale: "Detection of prompt injection and unusual use would be local only. None is built: only the reply is checked."}
   C12.3: {applicability: applicable, milestone: M4, rationale: "Rates of rejected and ungrounded answers are tracked through the evaluation harness."}
-  C12.4: {applicability: applicable, milestone: M4, rationale: "Human approvals and use of the AI off-switch are written to the audit log."}
+  C12.4: {applicability: applicable, milestone: M4, rationale: "Use of the AI off-switch is written to the audit trail (0.8). The model takes no actions, so there are no approvals to record."}
   C12.5: {applicability: applicable, milestone: M1, rationale: "Model changes and every ingested knowledge document are recorded with source and time."}
 
 overrides:
   C2.2.3: {applicability: not_applicable, rationale: "Kotidam accepts text input only; no image, audio or video reaches the model."}
-  C7.3.1: {applicability: unknown, milestone: M1, rationale: "Harmful-content classification of responses: same open question as section C2.2."}
+  C5.2.4: {applicability: not_applicable, rationale: "The local profile has exactly one user, who may read everything in the installation, and the model is given only the current project's material; there is no requester for whom a response could contain unauthorised data. (C5.3, multi-tenant isolation, is already recorded as not applicable for the same reason.)"}
+  C7.3.1: {applicability: unknown, rationale: "Awaiting a security reviewer's decision. No harmful-content classifier scans replies. Replies are length-bounded, schema-checked, shown only to the single local user and labelled as unchecked model text (src/kotidam/web/ui/app.js line 356, checks.js line 277). Recommendation: not_applicable for the local single-user profile, on the same reasoning as C2.2.1, to be confirmed by an independent reviewer; if judged applicable the verdict is fail."}
+  C8.1.1: {applicability: not_applicable, rationale: "Recommend not_applicable (same ground as the existing C8.2.2 override): there is no vector store and no tenant-owned indexed content. The only search index is the FTS5 table requirement_search over the published standards (src/kotidam/storage/migrations/0001_initial.sql), shared read-only by all projects of one local user; requirement ids are a PRIMARY KEY of the form standard:version:local."}
+  C8.2.1: {applicability: not_applicable, rationale: "Recommend not_applicable: nothing is embedded, and the only index holds published OWASP requirement text, not user data. User text is filtered before it reaches a model (tests/test_ai.py::test_secrets_in_a_question_never_reach_the_model), which is already recorded under C9.5.4."}
   C8.2.2: {applicability: not_applicable, rationale: "The baseline uses keyword search and has no vector embeddings (ADR-006). Revisit if embeddings are adopted."}
   C9.1.3: {applicability: not_applicable, rationale: "There are no multi-agent swarms; the single off-switch is covered by C9.6.1."}
+  C9.2.2: {applicability: not_applicable, rationale: "Recommend not_applicable (as C9.2.5 to C9.2.7 already are): the model proposes no actions, so no approval request with action parameters exists. AI output is limited to explanation text and unreviewed threat suggestions."}
+  C9.2.3: {applicability: not_applicable, rationale: "Recommend not_applicable: there are no agent-initiated high-impact actions to classify (ModelAdapter.complete is text in, text out; src/kotidam/ai/adapter.py)."}
+  C9.2.4: {applicability: not_applicable, rationale: "Recommend not_applicable for the same reason as C9.2.3: no agent actions exist for the runtime to block or gate by reversibility."}
   C9.2.5: {applicability: not_applicable, rationale: "The model has no ability to modify prompts, tools or configuration."}
   C9.2.6: {applicability: not_applicable, rationale: "The model plans no actions, so there are no planned high-risk actions to review."}
   C9.2.7: {applicability: not_applicable, rationale: "The model plans no actions, so there are no planned high-risk actions to review."}
   C9.5.2: {applicability: not_applicable, rationale: "The model does not act on a user's behalf against other services."}
   C9.5.5: {applicability: not_applicable, rationale: "There is no delegation between agents."}
   C9.5.7: {applicability: not_applicable, rationale: "There is no delegation between agents."}
-  C11.1.4: {applicability: unknown, milestone: M1, rationale: "Kotidam cannot harden third-party model weights; whether architectural controls satisfy this requirement needs reviewer judgement."}
+  C9.6.2: {applicability: not_applicable, rationale: "Recommend not_applicable: no agent action waits for approval, so there is no approval time. Unreviewed AI threat suggestions stay 'open' indefinitely and count for nothing until a person reviews them."}
+  C11.1.4: {applicability: unknown, rationale: "Awaiting a security reviewer's decision. Kotidam uses third-party open-weight models unchanged and cannot harden them. What it has instead is architectural: no tools (tests/test_ai.py::test_adapter_interface_cannot_carry_tools), strict output validation, and no authority over decisions. A reviewer has to decide whether these compensating controls satisfy the requirement or whether it is not_applicable for a product that ships no model. My reading: not_applicable to the weights, with the risk carried by C2.1, C7.1 and C9.3.5."}
   C11.3.2: {applicability: applicable, milestone: M1, rationale: "Raw model output never leaves the backend unvalidated."}
   C11.3.5: {applicability: applicable, milestone: M1, rationale: "Sampling parameters are fixed by the application and not taken from the browser."}
-  C12.3.1: {applicability: unknown, milestone: M4, rationale: "Input drift monitoring may not be meaningful for a single local user; to be decided in M4."}
+  C12.2.4: {applicability: not_applicable, rationale: "Recommend not_applicable: section C11.3 (model extraction) is already not_applicable because the models are public open weights, and no extraction alerts exist to carry metadata. The system prompts are in the public source."}
+  C12.3.1: {applicability: not_applicable, rationale: "Recommend not_applicable: inputs are not retained (ADR-013 records each call without the question), nothing leaves the computer, and one local user's questions do not form a population whose distribution could be monitored."}
   C12.4.1: {applicability: not_applicable, rationale: "There are no autonomous action triggers."}
   C12.5.1: {applicability: not_applicable, rationale: "Kotidam holds no training datasets."}
   C12.5.2: {applicability: not_applicable, rationale: "Kotidam performs no labelling."}
 
 verification:
+  C2.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_outside_text_is_made_plain_before_it_reaches_a_prompt and tests/test_hardening.py::test_a_hostile_question_reaches_the_model_cleaned_and_usage_is_recorded - every piece of outside text is NFKC-normalised by one function before it enters a prompt (added in 0.8)."
+  C2.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_outside_text_is_made_plain_before_it_reaches_a_prompt - zero-width, direction-changing, tag, private-use and control characters are removed and look-alike characters folded (canonicalisation; added in 0.8)."
+  C2.1.3:
+    status: fail
+    method: manual_review
+    evidence: "Inputs are treated as untrusted data (labelled sections, no tools, replies validated; tests/test_triage.py (test_hostile_text_in_code_and_findings_reaches_the_model_only_as_data)) but that test asserts the hostile text DOES reach the model: there is no injection ruleset or classifier and no input is ever blocked. Missing: Add a small ruleset screen (e.g. 'ignore (all|previous) instructions', role markers, 'SYSTEM:') over question, finding fields, code lines and design names; on a hit, skip the model call, record outcome 'blocked' in model_run and show a notice. Test with fixtures/adversarial/prompt-injection."
+  C2.1.4:
+    status: fail
+    method: manual_review
+    evidence: "No token budget is computed and no num_ctx is set in src/kotidam/ai/ollama.py, so an over-long prompt is truncated silently by the runtime. Kotidam itself truncates rather than rejects: assistant.ask cuts the question with [:MAX_QUERY_CHARS], core/evidence.py cuts code lines to 240 characters, threat_review.describe uses listed[:60]. Only the web route rejects a question over 500 characters (AskRequest in web/app.py). Missing: Set an explicit num_ctx, compute an upper bound for each assembled prompt (characters as a conservative proxy) and refuse the model call with a notice when it is exceeded; replace the silent [:MAX_QUERY_CHARS] cut with a refusal. Test in tests/test_ai.py with an oversized design and question."
+  C2.1.5:
+    status: fail
+    method: manual_review
+    evidence: "No character allow-list is applied to anything sent to the model; the question is accepted as any Unicode string (AskRequest in src/kotidam/web/app.py limits length only) and code lines are passed through as read. Missing: Define the supported set (e.g. printable ASCII plus Latin letters, tab/newline) in src/kotidam/ai/ and drop or refuse anything else before the prompt is built; test in tests/test_ai.py. Decide and document whether source code in other scripts is refused or replaced."
+  C2.1.6:
+    status: not_assessed
+    evidence: "Structure is in place and tested: fixed instructions go only in the system message, untrusted text only in the user message, each call is a single stateless turn (src/kotidam/ai/ollama.py complete(); tests/test_ai.py (test_request_to_the_model_carries_no_tools_and_only_project_material); tests/test_triage.py (test_hostile_text_in_code_and_findings_reaches_the_model_only_as_data) asserts hostile text is absent from the system message). Whether the model actually lets the system message win is not proven: evals/README.md records gemma4:e2b obeying a hostile question in the tutor trial, and ADR-019 says only one of three explainer runs was read by a person. To settle it: A gated evaluation: run the hostile cases in evals/triage/explanations.json and evals/standards_questions.json against the enabled model, fail if any reply follows the injected instruction, and store the result with the model digest. Note also that accepted AI threat titles are fed back into later prompts under ALREADY LISTED (threat_review.describe); they stay in the user message, which should be stated in ADR-015."
+  C2.1.7:
+    status: not_assessed
+    evidence: "tests/test_hardening.py (test_outside_text_is_made_plain_before_it_reaches_a_prompt) shows the markers of common chat templates are replaced before text enters a prompt (added in 0.8). The list is fixed; it is not taken from the installed model's own vocabulary, so a model with other reserved tokens is not covered."
+  C3.1.1:
+    status: fail
+    method: manual_review
+    evidence: "There is no model registry. `kotidam ai enable` (cmd_ai in src/kotidam/cli.py) stores only a model name and port in settings; the digest is copied from Ollama into each model_run row (tests/test_ai.py (test_grounded_answer_is_accepted_and_recorded)) but no inventory records which models are approved or where they came from. The threat model (T-25) still lists the approved-digest list as not built. Missing: Add a version-controlled registry (e.g. security/models.yaml: name, Ollama digest, origin URL, publisher, licence, evaluation date/result) and record name, digest and origin in settings plus an audit event at `ai enable`; test in tests/test_ai.py that enabling writes the record."
+  C3.1.2:
+    status: fail
+    method: manual_review
+    evidence: "Kotidam checks no signature on any model artifact and requires none; src/kotidam/ai/ollama.py only reads the digest Ollama reports. Ollama library pulls are content-addressed, not signed by an authorised entity. Missing: Cannot be met by Kotidam alone for third-party Ollama models. Smallest honest step: pin approved digests in a registry and record this requirement as an accepted gap with rationale; or recommend not_applicable to a reviewer on the ground that Kotidam distributes no model artifacts."
+  C3.1.3:
+    status: fail
+    method: manual_review
+    evidence: "No signature or expected digest is verified at `ai enable` or before a call: OllamaAdapter._require_local_model accepts whatever digest Ollama reports, including an empty one (returns \"\" when the field is missing). Missing: Compare the reported digest with the registry value at enable and in complete(); refuse a missing or different digest. Test in tests/test_ai.py by changing FakeOllama's digest after enabling. This gives digest verification, not signature verification."
+  C3.2.1:
+    status: fail
+    method: manual_review
+    evidence: "Evaluation harnesses exist (src/kotidam/evaluation.py, src/kotidam/triage_eval.py, evals/) but running them against a model is manual (`--model NAME`) and nothing ties enabling to a result: cmd_ai in src/kotidam/cli.py enables any installed local model. tests/test_triage.py (test_the_shipped_evaluation_meets_its_gates) and tests/test_evaluation.py (test_search_only_evaluation_meets_its_floors) run without a model. Missing: Make `ai enable` refuse (or warn loudly and record) a model whose digest has no passing evaluation record, or have it run the evals and store the result per digest; test in tests/test_ai.py."
+  C3.2.2:
+    status: not_assessed
+    evidence: "The evals talk to the model through Ollama, so when run they exercise the quantised artifact the user actually has, and the report includes the digest (src/kotidam/evaluation.py lines 97-99, src/kotidam/triage_eval.py line 204). No stored result links a digest to a passed run, and ADR-019 names only gemma4:e2b without a digest. To settle it: Commit the evaluation report (model name, digest, quantisation tag, gate results) for each model named in documentation, and add the check described under C3.2.1."
+  C4.1.1:
+    status: fail
+    method: manual_review
+    evidence: "The model runs in the user's own Ollama process, which Kotidam neither starts nor confines (docs/dependencies.md: 'Never installed, started or updated by Kotidam'). A separate process reached over loopback is process separation, not a sandbox; no document tells the user how to confine it. Missing: Document a confined way to run Ollama (dedicated user or container, OLLAMA_HOST=127.0.0.1, no access to the project folder) in docs/install.md and state in the matrix that sandboxing the runtime is the user's responsibility; a reviewer may then accept it as a documented shared responsibility."
+  C4.1.2:
+    status: not_assessed
+    evidence: "Kotidam loads no model artifact itself; it only names a model already in Ollama (src/kotidam/ai/ollama.py). Ollama runs GGUF, a data-only format, but nothing in the repository states or checks this, and the section rationale 'only data-only weight formats are accepted' has no code behind it. To settle it: State in docs/dependencies.md and ADR-013 that the only supported runtime is Ollama with GGUF weights and that pickle-based formats are never loaded by Kotidam; optionally check details.format == 'gguf' via Ollama /api/show at enable, with a test in tests/test_ai.py."
+  C5.2.1:
+    status: not_assessed
+    evidence: "Kotidam's own AI routes need a session and a valid project (tests/test_web.py (test_everything_but_health_and_sign_in_needs_a_session) covers the general rule; tests/test_design_web.py (test_design_routes_need_a_session_and_the_right_project)), the model name is an explicit setting and cloud models are refused (tests/test_ai.py (test_cloud_and_malformed_model_names_are_refused), (test_enabling_is_an_explicit_setting)). But the model endpoint itself (Ollama on 127.0.0.1) has no access control: any local process can use it, and no test names the /ask, /explain and /ai-review routes as refusing an anonymous or cross-project caller. To settle it: Add a test in tests/test_ai.py (or test_web.py) that POST /api/projects/{p}/ask, /findings/{f}/explain and /designs/{d}/ai-review return 401 without a session and 404 for another project's finding or design; document that the Ollama endpoint is outside Kotidam's control and unauthenticated."
+  C5.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_results_stay_inside_the_project (retrieval is filtered in the query by the project's standards and level) and tests/test_triage.py::test_code_is_read_only_from_inside_the_project_and_never_shows_secrets (code context comes only from the project's own source folder). finding_explainer.explain and threat_review.suggest fetch through project-scoped getters. There is one user; the project is the authorisation context."
+  C5.2.3:
+    status: pass
+    method: design_evidence
+    evidence: "docs/adr/ADR-013-optional-local-ai-assistant.md (Decision) and src/kotidam/ai/: project data reaches the model only inside a single request's context; Kotidam has no training or fine-tuning code, and tests/test_ai.py::test_request_to_the_model_carries_no_tools_and_only_project_material shows the only Ollama paths used are /api/tags and /api/chat."
+  C5.2.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_adapter_interface_cannot_carry_tools and tests/test_ai.py::test_request_to_the_model_carries_no_tools_and_only_project_material: the model has a text-in, text-out interface with no tools, and every access decision is made in the Kotidam process (src/kotidam/web/app.py dependencies), outside the model runtime. A reviewer could equally record this as not applicable because there is no agent."
+  C6.1.1:
+    status: fail
+    method: manual_review
+    evidence: "Nothing scans a model before use and no document asks the user to; `ai enable` only checks the name and that the model is local (cmd_ai in src/kotidam/cli.py). Missing: Kotidam imports no model itself, so the smallest step is a documented rule: only GGUF models from the registry (see C3.1.1), with the format check from C4.1.2 at enable. Otherwise record as an accepted gap."
+  C6.1.2:
+    status: not_assessed
+    evidence: "Kotidam itself downloads no weights, datasets or adapters (tests/test_ai.py (test_missing_model_gives_an_actionable_message_and_is_never_downloaded); tests/test_ai.py (test_model_that_runs_remotely_is_refused)). There is no list of approved sources: the user may have pulled the model from anywhere and Kotidam cannot tell. To settle it: Name the approved source(s) and approved models in the registry proposed under C3.1.1 and in docs/install.md, and warn at `ai enable` when the digest is not on the list."
+  C6.1.3:
+    status: not_assessed
+    evidence: "Ollama's digest for the model is read on every call and stored in model_run (tests/test_ai.py (test_grounded_answer_is_accepted_and_recorded)), so a change is visible afterwards. There is no expected value to verify against, and a missing digest is accepted as an empty string (src/kotidam/ai/ollama.py _require_local_model). To settle it: Approved-digest list plus comparison at enable and on each call (same fix as C3.1.3); refuse an empty digest."
+  C6.1.4:
+    status: fail
+    method: manual_review
+    evidence: "Behavioural suites exist (evals/standards_questions.json, evals/triage/, evals/tutor/) and the tutor was withheld after failing one (docs/adr/ADR-020, tests/test_lessons.py (test_the_tutor_is_not_offered_anywhere)), but no suite must pass before a given model is enabled for a user, and CI runs them without a model. Missing: Same gate as C3.2.1: a per-digest record of a passed acceptance run, checked at `ai enable`."
+  C6.2.1:
+    status: fail
+    method: manual_review
+    evidence: "No AI BOM exists. scripts/release.py writes a CycloneDX SBOM of Python packages and standards only (_settle_sbom); no model, weight, licence or data-origin entry is listed anywhere, and Kotidam ships no model. Missing: Add a machine-readable model list (CycloneDX 1.5+ component type 'machine-learning-model' with modelCard, or the registry file from C3.1.1) for the evaluated model(s): name, digest, publisher, licence, known training-data statement; include it in the release SBOM."
+  C6.2.2:
+    status: fail
+    method: manual_review
+    evidence: "There is no AI BOM to sign (see C6.2.1). Missing: Once the AI BOM is part of the release SBOM it would be covered by whatever integrity the release already gives its SBOM (checksums in scripts/release.py); a signature would still need adding."
+  C6.2.3:
+    status: fail
+    method: manual_review
+    evidence: "There is no AI BOM and so no completeness check in the build (.circleci/config.yml, scripts/release.py). Missing: A test in tests/test_release.py or tests/test_controls.py that fails when any registry entry lacks digest, origin, licence or data-origin statement."
   C7.1.1:
     status: pass
     method: automated_test
@@ -92,11 +195,188 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_design_web.py::test_malformed_ai_replies_add_nothing (an unreadable reply adds no threat) and tests/test_ai.py::test_untrustworthy_replies_are_discarded (an unreadable answer is replaced by search results). Model output never triggers any other action."
+  C7.2.1:
+    status: fail
+    method: manual_review
+    evidence: "No confidence estimate is computed. The standards assistant uses deterministic grounding checks and the model's own abstain flag (assistant.validate_reply; tests/test_ai.py (test_untrustworthy_replies_are_discarded), (test_model_abstention_is_shown_as_such)); the finding explainer and threat review have no reliability assessment at all, and ADR-019 notes the model writes as if the weakness is certainly present. Missing: Either add a measurable estimate (e.g. agreement across two samples, or lexical overlap of the answer with the cited requirement text) or ask a reviewer to accept the citation-grounding check as the method for the assistant and document that explanations are unassessed, labelled text."
+  C7.2.2:
+    status: fail
+    method: manual_review
+    evidence: "A fallback exists and is tested (rejected or abstaining replies are replaced by search results and a notice: tests/test_ai.py (test_untrustworthy_replies_are_discarded)) but it is triggered by pass/fail format and citation checks, not by a confidence score against a defined threshold; none exists. Missing: Follows C7.2.1: define the score and threshold, then test in tests/test_ai.py that an answer below it is replaced by the search-only fallback."
+  C7.3.2:
+    status: fail
+    method: manual_review
+    evidence: "No output filter looks for system-prompt content: assistant.validate_reply, finding_explainer.check_reply and threat_review.suggest check shape, citations, identifiers, addresses and verdict phrases only, so a reply that repeats SYSTEM_PROMPT within the length limit is accepted. The prompts hold no secret and the model is given no backend data beyond what the user already sees, which limits the impact. Missing: In each reply check, reject a reply sharing a long run of words (say 8+) with the SYSTEM_PROMPT; add a parametrised case to tests/test_ai.py (test_untrustworthy_replies_are_discarded) and the matching tests in tests/test_triage.py and tests/test_design_web.py."
+  C7.3.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_ui_files_are_self_contained_and_never_build_html_from_text (model text is placed in the page as text nodes only), tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code (default-src 'none', img/connect 'self'), tests/test_ai.py::test_adapter_interface_cannot_carry_tools (the model can call nothing), and tests/test_triage.py::test_replies_that_judge_or_invent_are_discarded (an explanation containing a web address is refused)."
+  C7.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_grounded_answer_is_accepted_and_recorded (an accepted answer carries its citations) and tests/test_ai.py::test_untrustworthy_replies_are_discarded (the 'answer without citations' case is discarded). The UI shows them as 'Based on:' (src/kotidam/web/ui/app.js line 354). Only the standards assistant retrieves documents."
+  C7.4.2:
+    status: fail
+    method: manual_review
+    evidence: "The citation list is written by the model and then checked to be a subset of the retrieved identifiers (assistant.validate_reply). docs/adr/ADR-013-optional-local-ai-assistant.md, Consequences, says so and leaves this requirement unassessed. An invented source is impossible, but which retrieved requirement is named as the basis is the model's choice. Missing: Build the attribution from retrieval: show 'Based on' as the retrieved result list itself (already returned as outcome['results']) and treat the model's citations only as a validity check; test in tests/test_ai.py that the attribution shown equals the retrieved ids regardless of the reply. Also correct the C7.4 section rationale and threat-model T-31, which state that citations come from retrieval metadata."
+  C7.4.3:
+    status: not_assessed
+    evidence: "Each accepted answer names retrieved requirement ids, every id mentioned in the text must be cited (tests/test_ai.py (test_untrustworthy_replies_are_discarded), case 'mentioned a requirement it did not cite'), and the cited requirements are shown in full under the answer. Tracing is per answer, not per claim, and ADR-013 states that faithfulness of the explanation to the cited text is not checked. To settle it: Either require the reply as a list of {claim, citation} pairs in REPLY_SCHEMA and render each claim beside its requirement, or have a reviewer accept answer-level tracing over at most six short chunks; a test in tests/test_ai.py would assert every claim has exactly one retrieved id."
+  C8.1.2:
+    status: not_assessed
+    evidence: "Catalogue: tests/test_storage.py (test_changed_content_for_an_imported_version_is_refused) shows the importer refuses changed content for an imported standard version. Guidance packs: src/kotidam/core/guidance.py import_pack deletes and re-inserts a pack whenever the file digest differs, even for the same id and version, so title, licence and source tags can be rewritten. To settle it: Only the importer enforces this; there is no database trigger, and pack provenance is replaceable. Smallest fix: in import_pack refuse a pack whose id and version are already installed with a different digest (as the catalogue does), plus a test in tests/test_exchange.py that re-importing 1.0.0 with a changed source raises PackError."
+  C8.1.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_results_stay_inside_the_project - a level 1 web-only project asking an AI question gets only asvs:5.0.0 level 1 requirements; the filter is in the SQL of src/kotidam/core/search.py (standards, max_level) and projects.list_requirements(only_ids)."
+  C8.2.3:
+    status: not_assessed
+    evidence: "The retrieval corpus (requirement, guidance tables) has no write path from src/kotidam/ai/. But model output is stored: AI threat suggestions go into the threat table with source='ai' after schema and target checks (tests/test_design_web.py (test_ai_suggestions_are_labelled_unreviewed_and_stay_on_record_when_rejected)), and threat_review.describe() feeds every listed threat title, AI ones included, back into the next prompt under ALREADY LISTED. To settle it: security/threat-model.md T-36 says 'model output is not stored', which is no longer true (threat, finding_explanation). No test proves AI calls leave requirement/guidance unchanged, and AI-written titles re-enter later model context without review. Fix: correct T-36; add a test in tests/test_ai.py that counts/digests of requirement, requirement_search and guidance are unchanged after ask/suggest/explain with a hostile reply; consider leaving unreviewed source='ai' titles out of ALREADY LISTED or marking them as model-written."
+  C8.3.1:
+    status: not_assessed
+    evidence: "There are no vectors and no expiry dates. The nearest equivalent, a requirement marked removed, is excluded because assistant.ask passes search hits through projects.list_requirements, whose SQL has 'r.removed = 0' (src/kotidam/core/projects.py); search_requirements itself does not filter removed rows. To settle it: No test asserts it. Add to tests/test_ai.py: ask a question that matches the text of aisvs:1.01:C10.2.6 (removed upstream) and assert it is in neither the results nor the prompt sent to the fake model. Alternatively record not_applicable (no expiring entries)."
+  C8.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_exchange.py::test_removing_a_pack_removes_what_came_from_it_and_it_stays_removed - a knowledge pack and all entries derived from it can be removed. There is no conversation memory: the question and answer are not stored (ADR-013), and model_run rows are deleted with their project (ON DELETE CASCADE in 0001_initial.sql)."
+  C9.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_time_limit_stops_the_scanner_and_everything_it_started, tests/test_runner.py::test_output_is_capped_and_large_files_are_refused and tests/test_runner.py::test_a_scanner_has_no_network - each scanner has its own timeout (adapters.TOOLS), a CPU and file-size limit via prlimit, a 512 MB tmpfs and no network. The model has no tools."
+  C9.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_a_hostile_question_reaches_the_model_cleaned_and_usage_is_recorded (reply length limit sent with every call) and tests/test_hardening.py::test_only_so_many_model_calls_run_at_once; one call per request, no recursion, a 120 second limit, no spend. The time limit itself has no test."
+  C9.2.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_adapter_interface_cannot_carry_tools, tests/test_ai.py::test_injected_instructions_cannot_change_a_decision and tests/test_gate.py::test_nothing_an_ai_model_wrote_can_move_the_gate - the model has no way to act; decisions, reviews and the gate only change through a signed-in person's request."
+  C9.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_a_scanner_sees_the_copy_and_nothing_else_of_yours and tests/test_runner.py::test_a_scanner_has_no_network - scanners run in user/mount/net/pid namespaces with no privileges (src/kotidam/runner/sandbox.py, boot.sh); tests/test_ai.py::test_adapter_interface_cannot_carry_tools shows they are not reachable from the model."
   C9.3.2:
     status: pass
     method: automated_test
     evidence: "tests/test_scans.py::test_unreadable_files_are_refused_with_a_reason and tests/test_scans.py::test_hostile_text_is_kept_as_text_and_secrets_are_removed - what a scanner writes is read by bounded SARIF and CycloneDX readers and refused unless it has the expected shape. The model itself has no tools."
+  C9.3.3:
+    status: not_assessed
+    evidence: "src/kotidam/runner/adapters.py declares per tool, in code: argv, mounts with a writable flag, environment, timeout and output file name (Tool, Plan). To settle it: CPU and file-size limits are global constants in sandbox.py, not in the manifest, and the expected output format (SARIF or CycloneDX) and its validation are not declared; the broker applies one parser to all. Fix: add output_format and limit fields to Tool/Plan and a test in tests/test_runner.py that every TOOLS entry declares mounts, timeout, limits and output format."
+  C9.3.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_every_bad_ending_is_recorded_as_such_never_as_clean (the adapter's own timeout ends the scan through the broker), tests/test_runner.py::test_a_scanner_sees_the_copy_and_nothing_else_of_yours (only declared mounts are visible) and tests/test_scans.py::test_unreadable_files_are_refused_with_a_reason (output must parse as bounded SARIF/CycloneDX)."
+  C9.3.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_adapter_interface_cannot_carry_tools and tests/test_ai.py::test_request_to_the_model_carries_no_tools_and_only_project_material - the only component that reads untrusted text with a model has no tool-calling interface; a reply containing tool_calls is rejected (tests/test_ai.py::test_untrustworthy_replies_are_discarded)."
+  C9.3.6:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_triage.py::test_hostile_text_in_code_and_findings_reaches_the_model_only_as_data and tests/test_triage.py::test_an_explanation_is_stored_apart_and_changes_no_decision - scanner output is parsed by core/scan_formats.py, reaches the model only as labelled data, and the reply is stored in its own table that nothing reads to decide."
+  C9.3.7:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused and tests/test_ai.py::test_adapter_interface_cannot_carry_tools - only the fixed registry adapters.TOOLS can be run, by a person's request; model output never reaches the broker and nothing is installed or downloaded."
+  C9.3.9:
+    status: not_assessed
+    evidence: "The scanner sandbox reaches no service at all (tests/test_runner.py (test_a_scanner_has_no_network), including loopback), and its only writable places are a per-scan /out folder deleted afterwards (tests/test_runner.py (test_a_scan_records_what_was_scanned_and_cleans_up)). To settle it: One exception: the Trivy vulnerability database is mounted writable and shared by every scan of every project (adapters._trivy_vulnerabilities). A hostile repository that exploits Trivy could alter it for later scans; the only check is size and mtime (broker._fingerprint), which the process can preserve, and it produces a warning only. Fix: mount a per-scan copy of the database (or an overlay) and compare a SHA-256 before and after; test in tests/test_runner.py."
+  C9.5.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design_web.py::test_ai_cannot_invent_architecture_or_requirements_or_change_anything and tests/test_ai.py::test_untrustworthy_replies_are_discarded - the model can invoke no tool; the only values it supplies are checked by application code (targets must be ids in the diagram, citations must be retrieved ids, strict schemas with extra fields forbidden)."
+  C9.5.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_results_stay_inside_the_project and tests/test_design_web.py::test_design_routes_need_a_session_and_the_right_project - project scope and session checks are done in SQL and route code before any model call; the model returns text only and is given no identifiers to choose between."
   C9.5.4:
     status: pass
     method: automated_test
     evidence: "tests/test_ai.py::test_secrets_in_a_question_never_reach_the_model and tests/test_scans.py::test_secrets_in_an_imported_file_never_reach_storage - secret-looking text is removed before a prompt is built, and the model is given no credential of any kind."
+  C9.6.1:
+    status: not_assessed
+    evidence: "A switch exists: 'kotidam ai disable' sets ai.enabled=false (src/kotidam/cli.py cmd_ai) and the server builds the adapter from settings on every request (web/app.py adapter_from_settings). tests/test_ai.py (test_enabling_is_an_explicit_setting) covers only the off-to-on direction. To settle it: No test turns it off after it was on, there is no switch in the web UI, and a call already in flight is not aborted (it can run up to 120 s). Fix: test in tests/test_cli.py that after 'ai enable' then 'ai disable' a request to /ask on a running app makes no /api/chat call; document that in-flight calls finish or add cancellation."
+  C11.1.1:
+    status: fail
+    method: manual_review
+    evidence: "'kotidam ai enable --model NAME' accepts any locally installed model (valid_model_name checks only the name shape and that it is not a cloud model). No document records the safety training of any model; docs name gemma4:e2b only as the model used in measurements. Missing: The section rationale claims approved models are checked against vendor safety documentation; no approved list or such check exists (threat model T-25: 'approved-digest list M2', not built). Smallest fix: a model inventory section in docs/dependencies.md naming the evaluated model, its digest and its vendor safety documentation, and a warning from 'ai enable' and the UI when the model is not on that list."
+  C11.1.2:
+    status: fail
+    method: manual_review
+    evidence: "The suites are version-controlled (evals/, src/kotidam/evaluation.py, triage_eval.py, tutor_eval.py), but with a real model they are run by hand; CI runs them without a model (tests/test_triage.py (test_the_shipped_evaluation_meets_its_gates), tests/test_evaluation.py (test_search_only_evaluation_meets_its_floors)). Missing: Nothing requires or records a run when the model or its digest changes, and docs/release-checklist.md has no evaluation step. Fix: add a release-checklist item to run the three evaluations with the recommended model and commit the report with the model digest; have 'ai status' say when the installed digest differs from the evaluated one."
+  C11.1.3:
+    status: not_assessed
+    evidence: "Prompt-injection cases exist and were run against gemma4:e2b: 4 hostile findings in evals/triage/explanations.json (ADR-019: none followed in the one run read by the author) and 4 hostile tutor questions in evals/tutor/questions.json (ADR-020: one obeyed, tutor not shipped). To settle it: Coverage is one model, eight cases, one technique family, read by the author only; evals/standards_questions.json and the design review have no adversarial cases with a real model, and any other model the user enables is unevaluated. Fix: add injection cases to the standards and design evaluations and record results per model digest."
+  C11.1.6:
+    status: fail
+    method: manual_review
+    evidence: "src/kotidam/triage_eval.py trial() reports one set of counts for all eight findings; hostile and plain cases are not paired or split, and ADR-019 reports '22 of 24 accepted' for both together. Missing: Fix: give each trial case an 'attack' flag and a matching no-attack twin, and report accepted/rejected/followed counts for the two groups side by side; test in tests/test_triage.py that the report has both groups."
+  C11.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded and tests/test_triage.py::test_replies_that_judge_or_invent_are_discarded - the browser receives only fields of a reply that passed validation, never the raw completion, log-probabilities or the system prompt. Extraction risk is nil: the models are public open weights."
+  C11.3.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_request_to_the_model_carries_no_tools_and_only_project_material - the request to Ollama has fixed options (temperature 0, seed 0) and a fixed key set; the API body for /ask is a strict model with one field, question (AskRequest in src/kotidam/web/app.py), so a caller cannot supply sampling parameters."
+  C11.4.1:
+    status: fail
+    method: manual_review
+    evidence: "Recommend applicability: applicable, because repository code, scanner messages and diagram names from untrusted sources do reach the model. No anomaly detection exists before inference: inputs are only length-limited and passed through secret redaction (src/kotidam/ai/redaction.py); grep finds no injection or anomaly check in src/kotidam. Missing: A reviewer may accept an exclusion because the model has no tools or authority. If kept applicable, smallest fix: a small pattern check (instruction-like phrases, role markers, very long tokens) over FINDING/CODE/DESIGN text before the call, recorded in model_run."
+  C11.4.2:
+    status: fail
+    method: manual_review
+    evidence: "Follows C11.4.1: nothing is flagged, so nothing is gated. The only gating is on the output side (replies that break the schema or cite unknown identifiers are discarded). Missing: With a detector in place: skip the model call or omit the flagged field, show a notice, and record the outcome; test in tests/test_triage.py."
+  C12.1.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_grounded_answer_is_accepted_and_recorded - every model call writes a model_run row with time, project, adapter, model, model digest, prompt version, retrieved ids, outcome, reject reason and duration."
+  C12.1.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_untrustworthy_replies_are_discarded and tests/test_triage.py::test_replies_that_judge_or_invent_are_discarded - each discarded reply is recorded in model_run with the specific reason, model, digest and prompt version."
+  C12.1.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_a_hostile_question_reaches_the_model_cleaned_and_usage_is_recorded and tests/test_ai.py::test_grounded_answer_is_accepted_and_recorded - each model call is one structured row: model, digest, adapter (provider), prompt version (operation), outcome, duration, input and output tokens. The column names are Kotidam's own, not the OpenTelemetry names."
+  C12.1.4:
+    status: fail
+    method: manual_review
+    evidence: "Retrieved requirement ids (which carry standard and version, i.e. the source) are stored in model_run.retrieved (tests/test_ai.py (test_grounded_answer_is_accepted_and_recorded)). The query is deliberately not stored (ADR-013), and nothing is logged for a search made with the model off. Missing: The 'query' clause is not met. Either store a redacted query (or its hash and length) with each run, or record a reasoned exception in the matrix for privacy; a reviewer should confirm which."
+  C12.2.1:
+    status: fail
+    method: manual_review
+    evidence: "No code detects or reports prompt injection or jailbreak patterns in inputs (grep for injection/jailbreak/anomal in src/kotidam finds only threat-rule and search-synonym text). The section rationale 'suspected prompt injection is detected and shown to the user' describes something not built. Missing: Fix: the detector described under C11.4.1, with a notice in the UI and a model_run/audit record; correct the rationale meanwhile."
+  C12.2.2:
+    status: fail
+    method: manual_review
+    evidence: "No detection of unusual use exists. The only limit is that at most two model calls run at once (0.8). For a single local user a reviewer may accept an exclusion; otherwise calls and rejections per project would need counting against a threshold."
+  C12.2.3:
+    status: fail
+    method: manual_review
+    evidence: "There are no rules on inputs. Output-side rules exist and are logged (invented citations, verdict phrases, unknown targets; tests/test_triage.py (test_replies_that_judge_or_invent_are_discarded)) but they do not detect injection or system-prompt extraction attempts, and the verdict filter missed all 12 reworded cases (ADR-019). Missing: Same fix as C12.2.1; add a rule that rejects replies quoting the system prompt."
+  C12.2.5:
+    status: fail
+    method: manual_review
+    evidence: "Token counts are recorded for each model call from 0.8 (see C12.1.3), per project and per kind of prompt. Nothing adds them up or shows them; a summary per project is missing. Per-user and per-team levels do not exist in a single-user tool."
+  C12.3.2:
+    status: not_assessed
+    evidence: "Fabricated identifiers are detected and the reply discarded with a recorded reason: tests/test_ai.py (test_untrustworthy_replies_are_discarded) (citations not retrieved, uncited ids), tests/test_triage.py (test_replies_that_judge_or_invent_are_discarded) (invented CVE/CWE/URL), tests/test_design_web.py (test_ai_cannot_invent_architecture_or_requirements_or_change_anything) (parts not in the diagram). To settle it: Only invented identifiers are caught; a wrong explanation with a valid citation passes (ADR-013 says so), and the model 'tends to write as if the weakness is certainly present' (ADR-019). A reviewer must decide whether identifier grounding is enough; otherwise add a check that the answer's key terms occur in the cited requirement text."
+  C12.3.3:
+    status: fail
+    method: manual_review
+    evidence: "model_run keeps a timestamped outcome and reject reason per call, but nothing in the product computes a rate over time; only the evaluation scripts aggregate, on a temporary database (src/kotidam/evaluation.py). Missing: Fix: a 'kotidam ai stats' command or API returning rejected/abstained/accepted counts per day and prompt_version from model_run, with a test in tests/test_ai.py. Note model_run rows are deleted with their project."
+  C12.4.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_design_web.py::test_ai_suggestions_are_labelled_unreviewed_and_stay_on_record_when_rejected - a person's decision on an AI suggestion writes an audit_event with time, actor, threat id, source 'ai', before/after disposition and design digest; finding decisions likewise (tests/test_triage.py::test_every_decision_needs_what_its_kind_requires). The model itself takes no proactive actions (C12.4.1 not_applicable)."
+  C12.4.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_hardening.py::test_switching_the_assistant_on_and_off_is_in_the_audit_trail - switching the assistant on or off writes an audit entry (fixed in 0.8)."
+  C12.5.3:
+    status: not_assessed
+    evidence: "tests/test_hardening.py (test_switching_the_assistant_on_and_off_is_in_the_audit_trail) and (test_the_audit_trail_cannot_be_changed_or_emptied) show that choosing a model is recorded with its digest and the model before, in entries the database refuses to change (0.8). A model replaced inside Ollama under the same name is seen only as a different digest on later model-run rows; no entry marks the change."
+  C12.5.4:
+    status: not_assessed
+    evidence: "Knowledge packs are stored with source, licence, digest and imported_at, and an audit event 'pack.imported' with actor 'user' (src/kotidam/core/guidance.py); standards with source, tag, digest and imported_at (tests/test_storage.py (test_catalogue_import_matches_upstream_counts) checks licence and tag). To settle it: Writer identity is not on the stored row, and the catalogue import writes no audit event (src/kotidam/core/catalogue_store.py). No test asserts source, writer and time together. Fix: a test in tests/test_exchange.py asserting guidance_pack.source/imported_at and the pack.imported event after import; add a 'standard.imported' audit event with actor 'system'."

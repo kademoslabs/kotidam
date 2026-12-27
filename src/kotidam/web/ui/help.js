@@ -1,4 +1,5 @@
 // Help that works offline: what stays private, common questions, and how to leave.
+import { api } from "/ui/api.js";
 import { h, show } from "/ui/dom.js";
 import { setNav, setTitle } from "/ui/shell.js";
 
@@ -8,9 +9,33 @@ function question(title, ...body) {
   return h("details", {}, h("summary", {}, title), body.map((part) => h("p", {}, part)));
 }
 
+const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// Who is signed in to this copy of Kotidam right now, and a way to end the others.
+function sessionsCard(data) {
+  const others = data.sessions.filter((s) => !s.current).length;
+  const status = h("p", { role: "status", class: "muted" });
+  const card = h("div", { class: "card", id: "sessions" },
+    h("p", {}, others
+      ? `Kotidam is open in ${data.sessions.length} places on this computer.`
+      : "Kotidam is open only here."),
+    h("ul", {}, data.sessions.map((s) => h("li", {},
+      `Opened at ${clock(s.started)}, last used at ${clock(s.last_used)}`,
+      s.current ? h("b", {}, " (this tab)") : null))),
+    others ? h("button", { type: "button", onclick: async () => {
+      const result = await api.del("/api/sessions/others");
+      card.replaceWith(sessionsCard(await api.get("/api/sessions")));
+      document.querySelector("#sessions [role=status]").textContent = `Ended ${result.ended}.`;
+    } }, "End the other sessions") : null,
+    status,
+    h("p", { class: "muted" }, `A session ends after ${data.idle_minutes} minutes without use, after ${data.longest_hours} hours in any case, and when Kotidam stops. At most ${data.limit} can be open at once; opening another ends the one used least recently.`));
+  return card;
+}
+
 export async function helpPage(meta) {
   setNav("help");
   setTitle("Help");
+  const sessions = await api.get("/api/sessions");
   show(
     h("h1", {}, "Help"),
     h("p", { class: "lead" }, "How Kotidam treats your information, answers to common questions, and how to take your data out or remove it."),
@@ -35,6 +60,9 @@ export async function helpPage(meta) {
         h("li", {}, "What it writes is labelled as unchecked. A small local model can be wrong, and can sound sure when it is.")),
       h("p", { class: "muted" }, "To switch it on, install a model in Ollama yourself (for example ", code("ollama pull gemma4:e2b"),
         ", a download of several gigabytes), then run ", code("kotidam ai enable --model gemma4:e2b"), ". To switch it off: ", code("kotidam ai disable"), ".")),
+
+    h("h2", {}, "Where Kotidam is open"),
+    sessionsCard(sessions),
 
     h("h2", {}, "Common questions"),
     h("div", { class: "faq" },

@@ -47,13 +47,13 @@ patterns:
 
           def store(password: str) -> tuple[bytes, bytes]:
               salt = os.urandom(16)
-              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1,
-                                      maxmem=2**26, dklen=32)
+              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**17, r=8, p=1,
+                                      maxmem=2**28, dklen=32)
               return salt, digest
 
           def matches(password: str, salt: bytes, stored: bytes) -> bool:
-              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1,
-                                      maxmem=2**26, dklen=32)
+              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**17, r=8, p=1,
+                                      maxmem=2**28, dklen=32)
               return hmac.compare_digest(digest, stored)
       - language: typescript
         avoid: |
@@ -65,7 +65,7 @@ patterns:
         prefer: |
           import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
-          const settings = { N: 2 ** 15, r: 8, p: 1, maxmem: 2 ** 26 };
+          const settings = { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 };
 
           function store(password: string): { salt: Buffer; digest: Buffer } {
             const salt = randomBytes(16);

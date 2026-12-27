@@ -46,8 +46,8 @@ Research items R5.1 and R5.5. Code: `src/kotidam/web/ui/` (`app.css`, `theme.js`
 ## Consequences
 
 - The page looks the same with or without a recolouring extension that honours the lock.
-- **Not verified with Dark Reader installed.** The automated browser has no extensions. The lock is a request that the extension chooses to honour; an extension that ignores it, or a person's own stylesheet, can still change the page. A person needs to check this once in their own browser.
-- No visual designer and no user has reviewed the new look. Keyboard use and focus are tested in headless Chromium only; no screen reader was used.
+- **Checked once with Dark Reader installed** (version 4.9.138, in Chromium, 27 December 2026, for 0.8): the extension darkened a plain test page and left Kotidam's pages unchanged in both themes. This was a check by hand, not an automated test, and covers one extension in one browser. The lock is a request that an extension chooses to honour.
+- No visual designer and no user has reviewed the new look. Keyboard use and focus are tested in Chromium, Firefox and WebKit, with automated accessibility rules from 0.8; no screen reader was used.
 - The stylesheet is hand-written and must be kept consistent by review.
 
 ## Revisit when
