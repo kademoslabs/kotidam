@@ -31,6 +31,7 @@ The optional AI assistant now knows which model it is using, tests it first, and
 - The reply allowance for a model call is 4,096 tokens (was 1,024) and the context is set to 8,192. Models that reason before answering were running out of room.
 - The control matrices: ASVS 120 met, 1 not met, 17 not settled; AISVS 49 met, 12 not met, 16 not settled (was 31, 28, 18).
 - No document recommends a particular model any more.
+- README badges for the Python versions and the code licence are fixed text, kept in step with `pyproject.toml` by a test. The live look-ups they replaced were showing as broken images on GitHub and the Package Index.
 
 ### Known limits
 

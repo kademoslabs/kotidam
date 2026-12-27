@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import tarfile
 import tomllib
@@ -387,3 +388,20 @@ def test_only_the_approved_release_jobs_can_see_a_secret() -> None:
         assert settings["requires"] == ["approve-publish"], "a person approves before publishing"
     text = (REPO / ".circleci" / "config.yml").read_text(encoding="utf-8")
     assert "pypi-" not in text and "ghp_" not in text, "tokens live in the context, never here"
+
+
+def test_the_readme_badges_say_what_the_package_says() -> None:
+    """Badges that are looked up live broke on GitHub and the Package Index, so most are fixed
+    text. Fixed text can go stale: this keeps it in step with pyproject.toml."""
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    badges = re.findall(r'src="(https://img\.shields\.io/[^"]+)"', readme)
+    pythons = [c.rsplit(" ", 1)[1] for c in project["classifiers"]
+               if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c)]  # fmt: skip
+    assert pythons and project["requires-python"] == f">={pythons[0]}"
+    assert f"https://img.shields.io/badge/python-{'%20%7C%20'.join(pythons)}-2167b8" in badges
+    assert project["license"].startswith("Apache-2.0")
+    assert "https://img.shields.io/badge/license-Apache--2.0-087d6d" in badges
+    # Only the published version is looked up live; nothing else may depend on a third party.
+    live = [b for b in badges if "/badge/" not in b]
+    assert live == ["https://img.shields.io/pypi/v/kotidam?color=2167b8"]
