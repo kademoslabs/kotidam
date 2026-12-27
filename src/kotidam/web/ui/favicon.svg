@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-labelledby="name">
+<title id="name">KOTIDAM</title>
+<rect width="32" height="32" rx="6" fill="#081521"/>
+<path fill="#56E4C1" d="M16 2 4 7V16Q4 23 16 30V27Q6.5 21.3 6.5 16V8.7L16 4.75Z"/>
+<path fill="#3786DF" d="M16 2 28 7V16Q28 23 16 30V27Q25.5 21.3 25.5 16V8.7L16 4.75Z"/>
+<path fill="#56E4C1" d="M9 9H13V15L19 9H24L13 20V22H9Z"/>
+<path fill="#3786DF" d="M15 20 18 17 24 23 21 26Z"/>
+</svg>

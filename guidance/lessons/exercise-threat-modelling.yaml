@@ -1,0 +1,77 @@
+format: kotidam-lesson
+schema_version: 1
+id: exercise-threat-modelling
+kind: exercise
+title: "Exercise: find the threats in a small design"
+topic: Threat modelling
+minutes: 10
+summary: >-
+  Read the description of an invented application and decide what could go wrong and where.
+  It practises the four questions of threat modelling without any tools.
+sections:
+  - heading: How to approach it
+    text: |
+      Threat modelling asks four questions. What are we building? What can go wrong? What are we going to do about it? Did we do a good enough job?
+
+      Start with the picture: who and what takes part, where data is kept, and how it moves. Then look hardest at the places where data crosses from something you do not control into something you do. Those crossings are called trust boundaries, and most threats sit on them.
+
+      For each crossing and each store, ask what would happen if someone pretended to be someone else, changed the data, read what they should not, denied what they did, made it unavailable, or gained rights they were never given.
+scenario:
+  text: |
+    "Lunch Club" is an invented application. Staff open a web page in their browser and sign in with a name and password. The page talks to an application server over the internet. The server keeps orders and names in a database on the company's internal network. Once a day the server sends the list of orders to an outside catering company's web address. A new feature lets staff type a request in ordinary words ("something vegetarian, no nuts"); the server sends that text, together with the day's menu, to a language model run by another company and shows the reply on the page.
+patterns: []
+review:
+  - Have you named every person, program, store and outside service in the design?
+  - Is every arrow labelled with what data it carries and whether it is encrypted and authenticated?
+  - For each trust boundary, is there at least one threat written down, with a decision?
+  - Does each decision to reduce a risk say how it will be checked?
+references:
+  requirements:
+    - asvs:5.0.0:V8.2.2
+    - asvs:5.0.0:V2.2.2
+    - aisvs:1.01:C2.1.3
+    - aisvs:1.01:C7.1.1
+  cwe: []
+  threats: [spoofing, tampering, repudiation, information_disclosure, denial_of_service, elevation_of_privilege]
+  finding_kinds: []
+questions:
+  - text: Where are the trust boundaries in this design?
+    options:
+      - Only between the server and the database
+      - Between the browser and the server, the server and the catering company, and the server and the model provider
+      - There are none, because staff are trusted
+      - Only around the language model
+    answer: 1
+    why: A boundary is wherever data passes between things controlled by different parties. The browser, the caterer and the model provider are all outside the server's control. The database sits inside, which is why it has the least exposed crossing.
+  - text: Staff can see their own orders at /orders/17. Which threat should be written down first for that page?
+    options:
+      - The page may load slowly
+      - A member of staff changes the number and reads a colleague's order
+      - The database may run out of space
+      - The caterer may be late
+    answer: 1
+    why: Reading another person's record by changing an identifier is the most common serious flaw in web applications. The design should say that the server checks who owns each order.
+  - text: The typed request is sent to the outside language model with the menu. Which statement is right?
+    options:
+      - The reply can be trusted because the menu came from us
+      - The request and the reply are both untrusted, and the reply should be shown as text and checked before anything acts on it
+      - Nothing can go wrong because it is only about lunch
+      - The password should be sent too, so the model knows who is asking
+    answer: 1
+    why: The typed text can carry instructions, and the reply can carry anything. Neither should be able to change the page or cause an action. Names and orders should stay out of the prompt unless the task needs them.
+  - text: The server sends the day's orders to the caterer's address. Which question matters most for that arrow?
+    options:
+      - Is the connection encrypted, is the caterer's identity checked, and is only the needed data sent?
+      - What colour is the caterer's website?
+      - Can the list be sent twice a day?
+      - Is the file name short?
+    answer: 0
+    why: Data is leaving to another organisation. Encryption protects it on the way, checking identity makes sure it reaches the right party, and sending only what is needed limits what a mistake can expose.
+  - text: You decide to reduce the risk of password guessing by limiting failed attempts. What makes that decision complete?
+    options:
+      - Writing "done" beside it
+      - Naming who owns it and how it will be checked, for example a test that the eleventh wrong attempt is refused
+      - Telling the team in a meeting
+      - Nothing more is needed
+    answer: 1
+    why: A decision to reduce a risk is a promise until something checks it. Naming the check turns it into work that can be verified later.

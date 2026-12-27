@@ -100,15 +100,61 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-37 | Runaway generation or repeated calls exhaust the machine | D | Token, time and concurrency limits; an off-switch | `aisvs:1.01:C9.1.2`, `C9.6.1` | Partly built: time and size limits and an off-switch; no concurrency limit yet |
 | T-38 | A feature works only with a model, so users are pushed to enable AI | — | Every core workflow has a test that runs with AI off | — | Built |
 
-### Scanner execution (from M3)
+### Scanner execution and results
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
 |---|---|---|---|---|---|
-| T-40 | A scanner, or code it analyses, reads host files or credentials | I, E | Read-only snapshot; no host credentials; no container socket; isolation verified per operating system | `aisvs:1.01:C9.3.1` | Planned M3 |
-| T-41 | A scanner sends code or telemetry out | I | No network for scanner runs, enforced by the operating system, not by a scanner setting | `aisvs:1.01:C9.1.1` | Planned M3; technique spiked |
-| T-42 | Command injection through scanner arguments | E | Fixed manifests; typed arguments passed as a list; no shell | `asvs:5.0.0:V1.2.5` | Planned M3 |
-| T-43 | A failed, partial or missing scan is shown as clean | T, R | Distinct states for success, partial, failed, cancelled and stale | — | Planned M3 |
-| T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Planned M3; fixtures ready |
+| T-40 | A scanner, or code it analyses, reads host files or credentials | I, E | Read-only snapshot; no host credentials; no container socket; isolation verified per operating system | `aisvs:1.01:C9.3.1` | Built for Linux (M3): private copy, empty file tree, no capabilities. Tested in `tests/test_runner.py`. Other systems: import only |
+| T-41 | A scanner sends code or telemetry out | I | No network for scanner runs, enforced by the operating system, not by a scanner setting | `aisvs:1.01:C9.1.1` | Built (M3): empty network namespace; tested |
+| T-42 | Command injection through scanner arguments | E | Fixed manifests; typed arguments passed as a list; no shell | `asvs:5.0.0:V1.2.5` | Built (M3); tested |
+| T-43 | A failed, partial or missing scan is shown as clean | T, R | Distinct states for success, partial, failed, cancelled and stale | — | Built (M3); tested for every ending, including a missing database |
+| T-45 | A results file is oversized, damaged, or names addresses and paths to fetch | D, I | Size and count limits; nothing fetched or opened; out-of-project paths dropped | `asvs:5.0.0:V5.2.1` | Built (M3); tested |
+| T-46 | A secret found by a scanner is copied into Kotidam's records, logs or exports | I | Scanners asked to redact; snippets never stored; all stored text filtered | — | Built (M3); tested. The filter is pattern-based and cannot recognise every secret |
+| T-47 | A scanner outlives its scan or leaves a copy of the code behind | D, I | Time limit, cancel, kill-on-parent-exit; copy deleted after every scan | — | Built (M3); tested |
+| T-48 | A link placed in the source folder leads the copy outside it | I | Links are never followed; files opened with no-follow | — | Built (M3); tested |
+| T-49 | A kernel flaw lets a scanner escape the sandbox | E | None beyond keeping the system updated; no seccomp filter | — | Accepted risk, documented in ADR-016 |
+| T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Built (M3): shown as text only, tested in a real browser. Findings are not sent to the model yet |
+
+### Deciding about findings
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-56 | A finding is dismissed without a reason and stays hidden for good | R, T | Fixed states; reason always required; evidence for a false alarm or fix; owner and end date for an accepted risk; the same rules as database constraints; append-only history (ADR-018) | `asvs:5.0.0:V16.3.3` | Built (M4); tested |
+| T-57 | A dismissal outlives the facts it was based on | T | Decisions record scan, code fingerprint, tool version, severity and file fingerprint; flagged on expiry, reappearance, higher severity, file change, or a fix a later scan contradicts | — | Built (M4); tested. File change is known only for scans Kotidam ran |
+| T-58 | An accepted risk, or an unconfirmed fix, is reported as resolved | R | Separate states in page, counts and exports; a fix is confirmed only by a later finished Kotidam scan; SARIF suppression only for a standing false alarm | — | Built (M4); tested |
+| T-59 | Two different problems are merged and one is never reviewed | T | No automatic merging; duplicates marked by a person, never chained, reversible; every sighting kept | — | Built (M4); 25 labelled cases, none merged. Fixtures written by the author |
+| T-60 | A path in a hostile results file makes the evidence view show a file outside the project, or a secret | I | Relative paths only, resolved inside the source folder, no final link followed, size and text checks; lines filtered and cut; nothing shown for secret findings; nothing stored (ADR-019) | `asvs:5.0.0:V5.3.2` | Built (M4); tested. The secret filter is pattern-based |
+| T-61 | Text in code or a scanner message makes the AI dismiss, downgrade or suppress a finding | T, E | The AI can only explain: explanations are stored apart and nothing reads them to decide; strict reply shape; invented citations refused (ADR-019) | `aisvs:1.01:C9.3.2` | Built (M4); tested with hostile text and a local model. A phrase filter for verdicts is best effort and missed all 12 reworded cases |
+| T-62 | Source code shown for an explanation leaves the computer | I | Local model only, off by default; at most eleven filtered lines; none for secret findings | — | Built (M4); tested with the outbound-connection recorder |
+
+### Lessons and the interface
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-63 | A lesson teaches something wrong or unsafe | T | Lessons are fixed files written by the project; requirement text is quoted from the pinned catalogue, never restated; every reference must resolve; Python examples are parsed and one is run | — | Built (M5); tested. **Content not reviewed by a second person** |
+| T-64 | A damaged or planted lesson file runs code or breaks the page | T, E | Safe YAML loader, 64 KiB limit, strict shape with unknown fields refused; lessons come only from the installation, never from an upload; shown as text | `asvs:5.0.0:V1.5.2` | Built (M5); tested |
+| T-65 | An AI tutor gives unsafe advice that looks as if it came from the lesson | T | The tutor is not shipped: it repeated a planted false lesson on 1 of 34 held-out questions. No route, page or command reaches it | — | Built (M5); a test keeps it unreachable |
+| T-66 | Choosing a lesson sends the user's code somewhere, or reads it at all | I | Recommendations use only stored finding, threat and requirement facts | — | Built (M5); tested by making the code readers fail |
+| T-67 | Quiz results are used to rank or expose a person | I | One latest score per lesson, on this computer, with no name; not exported; erasable | — | Built (M5); tested |
+| T-68 | The theme choice becomes a way to store or leak data in the browser | I | Local storage holds only the word `light` or `dark`; session token stays in tab memory | — | Built (M5); tested in a real browser |
+| T-69 | Other software recolours the page until warnings or states cannot be read | T | Own light and dark themes with measured contrast; `darkreader-lock`; colour scheme declared to the browser; states carry words, not colour alone | — | Built (M5); contrast tested. **Not verified with a recolouring extension installed** |
+
+### Release check, records and releases
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-70 | Missing information is read as "nothing wrong", and an unscanned or undecided project passes | T, R | Three outcomes; anything absent, unfinished or out of date is "incomplete" with its own exit code, never a pass ([ADR-023](../docs/adr/ADR-023-release-gate.md)) | — | Built (M6); tested against a table of situations |
+| T-71 | A mistyped or hostile policy file quietly weakens the check, or harms the program reading it | T, D | Safe YAML loader, 64 KiB limit, strict shape; unknown settings, wrong types and unknown check names are refused and the check does not run | `asvs:5.0.0:V2.2.1` | Built (M6); tested |
+| T-72 | An exception becomes a permanent, invisible waiver | R, E | Each exception needs a reason, an owner and an end date at most a year ahead; it is shown as "excepted" with what it hides, never as a pass; it stops applying after its date | — | Built (M6); tested |
+| T-73 | Text from a model, a scanner message or source code changes the result of the check | T, E | The check reads only decisions made by people and records of scans; it does not import the AI code or read the tables holding model output | `aisvs:1.01:C9.2.1` | Built (M6); tested by planting a model's verdict beside an open finding |
+| T-74 | A requirement is excluded from a project to get past a policy that requires it | T | A required requirement that is excluded fails the check, by name | — | Built (M6); tested |
+| T-75 | An assurance record is edited, or damaged, and then relied on | T | SHA-256 checksum over a canonical form; a file that does not match is refused. **This detects accident, not intent**: whoever can edit the file can recompute the checksum. In a pipeline the control is review of the commit that adds the record | — | Built (M6); tested. **No signature** |
+| T-76 | An old record is used to pass a check on newer code | T, R | Records carry their date; the policy sets a maximum age (30 days by default), after which the result is "incomplete"; dates are judged on the day of the check. **The check cannot tell whether code changed since the export** | — | Built (M6); tested. Residual risk accepted and documented |
+| T-77 | A record shared outside the team carries a secret someone typed into a reason or note | I | Free text passes through the secret patterns before export; the record says how many pieces were removed; source code and AI text are never included | — | Built (M6); tested. Patterns catch common shapes only |
+| T-78 | A release file is swapped for another | T | Repeatable builds, so anyone can rebuild a commit and compare; `SHA256SUMS` and `release.json`; verification refuses unlisted files and paths outside the folder. **Checksums do not show who made a release** | `asvs:5.0.0:V15.1.2` | Built (M6); tested. **Releases are not signed; none is published** |
+| T-79 | An offline bundle installs something other than the locked dependencies, or needs the network after all | T | The bundle installs with `--no-index --require-hashes` from its own folder; tested inside an empty network namespace, followed by the whole first-use journey | — | Built (M6); tested on Linux x86-64 only |
+| T-80 | An update damages data, or an older program corrupts newer data | T, D | Forward-only, checksummed data changes; a copy is kept before each; an older program refuses newer data without writing | — | Built (M1, M3); upgrade and going back tested in M6 |
+| T-81 | Someone makes Kotidam a team server by making it listen on the network | S, I, E | No such setting exists; any address that is not loopback is refused ([ADR-026](../docs/adr/ADR-026-local-only-deployment.md)) | `asvs:5.0.0:V13.4.5` | Built (M1); tested |
 
 ### Accountability
 
@@ -139,11 +185,35 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Control matrix consistency | `tests/test_controls.py` |
 | Search text cannot inject query syntax | `spikes/fts5/test_search.py` |
 | Fixtures are synthetic and complete | `tests/test_fixtures.py` |
+| A sandboxed scanner cannot read the home folder, write to the project copy, see other processes, keep privileges or reach any network | `tests/test_runner.py` |
+| Time limit, cancel and internal errors end the scan, kill its children and delete the copy | `tests/test_runner.py`, `tests/test_scan_web.py` |
+| Failed, cancelled, incomplete and out-of-date scans are never presented as a clean result | `tests/test_scans.py`, `tests/test_runner.py` |
+| Hostile, oversized and damaged results files are refused or defused; nothing is fetched | `tests/test_scans.py`, `tests/test_scan_web.py`, `tests/test_browser.py` |
+| A decision without its reason, evidence, owner or end date is refused by the application and by the database | `tests/test_triage.py`, `tests/test_scan_web.py`, `tests/test_browser.py` |
+| Decisions are flagged again on expiry, reappearance, higher severity, file change and a contradicted fix; accepted and fixed stay distinct in exports | `tests/test_triage.py`, `tests/test_runner.py` (pilot with the real Semgrep) |
+| Different problems are never merged | `evals/triage/duplicates.json` through `tests/test_triage.py` |
+| The evidence view cannot read outside the source folder and never shows a secret finding's code | `tests/test_triage.py` |
+| An AI reply cannot change a decision; malformed replies and invented citations are refused | `tests/test_triage.py`, `evals/triage/explanations.json` |
+| Lesson files are strictly checked, cite only real requirements, hold no web address or secret-shaped value, and cannot run code | `tests/test_lessons.py` |
+| Lesson recommendations never read source code; the tutor is unreachable | `tests/test_lessons.py` |
+| Lessons, quiz and guided path work with no network at all | `tests/test_cli.py` (journey inside an empty network namespace) |
+| Text contrast in both themes; theme choice, keyboard focus and page titles | `tests/test_web.py`, `tests/test_browser.py` |
+| The release check never passes on missing, unfinished or out-of-date information; exceptions expire and stay visible; AI output cannot move it | `tests/test_gate.py` |
+| Hostile and mistyped policy files are refused | `tests/test_gate.py` |
+| An edited, damaged, oversized or wrong-format assurance record is refused; secrets are removed from its free text; it is identical after backup and restore | `tests/test_gate.py` |
+| Release checksums catch a changed, missing or extra file; builds and the list of parts are repeatable | `tests/test_release.py`, and two builds compared in CI |
+| The offline bundle installs and runs with no network | `scripts/release.py check-offline`, in CI |
+| An update keeps a restorable copy; an older program refuses newer data | `tests/test_release.py` |
+| Every test named as evidence in the control matrices exists | `tests/test_controls.py` |
 
 ## Open questions
 
 1. No second reviewer has examined this model.
 2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
-3. Scanner isolation is undecided between rootless containers and lighter process sandboxing; the choice depends on per-platform tests (M3).
+3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
-5. Windows and macOS behaviour is untested.
+5. Windows and macOS have each been tried on one machine (test suite and first start). On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
+6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.
+8. The release check's rules, the assurance record and the release tooling (ADR-023 to ADR-025) have not been reviewed by a second person. Releases are not signed. The offline bundle has been installed only inside a network namespace on Linux x86-64, not on a physically separate machine.
+9. **No independent security review of Kotidam has taken place.** This is the main reason the project is not at version 1.0.
+7. The lessons were written and checked by one person. The interface has not been checked with a screen reader, with a recolouring extension installed, or by anyone other than the author. The lesson tutor failed its release bar with the one model tried; other models were not tried.

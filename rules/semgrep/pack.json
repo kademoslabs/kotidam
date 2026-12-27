@@ -1,0 +1,8 @@
+{
+  "id": "kotidam-starter-rules",
+  "version": "1.0.0",
+  "licence": "Apache-2.0",
+  "languages": ["python"],
+  "rules": 4,
+  "covers": "SQL built from strings, shell commands built from variables, MD5/SHA-1 use, debug mode left on. Python only."
+}

@@ -2,7 +2,7 @@
 
 Every dependency needs a reason to exist. This register records what each one is for, its licence and whether it talks to the network. It is reviewed before each release against `uv.lock`.
 
-Last reviewed: 26 December 2026. `uv audit` reported no known vulnerabilities in the locked set.
+Last reviewed: 27 December 2026. `uv audit` reported no known vulnerabilities in the locked set.
 
 ## Dependency budget
 
@@ -39,7 +39,10 @@ The browser UI has **no** JavaScript dependencies (see ADR-011).
 |---|---|---|---|---|
 | uv | 0.14.0 | Python and dependency management | Apache-2.0 or MIT | Network use at install time only. In CI it is downloaded and verified by SHA-256 |
 | Ollama | user-installed, optional | Runs a local language model if the user switches the assistant on | MIT | Never installed, started or updated by Kotidam. Contacted on `127.0.0.1` only; Kotidam never asks it to download a model |
-| Gitleaks | 8.30.1 | Secret scanning in CI | MIT | Downloaded in CI and verified by SHA-256 |
+| Gitleaks | 8.30.1 | Secret scanning in CI; optional scanner for users | MIT | Downloaded in CI and verified by SHA-256. For users: never installed by Kotidam; run in the sandbox if present |
+| Semgrep CE | 1.166.0 tested, user-installed, optional | Optional scanner for users | LGPL-2.1 | Never installed by Kotidam. Run as a separate program in the sandbox with Kotidam's own rules (`rules/semgrep`, Apache-2.0); no registry rules are shipped or fetched |
+| Trivy | 0.52.2 tested, user-installed, optional | Optional inventory and vulnerability scanner for users | Apache-2.0 | Never installed by Kotidam; its database is never downloaded by Kotidam |
+| util-linux (`unshare`, `mount`, `pivot_root`, `setpriv`, `prlimit`) | provided by the operating system | Builds the scanner sandbox on Linux | GPL-2.0 and others | Run as separate programs. Without them, scanning is import-only |
 | CircleCI | hosted service | Runs the CI pipeline in `.circleci/config.yml` | Proprietary service | Uses no orbs, contexts or project secrets. The machine image tag `ubuntu-2404:current` is not pinned to a dated release |
 
 ## Standards content

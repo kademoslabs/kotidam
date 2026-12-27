@@ -30,7 +30,7 @@ def test_every_fixture_file_is_listed(manifest: dict[str, Any]) -> None:
     listed |= set(manifest["demo_project"]["other_files"])
     listed |= {entry["path"] for entry in manifest["adversarial"]}
     on_disk = {
-        str(path.relative_to(FIXTURES))
+        path.relative_to(FIXTURES).as_posix()  # the manifest uses forward slashes
         for path in FIXTURES.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     }
@@ -103,3 +103,44 @@ def test_generators_produce_hostile_files(tmp_path: Path) -> None:
     # importers must enforce a nesting limit themselves. Here we only check the shape.
     text = nested.read_text(encoding="utf-8")
     assert text == "[" * 50_000 + "]" * 50_000
+
+
+# Shapes a code host's push protection treats as live credentials. A made-up value of one of
+# these shapes blocks every push of the commit that holds it, so none may be written down.
+# The prefixes are assembled here so that this file does not contain one either.
+_KEY_SHAPES = re.compile(
+    "|".join(
+        (
+            "[sr]k_" + "(?:live|test)_[0-9A-Za-z]{16,}",
+            "gh[pousr]" + "_[0-9A-Za-z]{30,}",
+            "github_" + "pat_[0-9A-Za-z_]{30,}",
+            "xox" + "[abprs]-[0-9A-Za-z-]{10,}",
+            "AI" + "za[0-9A-Za-z_-]{35}",
+            "gl" + "pat-[0-9A-Za-z_-]{20,}",
+        )
+    )
+)
+_TEXT = {".py", ".json", ".md", ".toml", ".yml", ".yaml", ".txt", ".js", ".css", ".html", ".sql",
+         ".sarif", ".cfg", ".ini", ".sh", ".env"}  # fmt: skip
+
+
+def test_no_file_holds_a_value_shaped_like_a_provider_key() -> None:
+    found = []
+    for top in (
+        "src",
+        "tests",
+        "evals",
+        "fixtures",
+        "guidance",
+        "docs",
+        "security",
+        "standards",
+        "rules",
+        "spikes",
+    ):
+        for path in (REPO_ROOT / top).rglob("*"):
+            if not path.is_file() or path.suffix not in _TEXT or "__pycache__" in path.parts:
+                continue
+            if _KEY_SHAPES.search(path.read_text(encoding="utf-8", errors="replace")):
+                found.append(path.relative_to(REPO_ROOT).as_posix())
+    assert found == [], "use a value no secret scanner recognises, or assemble it in code"

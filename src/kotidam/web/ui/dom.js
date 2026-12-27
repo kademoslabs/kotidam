@@ -15,10 +15,15 @@ export function h(tag, attrs, ...children) {
   return element;
 }
 
+let shownBefore = false;
+
 export function show(...nodes) {
   const main = document.getElementById("main");
   main.replaceChildren(...nodes.flat(Infinity).filter(Boolean));
-  main.focus({ preventScroll: true });
+  // On a change of page, move keyboard focus to the new content. On the very first page,
+  // leave it at the top so that Tab starts with "Skip to content" and the menu.
+  if (shownBefore) main.focus({ preventScroll: true });
+  shownBefore = true;
   window.scrollTo(0, 0);
 }
 

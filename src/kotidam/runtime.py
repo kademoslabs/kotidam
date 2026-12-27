@@ -193,6 +193,15 @@ def diagnose(root: Path | None = None) -> list[Check]:
     except (ManifestError, OSError) as exc:
         checks.append(Check("Bundled standards", False, str(exc), "Reinstall Kotidam."))
 
+    try:
+        from kotidam.core import lessons
+
+        lessons.library.cache_clear()
+        count = len(lessons.library())
+        checks.append(Check("Lessons", count > 0, f"{count} readable, no network or AI needed"))
+    except (lessons.LessonError, OSError) as exc:
+        checks.append(Check("Lessons", False, str(exc), "Reinstall Kotidam."))
+
     ui = Path(__file__).parent / "web" / "ui" / "index.html"
     checks.append(
         Check(
@@ -217,7 +226,7 @@ def diagnose(root: Path | None = None) -> list[Check]:
         paths.check_private(home.root)
         checks.append(Check("Data folder", True, f"{home.root} (private to you)"))
     except paths.InsecurePermissions as exc:
-        checks.append(Check("Data folder", False, str(exc), f"chmod 700 '{home.root}'"))
+        checks.append(Check("Data folder", False, str(exc), paths.privacy_fix(home.root)))
 
     if home.database.exists():
         try:

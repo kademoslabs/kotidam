@@ -62,7 +62,7 @@ def run(home: Path) -> dict[str, Any]:
     base = [sys.executable, "-m", "kotidam", "--home", str(home)]
     server = subprocess.Popen(  # noqa: S603
         [*base, "start", "--port", str(port), "--no-browser"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
     )  # fmt: skip
     report: dict[str, Any] = {}
     try:
@@ -135,16 +135,37 @@ def run(home: Path) -> dict[str, Any]:
         _, meta = _call(port, "GET", "/api/meta", token=token)
         report["ai_enabled"] = meta["ai"]["enabled"]
         report["packs"] = [pack["id"] for pack in meta["packs"]]
+        # Lessons, the quiz and the guided path: all from files shipped with the program.
+        _, lesson_list = _call(port, "GET", "/api/lessons", token=token)
+        report["lessons"] = len(lesson_list)
+        _, marked = _call(
+            port, "POST", "/api/lessons/secrets/answers", {"answers": [1, 2, 1]}, token
+        )
+        report["quiz_correct"] = marked["correct"]
+        _, path = _call(port, "GET", f"{base_path}/pathway", token=token)
+        report["path_stages"] = path["total"]
+        _, suggested = _call(port, "GET", f"{base_path}/lessons", token=token)
+        report["lesson_suggested"] = bool(suggested)
+        # Review: the release gate and the assurance record, with its checksum.
+        _, gate_result = _call(port, "GET", f"{base_path}/gate", token=token)
+        report["gate"] = gate_result["outcome"]
+        _, record = _call(port, "GET", f"{base_path}/assurance?format=json", token=token)
+        report["record_gate"] = record["content"]["gate"]["outcome"]
+        report["record_has_checksum"] = len(record["integrity"]["digest"]) == 64
 
         opened = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
                                 capture_output=True, text=True, check=False)  # fmt: skip
         again = re.search(r"#code=([\w-]+)", opened.stdout)
         report["second_link"] = bool(again) and again.group(1) != code if again else False
         report["outside_reachable"] = _outside_reachable()
-        stopped = subprocess.run([*base, "stop"], capture_output=True, text=True, check=False)  # noqa: S603
+        stopped = subprocess.run(  # noqa: S603
+            [*base, "stop"], capture_output=True, text=True, encoding="utf-8", check=False
+        )
         report["stop"] = stopped.returncode
-        # The server cleans up and then ends through the stop signal it was sent.
-        report["server_stopped"] = server.wait(timeout=15) in (0, -15)
+        # The server cleans up and then ends through the stop signal it was sent. On Windows
+        # there is no such signal: the process is ended at once and reports the number 15.
+        ended = (0, -15, 15) if sys.platform == "win32" else (0, -15)
+        report["server_stopped"] = server.wait(timeout=15) in ended
         report["run_files_left"] = sorted(p.name for p in (home / "run").iterdir())
     finally:
         if server.poll() is None:

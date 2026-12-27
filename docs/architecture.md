@@ -139,11 +139,11 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
+Built in milestones M1 to M6, all inside one Python package (`src/kotidam`), plus one release script:
 
 | Part | Where | What it does |
 |---|---|---|
-| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `design`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
+| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `next`, `learn`, `gate`, `evidence`, `export`, `import`, `design`, `scan`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
 | Data folder | `paths.py` | One owner-only folder; refuses to use files other users can read |
 | Storage | `storage/` | SQLite with forward-only, checksummed migrations; backup and restore |
 | Standards | `standards/`, `core/catalogue_store.py` | Verifies the pinned files and imports them once; a published version is never rewritten |
@@ -155,5 +155,15 @@ Built in milestones M1 and M2, all inside one Python package (`src/kotidam`):
 | AI assistant | `ai/` | Optional explanation by a local model, checked against the catalogue |
 | Designs | `core/design.py`, `core/design_templates.py`, `core/design_exchange.py`, `web/ui/design.js` | Versioned data-flow diagrams, snapshots and comparison, safe import and export; see [ADR-014](adr/ADR-014-design-diagram-format-and-editor.md) |
 | Threats | `core/threats.py`, `ai/threat_review.py` | Rule-based suggestions, human decisions, links to requirements and planned checks, re-opening on design change, optional labelled AI ideas; see [ADR-015](adr/ADR-015-threat-suggestions-and-review.md) |
+| Scan results | `core/scan_formats.py`, `core/findings.py`, `web/ui/checks.js` | Bounded readers for SARIF and CycloneDX, deduplicated findings, honest scan states, inventory, requirement links, export; see [ADR-017](adr/ADR-017-findings-and-imported-results.md) |
+| Scanner runner | `runner/`, `core/sources.py`, `rules/` | Fixed adapters for Gitleaks, Semgrep and Trivy, run on a private copy in an unprivileged sandbox with no network (Linux); see [ADR-016](adr/ADR-016-scanner-sandbox-and-tool-broker.md) |
+| Decisions about findings | `core/triage.py`, `core/evidence.py`, `core/remediation.py`, `guidance/remediation/` | Review states with required reasons, flags when a decision's basis changes, duplicate suggestions that a person accepts, a live evidence view that stores no code, fixed how-to-fix notes; see [ADR-018](adr/ADR-018-finding-decisions.md) |
+| Finding explanation | `ai/finding_explainer.py`, `triage_eval.py`, `evals/triage/` | Optional explanation of one finding by the local model; it cannot decide. Evaluation of duplicates and replies; see [ADR-019](adr/ADR-019-evidence-view-and-ai-explanation.md) |
+| Lessons and guided path | `core/lessons.py`, `core/pathway.py`, `guidance/lessons/`, `web/ui/learn.js` | Fixed lessons and exercises with a quiz; lessons suggested from stored facts, never from source code; four project stages and one next step |
+| Lesson tutor (not shipped) | `ai/tutor.py`, `tutor_eval.py`, `evals/tutor/` | Kept only to repeat the measurement; it missed its release bar and nothing reaches it |
+| Interface | `web/ui/app.css`, `theme.js`, `shell.js`, `help.js` | One stylesheet on named colour tokens, light and dark themes chosen by the person, shared navigation, offline help |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).
+| Release check | `core/gate.py`, `web/ui/review.js` | Reads the project's facts and a policy and answers pass, fail or incomplete by fixed rules; reads no AI output; see [ADR-023](adr/ADR-023-release-gate.md) |
+| Assurance record | `core/assurance.py` | One checksummed file of scope, standards, decisions, scans, findings and open items, with secrets removed from free text; the gate can run from it with no database; see [ADR-024](adr/ADR-024-assurance-record.md) |
+| Release tooling | `scripts/release.py` | Repeatable build, checksums, list of parts, licence notices, offline bundle, and an install test with no network; see [ADR-025](adr/ADR-025-release-integrity-and-offline-install.md) |

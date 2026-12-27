@@ -8,6 +8,7 @@ domain logic in ``kotidam.core`` and return its result.
 
 import re
 import sqlite3
+import threading
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
@@ -20,24 +21,34 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import kotidam
-from kotidam.ai import assistant, threat_review
+from kotidam.ai import assistant, finding_explainer, threat_review
 from kotidam.ai.adapter import ModelAdapter, NullAdapter
 from kotidam.ai.ollama import OllamaAdapter
 from kotidam.core import (
+    assurance,
     audit,
     catalogue_store,
     design,
     design_exchange,
+    evidence,
     exchange,
+    findings,
+    gate,
     guidance,
+    lessons,
+    pathway,
     projects,
     sample,
     settings,
+    sources,
     threats,
+    triage,
 )
 from kotidam.core.design_templates import TEMPLATES, list_templates, template_graph
 from kotidam.core.profile import Profile, questionnaire, suggest_level
+from kotidam.core.scan_formats import MAX_SCAN_BYTES, ScanRejected
 from kotidam.core.search import MAX_QUERY_CHARS, search_requirements
+from kotidam.runner import adapters, broker, sandbox
 from kotidam.standards import InvalidRequirementId, parse_requirement_id
 from kotidam.storage import connect
 from kotidam.web import security
@@ -156,6 +167,31 @@ class TaskCreate(_Strict):
     requirement: str | None = Field(default=None, max_length=40)
 
 
+class SourceFolder(_Strict):
+    path: str = Field(min_length=1, max_length=1000)
+
+
+class ScanStart(_Strict):
+    tool: str = Field(min_length=1, max_length=40)
+
+
+class FindingDecision(_Strict):
+    state: Literal[
+        "needs_investigation", "confirmed", "mitigated", "false_positive", "accepted_risk",
+        "duplicate",
+    ]  # fmt: skip
+    rationale: str = Field(max_length=1000)
+    evidence: str = Field(default="", max_length=1000)
+    owner: str = Field(default="", max_length=80)
+    expires_on: str | None = Field(default=None, max_length=10)
+    duplicate_of: str | None = Field(default=None, max_length=36)
+    carry_decision: bool = False
+
+
+class LessonAnswers(_Strict):
+    answers: list[int] = Field(min_length=1, max_length=8)
+
+
 class AskRequest(_Strict):
     question: str = Field(min_length=2, max_length=MAX_QUERY_CHARS)
 
@@ -205,6 +241,8 @@ def create_app(config: AppConfig) -> FastAPI:
                 limit = security.MAX_IMPORT_BYTES
             elif "/designs" in path:
                 limit = design.MAX_DESIGN_BYTES
+            elif path.endswith("/scans/import"):
+                limit = MAX_SCAN_BYTES
             else:
                 limit = security.MAX_BODY_BYTES
             if int(declared) > limit:
@@ -231,6 +269,10 @@ def create_app(config: AppConfig) -> FastAPI:
     async def not_found(_: Request, exc: projects.NotFound) -> JSONResponse:
         return _error(404, str(exc))
 
+    @app.exception_handler(lessons.NoSuchLesson)
+    async def no_lesson(_: Request, exc: lessons.NoSuchLesson) -> JSONResponse:
+        return _error(404, str(exc))
+
     @app.exception_handler(projects.Invalid)
     async def invalid(_: Request, exc: projects.Invalid) -> JSONResponse:
         return _error(422, str(exc))
@@ -238,6 +280,10 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.exception_handler(exchange.ImportRejected)
     async def import_rejected(_: Request, exc: exchange.ImportRejected) -> JSONResponse:
         return _error(422, str(exc))
+
+    @app.exception_handler(ScanRejected)
+    async def scan_rejected(_: Request, exc: ScanRejected) -> JSONResponse:
+        return _error(422, f"That file was not imported: {exc}")
 
     @app.exception_handler(design.DesignInvalid)
     async def design_invalid(_: Request, exc: design.DesignInvalid) -> JSONResponse:
@@ -286,6 +332,40 @@ def create_app(config: AppConfig) -> FastAPI:
         return threat
 
     ThreatId = Annotated[str, Depends(threat_id)]
+
+    def item_id(item: str) -> str:
+        if not _UUID.match(item):
+            raise projects.NotFound("not found in this project")
+        return item
+
+    ItemId = Annotated[str, Depends(item_id)]
+
+    def lesson_id(lesson: str) -> str:
+        if not re.fullmatch(r"[a-z][a-z0-9-]{2,40}", lesson):
+            raise lessons.NoSuchLesson("no such lesson")
+        return lesson
+
+    LessonId = Annotated[str, Depends(lesson_id)]
+
+    # Scans run in the background. Each running one has a switch that cancels it.
+    kotidam_home = config.database.parent
+    cancels: dict[str, threading.Event] = {}
+    app.state.scan_threads = []
+    if config.database.is_file():
+        startup = connect(config.database)
+        try:
+            # A scan still marked "running" belongs to a server that has since stopped.
+            findings.abandon_running(startup)
+        finally:
+            startup.close()
+
+    def run_scan(pid: str, scan_id: str, cancel: threading.Event) -> None:
+        connection = connect(config.database)
+        try:
+            broker.execute(connection, kotidam_home, pid, scan_id, cancel)
+        finally:
+            cancels.pop(scan_id, None)
+            connection.close()
 
     def checked_requirement(value: str) -> str:
         try:
@@ -362,7 +442,10 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/projects")
     def list_projects(connection: Db) -> Any:
-        return projects.list_projects(connection)
+        listed = projects.list_projects(connection)
+        for project in listed:
+            project["pathway"] = pathway.pathway(connection, project["id"])
+        return listed
 
     @app.post("/api/projects", status_code=201)
     def create_project(connection: Db, body: ProjectCreate) -> Any:
@@ -418,7 +501,10 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/projects/{project}/requirements/{requirement}")
     def get_requirement(connection: Db, pid: ProjectId, rid: RequirementIdParam) -> Any:
-        return projects.get_project_requirement(connection, pid, rid)
+        requirement = projects.get_project_requirement(connection, pid, rid)
+        lesson = lessons.for_requirement(rid)
+        requirement["lesson"] = lessons.title_of(lesson) if lesson else None
+        return requirement
 
     @app.put("/api/projects/{project}/requirements/{requirement}/applicability")
     def set_applicability(
@@ -584,5 +670,156 @@ def create_app(config: AppConfig) -> FastAPI:
         if not _UUID.match(check):
             raise projects.NotFound("no such check")
         return threats.delete_task(connection, pid, tid, check)
+
+    # --- scans and findings -----------------------------------------------------
+
+    @app.get("/api/projects/{project}/checks")
+    def checks(connection: Db, pid: ProjectId) -> Any:
+        projects.get_project(connection, pid)
+        ready, reason = sandbox.availability()
+        return {
+            "source": sources.get_source(connection, pid),
+            "sandbox": {"ready": ready, "reason": reason},
+            "tools": adapters.describe(),
+            "summary": triage.summary(connection, pid),
+            "scans": findings.list_scans(connection, pid),
+        }
+
+    @app.put("/api/projects/{project}/source")
+    def set_source(connection: Db, pid: ProjectId, body: SourceFolder) -> Any:
+        return sources.set_source(connection, pid, body.path, kotidam_home)
+
+    @app.delete("/api/projects/{project}/source", status_code=204)
+    def clear_source(connection: Db, pid: ProjectId) -> Response:
+        sources.clear_source(connection, pid)
+        return Response(status_code=204)
+
+    @app.post("/api/projects/{project}/scans", status_code=202)
+    def start_scan(connection: Db, pid: ProjectId, body: ScanStart) -> Any:
+        scan_id = broker.start(connection, pid, body.tool)
+        cancel = cancels[scan_id] = threading.Event()
+        thread = threading.Thread(target=run_scan, args=(pid, scan_id, cancel), daemon=True)
+        app.state.scan_threads.append(thread)
+        thread.start()
+        return findings.get_scan(connection, pid, scan_id)
+
+    @app.post("/api/projects/{project}/scans/import", status_code=201)
+    async def import_scan(request: Request, project: str) -> Any:
+        raw = await request.body()
+        connection = connect(config.database)
+        try:
+            return findings.import_scan(connection, project_id(project), raw)
+        finally:
+            connection.close()
+
+    @app.get("/api/projects/{project}/scans/{item}")
+    def get_scan(connection: Db, pid: ProjectId, sid: ItemId) -> Any:
+        return findings.get_scan(connection, pid, sid)
+
+    @app.post("/api/projects/{project}/scans/{item}/cancel")
+    def cancel_scan(connection: Db, pid: ProjectId, sid: ItemId) -> Any:
+        scan = findings.get_scan(connection, pid, sid)
+        if scan["status"] == "running" and sid in cancels:
+            cancels[sid].set()
+        return scan
+
+    @app.delete("/api/projects/{project}/scans/{item}", status_code=204)
+    def delete_scan(connection: Db, pid: ProjectId, sid: ItemId) -> Response:
+        findings.delete_scan(connection, pid, sid)
+        return Response(status_code=204)
+
+    @app.get("/api/projects/{project}/findings")
+    def list_findings(connection: Db, pid: ProjectId) -> Any:
+        return triage.list_findings(connection, pid)
+
+    @app.get("/api/projects/{project}/findings/export")
+    def export_findings(connection: Db, pid: ProjectId, format: Literal["json", "sarif"]) -> Any:
+        if format == "sarif":
+            return triage.export_sarif(connection, pid)
+        return triage.export_json(connection, pid)
+
+    @app.get("/api/projects/{project}/inventory")
+    def inventory(connection: Db, pid: ProjectId) -> Any:
+        return findings.inventory(connection, pid)
+
+    @app.post("/api/projects/{project}/findings/{item}/requirements")
+    def link_finding(connection: Db, pid: ProjectId, fid: ItemId, body: ThreatLink) -> Any:
+        return findings.link_requirement(
+            connection, pid, fid, checked_requirement(body.requirement)
+        )
+
+    @app.delete("/api/projects/{project}/findings/{item}/requirements/{requirement}")
+    def unlink_finding(connection: Db, pid: ProjectId, fid: ItemId, rid: RequirementIdParam) -> Any:
+        return findings.unlink_requirement(connection, pid, fid, rid)
+
+    # --- deciding about findings ------------------------------------------------
+
+    @app.get("/api/projects/{project}/findings/{item}/evidence")
+    def finding_evidence(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return evidence.gather(connection, pid, fid)
+
+    @app.put("/api/projects/{project}/findings/{item}/review")
+    def decide_finding(connection: Db, pid: ProjectId, fid: ItemId, body: FindingDecision) -> Any:
+        other = None if body.duplicate_of is None else item_id(body.duplicate_of)
+        return triage.decide(
+            connection, pid, fid, body.state, body.rationale, evidence=body.evidence,
+            owner=body.owner, expires_on=body.expires_on, duplicate_of=other,
+            carry_decision=body.carry_decision,
+        )  # fmt: skip
+
+    @app.delete("/api/projects/{project}/findings/{item}/review")
+    def reopen_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return triage.reopen(connection, pid, fid)
+
+    @app.post("/api/projects/{project}/findings/{item}/explain")
+    def explain_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return finding_explainer.explain(connection, pid, fid, make_adapter(connection))
+
+    # --- lessons and the guided path ---------------------------------------------
+
+    @app.get("/api/lessons")
+    def list_lessons(connection: Db) -> Any:
+        return lessons.list_lessons(connection)
+
+    @app.delete("/api/lessons/results")
+    def forget_lesson_results(connection: Db) -> Any:
+        return {"forgotten": lessons.forget_results(connection)}
+
+    @app.get("/api/lessons/{lesson}")
+    def get_lesson(connection: Db, lesson: LessonId) -> Any:
+        return lessons.get_lesson(connection, lesson)
+
+    @app.post("/api/lessons/{lesson}/answers")
+    def answer_lesson(connection: Db, lesson: LessonId, body: LessonAnswers) -> Any:
+        return lessons.answer(connection, lesson, body.answers)
+
+    @app.get("/api/projects/{project}/lessons")
+    def project_lessons(connection: Db, pid: ProjectId) -> Any:
+        return lessons.recommend(connection, pid)
+
+    # --- review: the release gate and the assurance record ---------------------------------
+
+    @app.get("/api/projects/{project}/gate")
+    def project_gate(connection: Db, pid: ProjectId) -> Any:
+        return gate.check_project(connection, pid)
+
+    @app.get("/api/projects/{project}/assurance")
+    def project_assurance(
+        connection: Db, pid: ProjectId, format: Literal["json", "markdown"]
+    ) -> Response:
+        record = assurance.build(connection, pid)
+        if format == "json":
+            body, media, name = assurance.dumps(record), "application/json", "json"
+        else:
+            body, media, name = assurance.markdown(record), "text/markdown; charset=utf-8", "md"
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="kotidam-assurance.{name}"'},
+        )
+
+    @app.get("/api/projects/{project}/pathway")
+    def project_pathway(connection: Db, pid: ProjectId) -> Any:
+        return pathway.pathway(connection, pid)
 
     return app

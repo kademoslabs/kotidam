@@ -1,0 +1,236 @@
+{
+ "version": "2.1.0",
+ "runs": [
+  {
+   "invocations": [
+    {
+     "executionSuccessful": true,
+     "toolExecutionNotifications": []
+    }
+   ],
+   "results": [
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "requires login"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/work/notes_api/app.py",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 27,
+         "endLine": 10,
+         "snippet": {
+          "text": "app.config[\"DEBUG\"] = True  # FIXTURE:debug-enabled"
+         },
+         "startColumn": 1,
+         "startLine": 10
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "Debug mode is switched on in code. It must be off in production."
+     },
+     "properties": {},
+     "ruleId": "rules.kotidam.python.debug-enabled"
+    },
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "requires login"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/work/notes_api/app.py",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 52,
+         "endLine": 25,
+         "snippet": {
+          "text": "    digest = hashlib.md5(body[\"password\"].encode()).hexdigest()  # FIXTURE:weak-password-hash"
+         },
+         "startColumn": 14,
+         "startLine": 25
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "MD5 or SHA-1 is used. Neither is safe for security purposes. For passwords, use a password hashing function such as Argon2id."
+     },
+     "properties": {},
+     "ruleId": "rules.kotidam.python.weak-password-hash"
+    },
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "requires login"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/work/notes_api/app.py",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 49,
+         "endLine": 34,
+         "snippet": {
+          "text": "    query = \"SELECT id, title FROM notes WHERE title LIKE '%\" + term + \"%'\"  # FIXTURE:sql-injection\n    return jsonify(db.execute(query).fetchall())"
+         },
+         "startColumn": 5,
+         "startLine": 33
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "SQL text is built by joining strings. Use query parameters instead."
+     },
+     "properties": {},
+     "ruleId": "rules.kotidam.python.sql-string-building"
+    },
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "requires login"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/work/notes_api/app.py",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 73,
+         "endLine": 54,
+         "snippet": {
+          "text": "    subprocess.run(\"tar czf /tmp/\" + filename + \" notes.db\", shell=True)  # FIXTURE:command-injection"
+         },
+         "startColumn": 5,
+         "startLine": 54
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "A shell command is built from a variable and run with shell=True. Pass a list of arguments without a shell."
+     },
+     "properties": {},
+     "ruleId": "rules.kotidam.python.shell-command-from-input"
+    }
+   ],
+   "tool": {
+    "driver": {
+     "name": "Semgrep OSS",
+     "rules": [
+      {
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "fullDescription": {
+        "text": "Debug mode is switched on in code. It must be off in production."
+       },
+       "help": {
+        "markdown": "Debug mode is switched on in code. It must be off in production.",
+        "text": "Debug mode is switched on in code. It must be off in production."
+       },
+       "id": "rules.kotidam.python.debug-enabled",
+       "name": "rules.kotidam.python.debug-enabled",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-489",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Semgrep Finding: rules.kotidam.python.debug-enabled"
+       }
+      },
+      {
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "fullDescription": {
+        "text": "A shell command is built from a variable and run with shell=True. Pass a list of arguments without a shell."
+       },
+       "help": {
+        "markdown": "A shell command is built from a variable and run with shell=True. Pass a list of arguments without a shell.",
+        "text": "A shell command is built from a variable and run with shell=True. Pass a list of arguments without a shell."
+       },
+       "id": "rules.kotidam.python.shell-command-from-input",
+       "name": "rules.kotidam.python.shell-command-from-input",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-78",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Semgrep Finding: rules.kotidam.python.shell-command-from-input"
+       }
+      },
+      {
+       "defaultConfiguration": {
+        "level": "error"
+       },
+       "fullDescription": {
+        "text": "SQL text is built by joining strings. Use query parameters instead."
+       },
+       "help": {
+        "markdown": "SQL text is built by joining strings. Use query parameters instead.",
+        "text": "SQL text is built by joining strings. Use query parameters instead."
+       },
+       "id": "rules.kotidam.python.sql-string-building",
+       "name": "rules.kotidam.python.sql-string-building",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-89",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Semgrep Finding: rules.kotidam.python.sql-string-building"
+       }
+      },
+      {
+       "defaultConfiguration": {
+        "level": "warning"
+       },
+       "fullDescription": {
+        "text": "MD5 or SHA-1 is used. Neither is safe for security purposes. For passwords, use a password hashing function such as Argon2id."
+       },
+       "help": {
+        "markdown": "MD5 or SHA-1 is used. Neither is safe for security purposes. For passwords, use a password hashing function such as Argon2id.",
+        "text": "MD5 or SHA-1 is used. Neither is safe for security purposes. For passwords, use a password hashing function such as Argon2id."
+       },
+       "id": "rules.kotidam.python.weak-password-hash",
+       "name": "rules.kotidam.python.weak-password-hash",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-328",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Semgrep Finding: rules.kotidam.python.weak-password-hash"
+       }
+      }
+     ],
+     "semanticVersion": "1.166.0"
+    }
+   }
+  }
+ ],
+ "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+}

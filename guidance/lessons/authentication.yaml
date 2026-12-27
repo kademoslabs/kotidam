@@ -1,0 +1,164 @@
+format: kotidam-lesson
+schema_version: 1
+id: authentication
+kind: lesson
+title: Knowing who is signing in
+topic: Authentication
+minutes: 8
+summary: >-
+  How to store passwords so that a stolen database is not a list of passwords, how to slow
+  down guessing, and how to handle the session that follows a sign-in.
+sections:
+  - heading: Why it matters
+    text: |
+      Signing in is the front door. Every other protection in the application assumes that the person behind a request is who the application thinks they are.
+
+      Attackers rarely break a sign-in by cleverness. They try passwords stolen from other websites, they guess common passwords many times, or they steal the stored passwords and work them out at leisure.
+  - heading: What goes wrong
+    text: |
+      Passwords are stored as they were typed, or with a fast hash such as MD5 or SHA-256. A fast hash lets someone who copies the database try billions of guesses a second.
+
+      Nothing limits how often a sign-in can be tried, so guessing costs the attacker nothing.
+
+      The session token stays the same before and after sign-in, or still works after sign-out. Anyone who learned the token earlier is then signed in as the user.
+  - heading: What to do
+    text: |
+      Store passwords only with a function made for passwords (Argon2id, scrypt or bcrypt), each with its own random salt. These are slow on purpose.
+
+      Ask for length, not for symbols. Accept at least 8 characters, encourage 15 or more, and refuse the most common passwords.
+
+      Limit repeated failed attempts for an account and for a source, and say the same thing whether the name or the password was wrong.
+
+      Give a new session token at sign-in, check every token on the server, and make sign-out end the session on the server.
+
+      Offer a second factor where the application holds anything of value.
+patterns:
+  - title: Store a password with a password-hashing function
+    why: A salted, deliberately slow function makes each guess expensive. Comparing in constant time avoids leaking how much of the value matched.
+    examples:
+      - language: python
+        avoid: |
+          import hashlib
+
+          def store(password: str) -> str:
+              return hashlib.sha256(password.encode()).hexdigest()
+        prefer: |
+          import hashlib, hmac, os
+
+          def store(password: str) -> tuple[bytes, bytes]:
+              salt = os.urandom(16)
+              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1,
+                                      maxmem=2**26, dklen=32)
+              return salt, digest
+
+          def matches(password: str, salt: bytes, stored: bytes) -> bool:
+              digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1,
+                                      maxmem=2**26, dklen=32)
+              return hmac.compare_digest(digest, stored)
+      - language: typescript
+        avoid: |
+          import { createHash } from "node:crypto";
+
+          function store(password: string): string {
+            return createHash("sha256").update(password).digest("hex");
+          }
+        prefer: |
+          import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+
+          const settings = { N: 2 ** 15, r: 8, p: 1, maxmem: 2 ** 26 };
+
+          function store(password: string): { salt: Buffer; digest: Buffer } {
+            const salt = randomBytes(16);
+            return { salt, digest: scryptSync(password, salt, 32, settings) };
+          }
+
+          function matches(password: string, salt: Buffer, stored: Buffer): boolean {
+            return timingSafeEqual(scryptSync(password, salt, 32, settings), stored);
+          }
+  - title: Give a new session at sign-in and end it at sign-out
+    why: A token that existed before sign-in may already be known to someone else. A session that only the browser forgets is still valid for whoever holds the token.
+    examples:
+      - language: python
+        avoid: |
+          def sign_in(session: dict, user_id: str) -> None:
+              session["user"] = user_id          # same token as before sign-in
+
+          def sign_out(response) -> None:
+              response.delete_cookie("session")  # the server still accepts the token
+        prefer: |
+          import secrets
+
+          SESSIONS: dict[str, str] = {}          # token -> user, kept on the server
+
+          def sign_in(old_token: str | None, user_id: str) -> str:
+              SESSIONS.pop(old_token or "", None)
+              token = secrets.token_urlsafe(32)
+              SESSIONS[token] = user_id
+              return token
+
+          def sign_out(token: str) -> None:
+              SESSIONS.pop(token, None)
+      - language: typescript
+        avoid: |
+          function signIn(session: Record<string, string>, userId: string): void {
+            session.user = userId; // same token as before sign-in
+          }
+        prefer: |
+          import { randomBytes } from "node:crypto";
+
+          const sessions = new Map<string, string>(); // token -> user, kept on the server
+
+          function signIn(oldToken: string | undefined, userId: string): string {
+            if (oldToken) sessions.delete(oldToken);
+            const token = randomBytes(32).toString("base64url");
+            sessions.set(token, userId);
+            return token;
+          }
+
+          function signOut(token: string): void {
+            sessions.delete(token);
+          }
+review:
+  - Where are passwords turned into stored values, and which function does it?
+  - What happens after ten wrong passwords for one account? After ten accounts from one source?
+  - Does the reply differ between "no such user" and "wrong password"?
+  - Is a new session token issued at sign-in, and does sign-out remove it on the server?
+  - Can the password reset be used to get around a second factor?
+references:
+  requirements:
+    - asvs:5.0.0:V6.2.1
+    - asvs:5.0.0:V6.2.4
+    - asvs:5.0.0:V6.3.1
+    - asvs:5.0.0:V6.3.3
+    - asvs:5.0.0:V11.4.2
+    - asvs:5.0.0:V7.2.1
+    - asvs:5.0.0:V7.2.4
+    - asvs:5.0.0:V7.4.1
+  cwe: [CWE-287, CWE-307, CWE-521, CWE-916, CWE-327, CWE-328, CWE-384]
+  threats: [spoofing]
+  finding_kinds: []
+questions:
+  - text: A database of stored passwords is copied by an attacker. Which way of storing them protects the users best?
+    options:
+      - SHA-256 of the password
+      - SHA-256 of the password with one secret value shared by all users
+      - scrypt or Argon2id with a random salt for each user
+      - The password encrypted with a key kept in the application's settings
+    answer: 2
+    why: Only a deliberately slow function with a salt per user makes each guess expensive and stops one piece of work from cracking many accounts. Fast hashes can be guessed at billions per second, and an encryption key kept beside the data is usually copied with it.
+  - text: Which password rule helps most?
+    options:
+      - At least one capital letter, one digit and one symbol
+      - A minimum length, and refusing the most common passwords
+      - A forced change every 30 days
+      - A maximum of 12 characters
+    answer: 1
+    why: Length and avoiding known-common passwords do the work. Composition rules and forced changes push people towards predictable patterns, and a low maximum makes long passphrases impossible.
+  - text: After a successful sign-in the application keeps using the session token the browser already had. What is the risk?
+    options:
+      - None, as long as the connection is encrypted
+      - The session will expire too early
+      - Someone who knew or planted that token beforehand is now signed in as the user
+      - The password will be stored twice
+    answer: 2
+    why: This is session fixation. A token that existed before sign-in may be known to someone else, so a new one must be issued when the user is authenticated.

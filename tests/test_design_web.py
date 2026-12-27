@@ -163,13 +163,19 @@ def test_an_m1_database_is_upgraded_with_a_safety_copy(tmp_path: Path) -> None:
     old.execute("CREATE TABLE schema_migration (version INTEGER PRIMARY KEY, name TEXT NOT NULL, "
                 "checksum TEXT NOT NULL, applied_at TEXT NOT NULL)")  # fmt: skip
     migrate(old)
-    old.execute("DELETE FROM schema_migration WHERE version = 2")
-    for table in ("verification_task", "threat_requirement", "threat", "design_snapshot", "design"):
+    old.execute("DELETE FROM schema_migration WHERE version >= 2")
+    for table in ("lesson_result", "finding_explanation", "finding_review_history",
+                  "finding_review",
+                  "finding_observation",
+                  "finding_requirement", "component", "finding", "scan", "project_source",
+                  "verification_task", "threat_requirement", "threat", "design_snapshot",
+                  "design"):  # fmt: skip
         old.execute(f"DROP TABLE {table}")
     old.close()
     path.chmod(0o600)
     upgraded = open_database(path)
     assert upgraded.execute("SELECT count(*) FROM design").fetchone()[0] == 0
+    assert upgraded.execute("SELECT count(*) FROM scan").fetchone()[0] == 0
     assert (tmp_path / "kotidam.sqlite3.before-schema-2.bak").exists()
 
 

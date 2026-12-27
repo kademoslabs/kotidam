@@ -92,3 +92,11 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_design_web.py::test_malformed_ai_replies_add_nothing (an unreadable reply adds no threat) and tests/test_ai.py::test_untrustworthy_replies_are_discarded (an unreadable answer is replaced by search results). Model output never triggers any other action."
+  C9.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_scans.py::test_unreadable_files_are_refused_with_a_reason and tests/test_scans.py::test_hostile_text_is_kept_as_text_and_secrets_are_removed - what a scanner writes is read by bounded SARIF and CycloneDX readers and refused unless it has the expected shape. The model itself has no tools."
+  C9.5.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_ai.py::test_secrets_in_a_question_never_reach_the_model and tests/test_scans.py::test_secrets_in_an_imported_file_never_reach_storage - secret-looking text is removed before a prompt is built, and the model is given no credential of any kind."

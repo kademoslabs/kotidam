@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +41,13 @@ EXPECTED_JOURNEY = {
     "ai_ideas": 0,
     "ai_enabled": False,
     "packs": ["kotidam-starter"],
+    "lessons": 8,
+    "quiz_correct": 3,
+    "path_stages": 4,
+    "lesson_suggested": True,
+    "gate": "incomplete",
+    "record_gate": "incomplete",
+    "record_has_checksum": True,
     "second_link": True,
     "outside_reachable": False,
     "stop": 0,
@@ -224,7 +233,8 @@ def test_design_commands_list_export_and_import(
     assert (
         _run(home, "design", "export", "Shop", "main", "--format", "json", "-o", str(target)) == 0
     )
-    assert target.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert target.stat().st_mode & 0o777 == 0o600
     assert (
         _run(home, "design", "export", "Shop", "Main", "--format", "json", "-o", str(target)) == 2
     )
@@ -239,3 +249,27 @@ def test_design_commands_list_export_and_import(
     assert "was not imported" in capsys.readouterr().err
     assert _run(home, "design", "import", "Shop", str(tmp_path / "missing.json")) == 2
     assert _run(home, "design", "list", "Nobody") == 2
+
+
+def test_a_port_another_program_is_using_is_not_called_free() -> None:
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen(1)
+        assert cli._port_is_free(taken.getsockname()[1]) is False
+
+
+def test_exports_survive_a_terminal_that_cannot_show_every_character(tmp_path: Path) -> None:
+    """Output sent to a file on Windows used an encoding that cannot hold the standards' text."""
+    home = tmp_path / "data"
+    assert _run(home, "init", "--sample") == 0
+    connection = sqlite3.connect(home / "kotidam.sqlite3")
+    (project,) = connection.execute("SELECT id FROM project").fetchone()
+    connection.close()
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "kotidam", "--home", str(home), "export", project],
+        capture_output=True, check=False, env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")[-300:]
+    text = result.stdout.decode("utf-8")
+    assert "v5.0.0-" in text
+    assert any(ord(ch) > 127 for ch in text), "the record contains characters beyond ASCII"

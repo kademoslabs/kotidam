@@ -1,25 +1,37 @@
+import { reviewPage } from "/ui/review.js";
 import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
+import { checksPage, closeChecks } from "/ui/checks.js";
 import { closeDesign, designPage, designsPanel, leaveDesign } from "/ui/design.js";
 import { LABELS, citation, download, fail, h, show, tag } from "/ui/dom.js";
+import { helpPage } from "/ui/help.js";
+import { learnPage, lessonCard, lessonPage } from "/ui/learn.js";
+import { projectFrame, setNav, setTitle } from "/ui/shell.js";
 
 let meta = null;
 
 function signedOutPage(message) {
   document.getElementById("sign-out").hidden = true;
+  document.getElementById("nav").hidden = true;
+  setTitle("Sign in");
   show(
+    h("img", { class: "signin-mark", src: "/ui/favicon.svg", alt: "", width: "56", height: "56" }),
     h("h1", {}, "Open Kotidam from your terminal"),
     message ? h("p", { class: "error", role: "alert" }, message) : null,
-    h("p", {}, "For your protection, this page only opens through a one-time link."),
+    h("p", { class: "lead" }, "For your protection, this page only opens through a one-time link."),
     h("div", { class: "card" },
       h("p", {}, "In a terminal, run:"),
-      h("p", {}, h("code", {}, "kotidam open")),
+      h("pre", { class: "code" }, "kotidam open"),
       h("p", { class: "muted" }, "If Kotidam is not running yet, run ", h("code", {}, "kotidam start"), ".")),
   );
 }
 
 // ---- home -----------------------------------------------------------------
 
+const STATE_WORD = { done: "Done", todo: "To do", attention: "Look again" };
+
 async function homePage() {
+  setNav("projects");
+  setTitle("Projects");
   const projects = await api.get("/api/projects");
   const status = h("p", { role: "status" });
   const picker = h("input", { type: "file", accept: "application/json,.json", hidden: true,
@@ -37,31 +49,47 @@ async function homePage() {
       location.hash = `#/p/${project.id}`;
     } catch (error) { status.replaceChildren(fail(error)); }
   } }, "Look at a sample project");
+  const actions = h("div", { class: "row" },
+    h("a", { class: "button primary", href: "#/new" }, "Start a new project"),
+    sample,
+    h("button", { type: "button", class: "quiet", onclick: () => picker.click() }, "Import a project file"),
+    picker);
+
+  if (!projects.length) {
+    show(
+      h("h1", {}, "Welcome to Kotidam"),
+      h("p", { class: "lead" },
+        "Kotidam helps you build security into an application, one step at a time. ",
+        "Everything you enter stays on this computer."),
+      h("ol", { class: "welcome" },
+        h("li", {}, h("b", {}, "Describe your application"),
+          h("span", { class: "muted" }, "Answer a few questions. “Not sure” is a fine answer.")),
+        h("li", {}, h("b", {}, "See what applies"),
+          h("span", { class: "muted" }, "Get the security requirements that fit, from the OWASP standards, in plain language.")),
+        h("li", {}, h("b", {}, "Work through it"),
+          h("span", { class: "muted" }, "Think through the design, check the code, and record what has been done."))),
+      actions, status,
+      h("p", { class: "muted gap-top" }, "New to this? The sample project is already filled in, so you can look around first. ",
+        h("a", { href: "#/learn" }, "Short lessons"), " are there whenever you want them."));
+    return;
+  }
   show(
-    h("h1", {}, projects.length ? "Your projects" : "Welcome to Kotidam"),
-    projects.length ? null : h("p", {},
-      "Answer a few questions about your application and get the list of security ",
-      "requirements that apply to it, taken from the OWASP standards. ",
-      "You can answer “not sure” to anything."),
-    h("div", { class: "row" },
-      h("a", { class: "button primary", href: "#/new" }, "Start a new project"),
-      sample,
-      h("button", { type: "button", onclick: () => picker.click() }, "Import a project file"),
-      picker),
+    h("div", { class: "pagehead" }, h("div", {}, h("h1", {}, "Your projects")), actions),
     status,
-    projects.map((project) => h("div", { class: "card" },
+    h("div", { class: "projects" }, projects.map((project) => h("div", { class: "card" },
       h("h2", {}, h("a", { href: `#/p/${project.id}` }, project.name)),
-      h("p", { class: "muted" },
-        `Level ${project.target_level} · ${project.summary.applicability.applicable} apply · `,
-        `${project.summary.applicability.unknown} to decide · `,
-        `${project.summary.verification_of_applicable.pass} met`),
-      h("p", {}, h("b", {}, "Next: "), project.summary.next_step.text))),
+      h("div", { class: "muted small" },
+        `Level ${project.target_level} · ${project.pathway.done} of ${project.pathway.total} stages complete`),
+      h("div", { class: "meter", role: "presentation" }, h("span", { class: `w${project.pathway.done}` })),
+      h("p", {}, h("b", {}, "Next: "), project.pathway.next.detail)))),
   );
 }
 
 // ---- new project wizard -----------------------------------------------------
 
 function wizardPage() {
+  setNav("projects");
+  setTitle("New project");
   const steps = meta.questionnaire;
   const answers = {};
   for (const step of steps) for (const q of step.questions) answers[q.name] = "unknown";
@@ -148,24 +176,82 @@ function wizardPage() {
   render();
 }
 
-// ---- project ----------------------------------------------------------------
+// ---- a project: overview ------------------------------------------------------
 
-async function projectPage(id) {
-  const view = { filter: "applicable", detail: null, askResult: null };
-  let project;
-  let requirements;
-  let designs;
-
-  async function load() {
-    [project, requirements, designs] = await Promise.all([
-      api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/requirements`),
-      designsPanel(id)]);
-  }
-
-  async function exportAs(format) {
+async function overviewPage(id) {
+  const [project, path, suggested] = await Promise.all([
+    api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/pathway`),
+    api.get(`/api/projects/${id}/lessons`)]);
+  setTitle(project.name);
+  const status = h("p", { role: "status" });
+  const a = project.summary.applicability;
+  const v = project.summary.verification_of_applicable;
+  const exportAs = async (format) => {
     const text = await api.text(`/api/projects/${id}/export?format=${format}`);
     download(`kotidam-requirements.${format === "json" ? "json" : "md"}`, text,
       format === "json" ? "application/json" : "text/markdown");
+  };
+  const next = path.next;
+  show(
+    projectFrame(project, "overview"),
+    h("h1", {}, project.name),
+    project.description ? h("p", { class: "lead" }, project.description) : null,
+    project.is_sample ? h("p", { class: "notice" }, "This is a sample with invented answers. Change anything; delete it when you are done.") : null,
+    h("section", { class: "hero", "aria-labelledby": "next-title" },
+      h("div", {},
+        h("div", { class: "eyebrow" }, "Your next step"),
+        h("h2", { id: "next-title" }, next.title),
+        h("p", {}, next.detail)),
+      next.to ? h("a", { class: "button primary", href: `#/p/${id}/${next.to}` }, next.action) : null),
+    h("h2", {}, `Where this project stands (${path.done} of ${path.total} complete)`),
+    h("ol", { class: "path" }, path.stages.map((stage) =>
+      h("li", { class: `stage ${stage.state}${stage.current ? " current" : ""}` },
+        h("div", {},
+          h("b", {}, stage.title), h("span", { class: `tag ${stage.state}` }, STATE_WORD[stage.state]),
+          h("p", {}, stage.detail)),
+        h("a", { class: "button", href: `#/p/${id}/${stage.to}`,
+          "aria-label": `${stage.action}: ${stage.title}` }, stage.action)))),
+    suggested.length ? h("section", {},
+      h("h2", {}, "Worth reading for this project"),
+      h("div", { class: "lessons" }, suggested.slice(0, 3).map((lesson) => lessonCard(lesson)))) : null,
+    h("details", { class: "more" },
+      h("summary", {}, "Numbers, export and delete"),
+      h("p", { class: "muted gap-top" }, `Level ${project.target_level}. ${project.level_rationale}`),
+      h("div", { class: "tiles" },
+        h("div", { class: "tile" }, h("b", {}, a.applicable), "apply"),
+        h("div", { class: "tile" }, h("b", {}, a.unknown), "to be decided"),
+        h("div", { class: "tile" }, h("b", {}, a.not_applicable), "do not apply"),
+        h("div", { class: "tile" }, h("b", {}, v.pass), "met, with evidence"),
+        h("div", { class: "tile" }, h("b", {}, v.not_assessed), "not assessed yet")),
+      h("p", { class: "muted" }, "These numbers are a working record, not a statement of compliance."),
+      h("div", { class: "row" },
+        h("button", { type: "button", onclick: () => exportAs("markdown").catch((e) => status.replaceChildren(fail(e))) }, "Download as Markdown"),
+        h("button", { type: "button", onclick: () => exportAs("json").catch((e) => status.replaceChildren(fail(e))) }, "Download as JSON"),
+        h("button", { type: "button", class: "danger", onclick: async () => {
+          if (!window.confirm(`Delete “${project.name}” and all its decisions and evidence? This cannot be undone.`)) return;
+          try { await api.del(`/api/projects/${id}`); location.hash = "#/"; }
+          catch (error) { status.replaceChildren(fail(error)); }
+        } }, "Delete this project")),
+      status),
+  );
+}
+
+async function designTab(id) {
+  const [project, panel] = await Promise.all([api.get(`/api/projects/${id}`), designsPanel(id)]);
+  setTitle(`Design · ${project.name}`);
+  show(projectFrame(project, "design"), panel);
+}
+
+// ---- a project: requirements --------------------------------------------------
+
+async function requirementsPage(id) {
+  const view = { filter: "applicable", detail: null, askResult: null };
+  let project;
+  let requirements;
+
+  async function load() {
+    [project, requirements] = await Promise.all([
+      api.get(`/api/projects/${id}`), api.get(`/api/projects/${id}/requirements`)]);
   }
 
   function requirementRow(r) {
@@ -216,7 +302,7 @@ async function projectPage(id) {
     const base = `/api/projects/${id}/requirements/${encodeURIComponent(r.id)}`;
 
     return [
-      h("p", {}, h("button", { type: "button", onclick: () => { view.detail = null; render(); } }, "← Back to the list")),
+      h("p", {}, h("button", { type: "button", class: "quiet", onclick: () => { view.detail = null; render(); } }, "← Back to the list")),
       h("h1", {}, r.section_name),
       h("p", { class: "cite" }, `${citation(r.id)} · ${r.chapter_name} · Level ${r.level}`),
       h("blockquote", { class: "quote" }, r.text),
@@ -227,6 +313,8 @@ async function projectPage(id) {
         h("h3", {}, "Why it matters"), h("p", {}, g.why),
         h("h3", {}, "What to do"), h("p", {}, g.how),
         h("p", { class: "muted" }, `Kotidam guidance (${g.title}), licensed ${g.licence}. It explains the requirement; it does not replace it.`))),
+      r.lesson ? h("p", {}, "Want the background? Read the lesson ",
+        h("a", { href: `#/learn/${r.lesson.id}` }, r.lesson.title), ".") : null,
       h("div", { class: "card" },
         h("h2", {}, "Does it apply to this project?"),
         h("p", {}, tag(r.applicability), " ", r.rationale),
@@ -292,7 +380,8 @@ async function projectPage(id) {
   }
 
   function render() {
-    if (view.detail) { show(detailPage(view.detail)); return; }
+    setTitle(`Requirements · ${project.name}`);
+    if (view.detail) { show(projectFrame(project, "requirements", citation(view.detail.id)), detailPage(view.detail)); return; }
     const a = project.summary.applicability;
     const v = project.summary.verification_of_applicable;
     const filters = [
@@ -303,42 +392,22 @@ async function projectPage(id) {
       ["fail", `Not met (${v.fail})`],
       ["pass", `Met (${v.pass})`],
     ];
+    if (view.filter === "applicable" && a.unknown && !view.chosen) view.filter = "unknown";
     const rows = requirements.filter((r) =>
       ["applicable", "unknown", "not_applicable"].includes(view.filter)
         ? r.applicability === view.filter
         : r.applicability === "applicable" && r.verification === view.filter);
-    const status = h("p", { role: "status" });
     show(
-      h("h1", {}, project.name),
-      project.is_sample ? h("p", { class: "notice" }, "This is a sample with invented answers. Change anything; delete it when you are done.") : null,
-      project.description ? h("p", {}, project.description) : null,
-      h("p", { class: "muted" }, `Level ${project.target_level}. ${project.level_rationale}`),
+      projectFrame(project, "requirements"),
+      h("h1", {}, "Requirements"),
+      h("p", { class: "lead" }, "The security requirements that fit this application, from the OWASP standards. Open one to read it in plain language, decide whether it applies, and record how it was met."),
       h("div", { class: "next" }, h("b", {}, "Your next step: "), project.summary.next_step.text),
-      h("div", { class: "tiles" },
-        h("div", { class: "tile" }, h("b", {}, a.applicable), "apply"),
-        h("div", { class: "tile" }, h("b", {}, a.unknown), "to be decided"),
-        h("div", { class: "tile" }, h("b", {}, a.not_applicable), "do not apply"),
-        h("div", { class: "tile" }, h("b", {}, v.pass), "met, with evidence"),
-        h("div", { class: "tile" }, h("b", {}, v.not_assessed), "not assessed yet")),
-      h("p", { class: "muted" }, "These numbers are a working record, not a statement of compliance."),
-      designs,
       askPanel(),
-      h("h2", {}, "Requirements"),
-      h("div", { class: "row", role: "group", "aria-label": "Filter requirements" },
+      h("div", { class: "row gap-top", role: "group", "aria-label": "Filter requirements" },
         filters.map(([value, label]) => h("button", { type: "button",
           class: value === view.filter ? "primary" : "", "aria-pressed": String(value === view.filter),
-          onclick: () => { view.filter = value; render(); } }, label))),
-      rows.length ? grouped(rows) : h("p", { class: "muted" }, "Nothing in this group."),
-      h("h2", {}, "Export or delete"),
-      h("div", { class: "row" },
-        h("button", { type: "button", onclick: () => exportAs("markdown").catch((e) => status.replaceChildren(fail(e))) }, "Download as Markdown"),
-        h("button", { type: "button", onclick: () => exportAs("json").catch((e) => status.replaceChildren(fail(e))) }, "Download as JSON"),
-        h("button", { type: "button", class: "danger", onclick: async () => {
-          if (!window.confirm(`Delete “${project.name}” and all its decisions and evidence? This cannot be undone.`)) return;
-          try { await api.del(`/api/projects/${id}`); location.hash = "#/"; }
-          catch (error) { status.replaceChildren(fail(error)); }
-        } }, "Delete this project")),
-      status,
+          onclick: () => { view.filter = value; view.chosen = true; render(); } }, label))),
+      h("div", { id: "list" }, rows.length ? grouped(rows) : h("p", { class: "muted gap-top" }, "Nothing in this group.")),
     );
   }
 
@@ -351,7 +420,9 @@ async function projectPage(id) {
 async function route() {
   if (!hasSession()) { closeDesign(); signedOutPage(); return; }
   if (!leaveDesign()) return;
+  closeChecks();
   document.getElementById("sign-out").hidden = false;
+  document.getElementById("nav").hidden = false;
   try {
     if (!meta) {
       meta = await api.get("/api/meta");
@@ -362,15 +433,28 @@ async function route() {
           meta.standards.map((s) => `${s.name} ${s.version} (${s.licence})`).join(" · ")));
     }
     const path = location.hash.replace(/^#/, "") || "/";
-    const project = /^\/p\/([0-9a-f-]{36})$/.exec(path);
-    const design = /^\/p\/([0-9a-f-]{36})\/d\/([0-9a-f-]{36})$/.exec(path);
+    const id = "([0-9a-f-]{36})";
+    const match = (pattern) => new RegExp(`^/p/${id}${pattern}$`).exec(path);
+    const design = match(`/d/${id}`);
+    const lesson = /^\/learn\/([a-z][a-z0-9-]{2,40})$/.exec(path);
+    let found;
     if (path === "/new") wizardPage();
+    else if (path === "/learn") await learnPage();
+    else if (lesson) await lessonPage(lesson[1], meta);
+    else if (path === "/help") await helpPage(meta);
     else if (design) await designPage(design[1], design[2]);
-    else if (project) await projectPage(project[1]);
+    else if ((found = match("/checks"))) await checksPage(found[1]);
+    else if ((found = match("/requirements"))) await requirementsPage(found[1]);
+    else if ((found = match("/design"))) await designTab(found[1]);
+    else if ((found = match("/review"))) await reviewPage(found[1]);
+    else if ((found = match(""))) await overviewPage(found[1]);
     else await homePage();
   } catch (error) {
-    if (hasSession()) show(h("h1", {}, "Something went wrong"), fail(error),
-      h("p", {}, h("a", { href: "#/" }, "Back to your projects")));
+    if (hasSession()) {
+      setTitle("Something went wrong");
+      show(h("h1", {}, "Something went wrong"), fail(error),
+        h("p", {}, h("a", { href: "#/" }, "Back to your projects")));
+    }
   }
 }
 

@@ -1,0 +1,124 @@
+format: kotidam-lesson
+schema_version: 1
+id: authorisation
+kind: lesson
+title: Deciding what each person may do
+topic: Authorisation
+minutes: 7
+summary: >-
+  Signing in says who someone is. Authorisation decides what they may see and do. The most
+  common serious flaw in web applications is a missing check on whose data is being asked for.
+sections:
+  - heading: Why it matters
+    text: |
+      Once signed in, a person can send any request they like, not only the ones the screen offers. If the server does not check each request, any signed-in user can read or change other people's data by altering a number in the address.
+  - heading: What goes wrong
+    text: |
+      The record is fetched by its identifier alone. The code checks that someone is signed in, but not that the record belongs to them.
+
+      The check is done in the browser: a button is hidden, but the address it would call still works.
+
+      A new route is added and nobody remembers to add its check, because allowing is the default.
+
+      The role or the owner is read from the request itself, where the sender can set it.
+  - heading: What to do
+    text: |
+      Check on the server, on every request, both whether this kind of action is allowed for this person and whether this particular record is theirs to touch.
+
+      Make refusal the default. A route with no stated rule should be closed, not open.
+
+      Take the identity from the session the server issued, never from a field the request carries.
+
+      Put the ownership condition into the data query itself where you can, so that a forgotten check returns nothing instead of someone else's record.
+
+      Write the rules down: who may do what to which data. Tests can then check them.
+patterns:
+  - title: Ask for the record and its owner together
+    why: When the owner is part of the query, a request for someone else's record finds nothing. The check cannot be forgotten separately from the fetch.
+    examples:
+      - language: python
+        avoid: |
+          def get_note(db, user_id: str, note_id: str):
+              return db.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
+        prefer: |
+          def get_note(db, user_id: str, note_id: str):
+              row = db.execute(
+                  "SELECT * FROM notes WHERE id = ? AND owner = ?", (note_id, user_id)
+              ).fetchone()
+              if row is None:
+                  raise LookupError("no such note")   # the same answer for "not yours"
+              return row
+      - language: typescript
+        avoid: |
+          async function getNote(db: Db, userId: string, noteId: string) {
+            return db.get("SELECT * FROM notes WHERE id = ?", [noteId]);
+          }
+        prefer: |
+          async function getNote(db: Db, userId: string, noteId: string) {
+            const row = await db.get(
+              "SELECT * FROM notes WHERE id = ? AND owner = ?", [noteId, userId]);
+            if (!row) throw new Error("no such note"); // the same answer for "not yours"
+            return row;
+          }
+  - title: Take identity and role from the server's session, not from the request
+    why: Anything in the body, the query string or a header the client sets can be changed by the sender.
+    examples:
+      - language: python
+        avoid: |
+          def delete_user(request, target_id: str) -> None:
+              if request.json.get("is_admin"):
+                  remove(target_id)
+        prefer: |
+          def delete_user(session_user, target_id: str) -> None:
+              if "admin" not in session_user.roles:    # roles loaded by the server
+                  raise PermissionError("not allowed")
+              remove(target_id)
+      - language: typescript
+        avoid: |
+          function deleteUser(body: { isAdmin?: boolean }, targetId: string): void {
+            if (body.isAdmin) remove(targetId);
+          }
+        prefer: |
+          function deleteUser(sessionUser: { roles: string[] }, targetId: string): void {
+            if (!sessionUser.roles.includes("admin")) throw new Error("not allowed");
+            remove(targetId);
+          }
+review:
+  - For each route that takes an identifier, where is it checked that the record belongs to the caller?
+  - What happens when a route has no rule at all, is it open or closed?
+  - Is any decision based on a role, owner or price that the request itself supplies?
+  - Is there a test that signs in as one user and asks for another user's record?
+references:
+  requirements:
+    - asvs:5.0.0:V8.1.1
+    - asvs:5.0.0:V8.2.1
+    - asvs:5.0.0:V8.2.2
+    - asvs:5.0.0:V8.3.1
+  cwe: [CWE-285, CWE-639, CWE-862, CWE-863]
+  threats: [elevation_of_privilege, information_disclosure]
+  finding_kinds: []
+questions:
+  - text: A signed-in user changes /orders/1041 to /orders/1042 in the address bar and sees someone else's order. What was missing?
+    options:
+      - Encryption of the connection
+      - A check on the server that the order belongs to the person asking
+      - A longer order number
+      - A second sign-in factor
+    answer: 1
+    why: The server confirmed that someone was signed in but not that this order was theirs. Longer or random identifiers make guessing harder but are not a permission check.
+  - text: The "Delete" button is hidden for ordinary users by the page's JavaScript. Is that enough?
+    options:
+      - Yes, because they cannot press it
+      - Yes, if the JavaScript is minified
+      - No, the server must refuse the request itself
+      - No, the button should be disabled instead of hidden
+    answer: 2
+    why: Anyone can send the request without the page. Hiding a control is for convenience; the rule has to be enforced where the user cannot change it.
+  - text: Which default is safer for a route that nobody has written a rule for?
+    options:
+      - Allow, so that new features work straight away
+      - Refuse, until a rule says who may use it
+      - Allow for signed-in users
+      - Ask the browser
+    answer: 1
+    why: With refusal as the default, a forgotten rule shows up as a feature that does not work, which gets noticed and fixed. With allowing as the default, it shows up as a leak.

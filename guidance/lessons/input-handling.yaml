@@ -1,0 +1,128 @@
+format: kotidam-lesson
+schema_version: 1
+id: input-handling
+kind: lesson
+title: Keeping outside text from becoming instructions
+topic: Input handling
+minutes: 9
+summary: >-
+  Injection happens when text from outside is mixed into something another program reads as
+  instructions: a database query, a command line or a web page. The cure is to keep the two apart.
+sections:
+  - heading: Why it matters
+    text: |
+      Databases, shells and browsers all read text and act on it. If your application builds that text by joining its own words with words from a visitor, the other program cannot tell which is which. The visitor can then add instructions of their own.
+
+      This family of flaws lets attackers read or destroy whole databases, run programs on the server, or run script in other users' browsers.
+  - heading: What goes wrong
+    text: |
+      A query is built with string joining, an f-string or a template literal.
+
+      A command line is built from input and handed to a shell.
+
+      Text that came from a user is placed into a page as markup instead of as text.
+
+      Input is checked only in the browser, or checked against a list of "bad" characters that someone forgot to complete.
+
+      Data from outside is turned back into live objects with a format that can carry code, such as Python's pickle.
+  - heading: What to do
+    text: |
+      Use the mechanism that keeps data separate: parameters for queries, a list of arguments for programs, text-only insertion or the template engine's escaping for pages.
+
+      Validate input on the server against what you expect (a type, a range, a length, a fixed list of choices), and refuse the rest. Validation narrows what can arrive; it does not replace the separation above.
+
+      Encode at the point of output, for the place the value is going. The same value needs different treatment in HTML, in a URL and in JavaScript.
+
+      Read outside data with formats that hold only data, such as JSON, and check its shape.
+patterns:
+  - title: Pass values to the database as parameters
+    why: A parameter is always treated as a value. No quoting trick can turn it into part of the query.
+    examples:
+      - language: python
+        avoid: |
+          cursor.execute(f"SELECT * FROM notes WHERE owner = '{owner}'")
+        prefer: |
+          cursor.execute("SELECT * FROM notes WHERE owner = ?", (owner,))
+      - language: typescript
+        avoid: |
+          await db.all(`SELECT * FROM notes WHERE owner = '${owner}'`);
+        prefer: |
+          await db.all("SELECT * FROM notes WHERE owner = ?", [owner]);
+  - title: Run other programs with a list of arguments and no shell
+    why: Without a shell, characters such as ; and | are just characters in one argument.
+    examples:
+      - language: python
+        avoid: |
+          import subprocess
+
+          subprocess.run("convert " + filename + " out.png", shell=True)
+        prefer: |
+          import subprocess
+
+          subprocess.run(["convert", "--", filename, "out.png"], check=True)
+      - language: typescript
+        avoid: |
+          import { exec } from "node:child_process";
+
+          exec("convert " + filename + " out.png");
+        prefer: |
+          import { execFile } from "node:child_process";
+
+          execFile("convert", ["--", filename, "out.png"]);
+  - title: Put outside text into a page as text
+    why: Text inserted as text is displayed. Text inserted as markup is run.
+    examples:
+      - language: python
+        avoid: |
+          page = "<p>Hello " + name + "</p>"
+        prefer: |
+          from html import escape
+
+          page = "<p>Hello " + escape(name) + "</p>"   # or a template engine with escaping on
+      - language: typescript
+        avoid: |
+          greeting.innerHTML = "Hello " + name;
+        prefer: |
+          greeting.textContent = "Hello " + name;
+review:
+  - Search for query text built with +, f-strings, format or template literals. Is every value a parameter?
+  - Search for shell=True, exec( and system(. Can any part of the command come from outside?
+  - Where does user-supplied text reach a page? Is it inserted as text or escaped by the template?
+  - Is each input validated on the server against an expected type, range or list?
+  - Is pickle, or any other format that can carry code, used on data from outside?
+references:
+  requirements:
+    - asvs:5.0.0:V1.2.1
+    - asvs:5.0.0:V1.2.4
+    - asvs:5.0.0:V1.2.5
+    - asvs:5.0.0:V1.5.2
+    - asvs:5.0.0:V2.2.1
+    - asvs:5.0.0:V2.2.2
+  cwe: [CWE-20, CWE-22, CWE-78, CWE-79, CWE-89, CWE-502]
+  threats: [tampering]
+  finding_kinds: []
+questions:
+  - text: Which change reliably prevents SQL injection in a query that uses a visitor's search word?
+    options:
+      - Removing quote characters from the word
+      - Passing the word as a query parameter
+      - Checking the word's length in the browser
+      - Converting the word to upper case
+    answer: 1
+    why: A parameter is never read as part of the query. Removing characters depends on the list being complete for every database and encoding, and browser checks can be skipped.
+  - text: A file name from an upload is used in subprocess.run(..., shell=True). The name is "a.png; rm -rf /". What happens?
+    options:
+      - The program is asked to open a file with an odd name
+      - The shell runs the first command and then the second
+      - Python refuses to run it
+      - Nothing, because the name contains a space
+    answer: 1
+    why: The shell treats the semicolon as the end of one command and the start of another. Given as one item in a list of arguments, with no shell, the same text would only be an odd file name.
+  - text: Is validating input enough to prevent injection on its own?
+    options:
+      - Yes, if the validation is strict
+      - Yes, if it is done on the server
+      - No. It reduces what can arrive, but values must still be kept separate from instructions
+      - No, validation is not useful
+    answer: 2
+    why: Legitimate values can contain quotes and symbols (a surname, a note). Validation narrows the input; parameters, argument lists and output encoding are what stop it being read as instructions.

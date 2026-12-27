@@ -122,6 +122,10 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_exchange.py::test_search_syntax_cannot_be_injected and tests/test_rules.py::test_hostile_text_is_stored_as_data_and_limited - all SQL is parameterised."
+  V1.2.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_runner.py::test_arguments_are_never_interpreted_by_a_shell and tests/test_scan_web.py::test_the_source_folder_is_checked_and_unknown_tools_are_refused - scanners are started from fixed argument lists with no shell; the API accepts only the identifier of a built-in check."
   V2.2.1:
     status: pass
     method: automated_test
@@ -154,3 +158,63 @@ verification:
     status: pass
     method: automated_test
     evidence: "tests/test_web.py::test_sign_out_ends_the_session and ::test_sessions_time_out_and_sign_out_works"
+  V3.4.3:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_security_headers_on_every_response and tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code - one policy on every response: default-src 'none' (which covers object-src), base-uri 'none', scripts and styles from the same origin only, no inline code."
+  V3.4.4:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_security_headers_on_every_response - 'X-Content-Type-Options: nosniff' on pages, files, API replies and refusals."
+  V3.4.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_security_headers_on_every_response - 'Referrer-Policy: no-referrer' on every response."
+  V3.4.6:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_content_security_policy_forbids_inline_and_remote_code and tests/test_web.py::test_security_headers_on_every_response - frame-ancestors 'none' on every response."
+  V3.5.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_cross_origin_writes_are_refused_even_with_a_session and tests/test_web.py::test_write_without_origin_is_refused - every request that changes something must carry the application's own Origin; the session token travels in a header the browser never adds by itself."
+  V5.4.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_gate.py::test_review_from_the_browser - downloads carry a Content-Disposition file name fixed by the server; no file name supplied by a user is ever used."
+  V7.2.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_one_time_code_works_exactly_once and tests/test_web.py::test_sessions_are_not_shared_between_server_runs - a new random token per sign-in, valid for one server run; there is no static key."
+  V7.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_sessions_time_out_and_sign_out_works - 30 minutes without use ends the session; the value and its reason are in ADR-010."
+  V7.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_sessions_time_out_and_sign_out_works - a session ends after 12 hours however busy; the value and its reason are in ADR-010."
+  V8.3.1:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_everything_but_health_and_sign_in_needs_a_session and tests/test_gate.py::test_review_is_scoped_to_the_project_and_needs_a_session - the session and the project are checked by the server for every route; the page's own checks are for convenience only."
+  V13.4.5:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_api_documentation_is_not_exposed - no /docs, /redoc or /openapi.json; tests/test_web.py::test_only_known_ui_files_are_served."
+  V14.3.2:
+    status: pass
+    method: automated_test
+    evidence: "tests/test_web.py::test_security_headers_on_every_response - 'Cache-Control: no-store' on every response."
+  V15.1.1:
+    status: pass
+    method: design_evidence
+    evidence: "docs/dependencies.md, 'Dependency budget' - remediation time frames by severity (7 days, 30 days, next release) and how updates arrive (reviewed, after a seven-day cool-down)."
+  V15.1.2:
+    status: pass
+    method: design_evidence
+    evidence: "scripts/release.py writes a CycloneDX list of every shipped package from uv.lock with each release, checked by tests/test_release.py::test_the_list_of_parts_is_repeatable_and_includes_the_standards; docs/dependencies.md is the reviewed register; uv.lock pins every package to the Python Package Index with hashes."
+  V15.2.1:
+    status: pass
+    method: automated_test
+    evidence: "The CircleCI step 'Audit dependencies for known vulnerabilities' (uv audit --locked) runs on every pipeline and fails it on a known vulnerability. Run by hand on 27 December 2026: none in 33 packages. This result is true for that day only."

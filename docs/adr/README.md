@@ -23,5 +23,17 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-013](ADR-013-optional-local-ai-assistant.md) | The AI assistant is optional, local, tool-less and checked | Accepted |
 | [ADR-014](ADR-014-design-diagram-format-and-editor.md) | Designs are a small versioned graph, edited without new dependencies | Accepted |
 | [ADR-015](ADR-015-threat-suggestions-and-review.md) | Threats are suggested by fixed rules, decided by people, re-opened on change | Accepted |
+| [ADR-016](ADR-016-scanner-sandbox-and-tool-broker.md) | Scanners run from a fixed list, on a private copy, in a sandbox with no network | Accepted |
+| [ADR-017](ADR-017-findings-and-imported-results.md) | Scanner results are untrusted input, stored as bounded findings, never proof | Accepted |
+| [ADR-018](ADR-018-finding-decisions.md) | People decide about findings with a reason; decisions come back when facts change; nothing is merged automatically | Accepted |
+| [ADR-019](ADR-019-evidence-view-and-ai-explanation.md) | The evidence view keeps no code; the AI may explain a finding and may not judge it | Accepted |
+| [ADR-020](ADR-020-lessons-recommendations-and-tutor.md) | Lessons are fixed text chosen by fixed rules; the AI tutor was measured and is not shipped | Accepted |
+| [ADR-021](ADR-021-interface-and-themes.md) | One stylesheet built on named tokens, with a light and a dark theme the person chooses | Accepted |
+| [ADR-022](ADR-022-editor-integration-deferred.md) | No editor extension yet; the command line and standard file formats are the integration | Accepted |
+| [ADR-023](ADR-023-release-gate.md) | The release gate is a fixed set of rules with three outcomes, and reads no AI output | Accepted |
+| [ADR-024](ADR-024-assurance-record.md) | The assurance record is one checksummed file of facts, not a score and not a signature | Accepted |
+| [ADR-025](ADR-025-release-integrity-and-offline-install.md) | Releases are repeatable and checksummed, with a list of parts and an offline bundle; not yet signed | Accepted |
+| [ADR-026](ADR-026-local-only-deployment.md) | Kotidam stays a single-person, local tool; team use and active scanning are later work | Accepted |
+| [ADR-027](ADR-027-brand-in-the-interface.md) | The interface carries the project's own mark and colours (extends ADR-021) | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

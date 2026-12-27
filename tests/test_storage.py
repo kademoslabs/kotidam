@@ -59,9 +59,9 @@ def test_database_file_is_owner_only_and_loose_one_is_refused(tmp_path: Path) ->
 def test_migrations_apply_once_and_are_recorded(tmp_path: Path) -> None:
     connection = connect(tmp_path / "db.sqlite3")
     assert schema_version(connection) == 0
-    assert migrate(connection) == [1, 2]
+    assert migrate(connection) == [1, 2, 3, 4, 5]
     assert migrate(connection) == []
-    assert schema_version(connection) == 2
+    assert schema_version(connection) == 5
     assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
@@ -76,7 +76,7 @@ def test_database_from_a_newer_version_is_refused(tmp_path: Path) -> None:
 def test_changed_migration_is_refused(tmp_path: Path) -> None:
     connection = connect(tmp_path / "db.sqlite3")
     migrate(connection)
-    connection.execute("UPDATE schema_migration SET checksum = 'tampered' WHERE version = 2")
+    connection.execute("UPDATE schema_migration SET checksum = 'tampered' WHERE version = 5")
     with pytest.raises(MigrationError, match="has changed"):
         migrate(connection)
 
@@ -150,4 +150,36 @@ def test_restore_refuses_a_file_that_is_not_a_kotidam_database(tmp_path: Path) -
     for bad in (other, tmp_path / "junk.bin"):
         with pytest.raises(MigrationError):
             restore_database(bad, database)
-    assert schema_version(connect(database)) == 2
+    assert schema_version(connect(database)) == 5
+
+
+# --- Windows: privacy comes from the user folder, not from permission bits ----------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "inside"),
+    [
+        (r"C:\Users\ana\AppData\Local\kotidam", True),
+        (r"c:\users\ANA\appdata\local\kotidam\run", True),
+        ("C:/Users/ana/AppData/Local/kotidam", True),
+        (r"C:\Users\ana", True),
+        (r"C:\Users\anabel\kotidam", False),
+        (r"C:\Users\ana\..\bo\kotidam", False),
+        (r"C:\Users\Public\kotidam", False),
+        (r"D:\kotidam", False),
+        (r"\\server\share\kotidam", False),
+        (r"C:\kotidam", False),
+        ("kotidam", False),
+    ],
+)
+def test_windows_data_folder_must_be_inside_the_user_folder(path: str, inside: bool) -> None:
+    assert paths.inside_windows_profile(path, r"C:\Users\ana") is inside
+    assert paths.inside_windows_profile(path, "") is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_on_windows_a_folder_outside_the_user_folder_is_refused(tmp_path: Path) -> None:
+    paths.check_private(paths.ensure_private_dir(tmp_path / "home"))
+    outside = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Temp" / "kotidam-test"
+    with pytest.raises(paths.InsecurePermissions, match="outside your user folder"):
+        paths.check_private(outside)
