@@ -20,7 +20,7 @@ It is a check of a record. It does not prove that code is secure, and it is not 
 ## Try it
 
 ```bash
-uv run kotidam gate "My project"
+kotidam gate "My project"
 ```
 
 ```
@@ -60,8 +60,8 @@ A false alarm with recorded evidence, and a risk accepted by a named person unti
 Without a policy file, the built-in rules apply. To change them:
 
 ```bash
-uv run kotidam gate --print-policy > kotidam-policy.yaml
-uv run kotidam gate "My project" --policy kotidam-policy.yaml
+kotidam gate --print-policy > kotidam-policy.yaml
+kotidam gate "My project" --policy kotidam-policy.yaml
 ```
 
 ```yaml
@@ -109,7 +109,7 @@ A build server usually has none of your Kotidam data, and should not need it. Us
 1. On your workstation, after scanning and deciding:
 
    ```bash
-   uv run kotidam evidence export "My project" -o kotidam-assurance.json --force
+   kotidam evidence export "My project" -o kotidam-assurance.json --force
    git add kotidam-assurance.json && git commit -m "chore: update assurance record"
    ```
 
@@ -135,14 +135,14 @@ This step reads two files and nothing else. It creates no data folder, starts no
 jobs:
   security-record:
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+      - image: cimg/python:3.13
     steps:
       - checkout
       - run:
           name: Check the Kotidam assurance record
           command: |
-            uvx --from "git+https://github.com/kademoslabs/kotidam@<commit>" \
-              kotidam gate --record kotidam-assurance.json --policy kotidam-policy.yaml
+            pip install "kotidam==<version>"
+            kotidam gate --record kotidam-assurance.json --policy kotidam-policy.yaml
 ```
 
 ### GitHub Actions
@@ -153,10 +153,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<commit>
-      - uses: astral-sh/setup-uv@<commit>
+      - uses: actions/setup-python@<commit>
+        with:
+          python-version: "3.13"
       - run: |
-          uvx --from "git+https://github.com/kademoslabs/kotidam@<commit>" \
-            kotidam gate --record kotidam-assurance.json --policy kotidam-policy.yaml
+          pip install "kotidam==<version>"
+          kotidam gate --record kotidam-assurance.json --policy kotidam-policy.yaml
 ```
 
 ### Any other system
@@ -171,7 +173,7 @@ case $? in
 esac
 ```
 
-Replace `<commit>` with a full commit identifier, so that the pipeline always runs the code you reviewed. These examples have been written from each system's documented format; the command they run is tested, the surrounding pipeline files are not.
+Replace `<version>` with the Kotidam version you have reviewed, and `<commit>` with a full commit identifier, so that the pipeline always runs the same code. These examples have been written from each system's documented format; the command they run is tested, the surrounding pipeline files are not.
 
 ### Checking in the pipeline from scratch
 
@@ -180,9 +182,9 @@ You can instead build the state in the pipeline: `kotidam import requirements.js
 ## The assurance record
 
 ```bash
-uv run kotidam evidence export "My project" -o kotidam-assurance.json
-uv run kotidam evidence export "My project" --format markdown -o assurance.md
-uv run kotidam evidence verify kotidam-assurance.json
+kotidam evidence export "My project" -o kotidam-assurance.json
+kotidam evidence export "My project" --format markdown -o assurance.md
+kotidam evidence verify kotidam-assurance.json
 ```
 
 The record holds:

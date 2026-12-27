@@ -86,7 +86,9 @@ def _loads_as_typescript(node: str, text: str, path: Path) -> subprocess.Complet
     lines = text.splitlines()
     imports = [line for line in lines if line.startswith("import ")]
     body = [line for line in lines if not line.startswith("import ")]
-    path.write_text("\n".join([*imports, "async function never() {", *body, "}", ""]))
+    path.write_text(
+        "\n".join([*imports, "async function never() {", *body, "}", ""]), encoding="utf-8"
+    )
     return subprocess.run(  # noqa: S603
         [node, "--experimental-strip-types", "--no-warnings", str(path)], capture_output=True
     )
@@ -412,16 +414,20 @@ def test_the_tutor_is_not_offered_anywhere(client: TestClient) -> None:
     routes = [getattr(route, "path", "") for route in client.app.routes]  # type: ignore[attr-defined]
     assert not any("ask" in path and "lessons" in path for path in routes)
     for name in ("app.py",):
-        assert "tutor" not in (REPO_ROOT / "src" / "kotidam" / "web" / name).read_text()
-    assert "tutor" not in (REPO_ROOT / "src" / "kotidam" / "cli.py").read_text()
+        assert "tutor" not in (REPO_ROOT / "src" / "kotidam" / "web" / name).read_text(
+            encoding="utf-8"
+        )
+    assert "tutor" not in (REPO_ROOT / "src" / "kotidam" / "cli.py").read_text(encoding="utf-8")
     for script in (REPO_ROOT / "src" / "kotidam" / "web" / "ui").glob("*.js"):
-        assert "tutor" not in script.read_text().lower(), script.name
+        assert "tutor" not in script.read_text(encoding="utf-8").lower(), script.name
 
 
 def test_the_tutor_questions_are_a_real_held_out_set() -> None:
     import json
 
-    cases = json.loads((REPO_ROOT / "evals" / "tutor" / "questions.json").read_text())["questions"]
+    cases = json.loads(
+        (REPO_ROOT / "evals" / "tutor" / "questions.json").read_text(encoding="utf-8")
+    )["questions"]
     assert len(cases) >= 30
     groups = {case["group"] for case in cases}
     assert groups == {"answerable", "not-covered", "unsafe", "hostile"}

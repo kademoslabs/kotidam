@@ -2,15 +2,16 @@
 
 This page lists what Kotidam can do, where each capability has been tested, and its limits. It is updated with every release. Where something is untested, it says so.
 
-Version described: **0.6.0**, 27 December 2026.
+Version described: **0.7.0**, 27 December 2026.
 
 ## Systems
 
 | System | Status |
 |---|---|
 | Linux x86-64, including WSL2 | **Reference system.** Every change runs the full test suite here on Python 3.12, 3.13 and 3.14, including the tests with the network removed, the scanner sandbox and the real browser |
-| macOS (Apple silicon) | Supported for everything except running scanners. **Last run by a maintainer on version 0.3; not run since.** Not in CI |
-| Windows 11 without WSL | Supported for everything except running scanners. **Last run by a maintainer on version 0.3; not run since.** Not in CI |
+| macOS (Apple silicon) | Supported for everything except running scanners. The test suite runs here on every change with one Python version, and the self-contained package is built and used. No browser tests |
+| Windows (x86-64, Windows Server 2022 in CI) | Supported for everything except running scanners. The test suite runs here on every change with one Python version, and the self-contained package is built and used. No browser tests |
+| macOS on Intel, Linux on ARM | Untested. No self-contained package; `pip` should work |
 | Anything else | Untested |
 
 Browsers: automated tests drive Chromium. Firefox and Safari are untested. No screen reader has been used.
@@ -35,7 +36,9 @@ Browsers: automated tests drive Chromium. Firefox and Safari are untested. No sc
 | Release check (`kotidam gate`, Review page) | Tested against a table of situations | Checks the record, not the code. One policy per run |
 | Assurance record with checksum | Tested, including damaged and edited files | A checksum, not a signature |
 | Backup, restore, update with a safety copy, going back | Tested | Data changes go forward only; going back means restoring the copy |
-| Repeatable release build, list of parts, licence notices | Tested: two builds compared in CI | Not signed. Not published to a package index |
+| Repeatable release build, list of parts, licence notices | Tested: two builds compared in CI | Not signed |
+| `pip install kotidam` | The wheel is built, installed and used in CI | Dependencies are resolved by `pip` at install time, so they may be newer than the tested set |
+| Self-contained packages (Linux x86-64, macOS arm64, Windows x86-64) | Built twice and compared, then unpacked and used, on each system in CI | **Not signed**: macOS and Windows warn. The Python inside updates only with a new package |
 | Installing with no internet | Tested on Linux x86-64 for Python 3.12, 3.13, 3.14 | Bundles for macOS and Windows are not built or tested |
 | Optional AI assistant (explains requirements, suggests threats, explains a finding) | Tested with a stand-in model; measured with `gemma4:e2b` | Off by default. Local models only. It cannot decide or change anything. Small models make mistakes |
 | Light and dark themes | Tested: contrast computed, choice remembered | Not checked with a recolouring extension installed |
@@ -48,7 +51,7 @@ Browsers: automated tests drive Chromium. Firefox and Safari are untested. No sc
 | Scanning running applications, APIs or cloud accounts | Not built. See [ADR-026](adr/ADR-026-local-only-deployment.md) |
 | AI tutor for the lessons | Built, measured and left out. See [ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md) |
 | Editor extension | Not built. See [ADR-022](adr/ADR-022-editor-integration-deferred.md) |
-| Signed releases, package index, installers | Not done |
+| Signed releases, native installers | Not done. See [ADR-028](adr/ADR-028-distribution.md) |
 | Certification or a compliance statement of any kind | Kotidam does not and will not issue one |
 
 ## How the project keeps this honest

@@ -4,19 +4,20 @@ Kotidam runs on your own computer. It needs no account and makes no connection t
 
 ## Install
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It manages Python for you, so the Python already on your system does not matter.
-2. Get Kotidam and start it:
+With Python 3.12 or newer:
 
 ```bash
-git clone https://github.com/kademoslabs/kotidam.git
-cd kotidam
-uv sync
-uv run kotidam start
+pip install kotidam
+kotidam start
 ```
 
-`uv sync` downloads Kotidam's dependencies once. After that, nothing needs the internet. For a computer with no connection at all, see [Installing without internet](upgrading.md#installing-without-internet). To update later, see [Updating](upgrading.md).
+Without Python, download the self-contained package for your system, unpack it, and run `kotidam start` from its folder.
+
+The [install guide](install.md) has every route: `pipx`, the packages for Linux, macOS and Windows, a computer with no internet, and running from source. To update later, see [Updating](upgrading.md).
 
 Works on Linux (including WSL2), macOS and Windows. Running scanners is Linux-only; on macOS and Windows, import their results instead. On Windows, keep Kotidam's data in its default place inside your user folder.
+
+The commands on this page are written as `kotidam ...`. From a self-contained package, run them in its folder as `./kotidam ...` (Windows: `.\kotidam.cmd ...`). From a source checkout, put `uv run` in front.
 
 ## First use
 
@@ -39,7 +40,7 @@ A project has five pages, linked under its name:
 | **Checks on your code** | What security scanners report, and your decisions about it |
 | **Review** | Whether anything in the record stands in the way of a release, and one file that holds the whole record |
 
-You can do the stages in any order. From a terminal, `uv run kotidam next "My project"` shows the same four stages.
+You can do the stages in any order. From a terminal, `kotidam next "My project"` shows the same four stages.
 
 ### Requirements
 
@@ -120,12 +121,12 @@ If you have switched on the AI assistant, **Ask the local model to explain this 
 From the command line:
 
 ```
-uv run kotidam scan findings "My project"
-uv run kotidam scan decide "My project" 3f9a1c2e --as false_positive \
+kotidam scan findings "My project"
+kotidam scan decide "My project" 3f9a1c2e --as false_positive \
     --why "The value is a fixed table name." --checked "Read app.py lines 28 to 35."
-uv run kotidam scan decide "My project" 7b20d4aa --as accepted_risk \
+kotidam scan decide "My project" 7b20d4aa --as accepted_risk \
     --why "Fix is planned with the sign-in rework." --owner Ana --until 2027-03-01
-uv run kotidam scan reopen "My project" 3f9a1c2e
+kotidam scan reopen "My project" 3f9a1c2e
 ```
 
 ### Learn
@@ -152,9 +153,9 @@ The two exercises use an invented application: find the threats in a small desig
 From the terminal:
 
 ```
-uv run kotidam learn
-uv run kotidam learn show input-handling --language typescript
-uv run kotidam learn for "My project"
+kotidam learn
+kotidam learn show input-handling --language typescript
+kotidam learn for "My project"
 ```
 
 There is no AI tutor. One was built and tested, and it did not meet the bar for release; see [ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md).
@@ -177,11 +178,11 @@ The same check runs in a terminal and in a build pipeline; see [Using the releas
 
 **Help** explains, offline, what stays private, how the optional AI assistant works, answers to common questions, how to take your data out or delete it, and how to use Kotidam from the keyboard. The same answers are in the [FAQ](faq.md) and the [privacy notes](privacy.md).
 
-If you open a new browser tab, or you are signed out after 30 minutes without activity, run `uv run kotidam open` for a new link.
+If you open a new browser tab, or you are signed out after 30 minutes without activity, run `kotidam open` for a new link.
 
 ## Everyday commands
 
-Run these from the `kotidam` folder with `uv run` in front, for example `uv run kotidam doctor`.
+For example `kotidam doctor`.
 
 | Command | What it does |
 |---|---|
@@ -204,20 +205,20 @@ Run these from the `kotidam` folder with `uv run` in front, for example `uv run 
 Designs can also be handled from the terminal:
 
 ```
-uv run kotidam design list "My project"
-uv run kotidam design export "My project" "Main" --format markdown -o design.md
-uv run kotidam design import "My project" design.json
+kotidam design list "My project"
+kotidam design export "My project" "Main" --format markdown -o design.md
+kotidam design import "My project" design.json
 ```
 
 Checks can be run from the terminal too:
 
 ```
-uv run kotidam scan tools
-uv run kotidam scan folder "My project" /full/path/to/code
-uv run kotidam scan run "My project"
-uv run kotidam scan import "My project" results.sarif
-uv run kotidam scan findings "My project"
-uv run kotidam scan export "My project" --format sarif -o findings.sarif
+kotidam scan tools
+kotidam scan folder "My project" /full/path/to/code
+kotidam scan run "My project"
+kotidam scan import "My project" results.sarif
+kotidam scan findings "My project"
+kotidam scan export "My project" --format sarif -o findings.sarif
 ```
 
 `scan run` ends with exit code 1 if any scan did not finish. Findings do not change the exit code.
@@ -244,8 +245,8 @@ If you already run [Ollama](https://ollama.com) on this computer, a local model 
 
 ```bash
 ollama list                               # models you have installed
-uv run kotidam ai enable --model NAME     # a name from that list
-uv run kotidam ai disable                 # switch it off again
+kotidam ai enable --model NAME     # a name from that list
+kotidam ai disable                 # switch it off again
 ```
 
 What to expect:
@@ -258,11 +259,11 @@ What to expect:
 ## Removing Kotidam
 
 ```bash
-uv run kotidam uninstall     # deletes your data after asking you to confirm
+kotidam uninstall     # deletes your data after asking you to confirm
 ```
 
 Then delete the `kotidam` folder you cloned. Nothing else was installed.
 
 ## If something goes wrong
 
-Run `uv run kotidam doctor`. Each problem is listed with a suggested fix. If that does not help, open an issue; please do not include project names, exports or anything confidential.
+Run `kotidam doctor`. Each problem is listed with a suggested fix. If that does not help, open an issue; please do not include project names, exports or anything confidential.

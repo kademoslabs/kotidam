@@ -791,7 +791,10 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
             _say("Nothing was deleted.")
             return 1
     shutil.rmtree(home.root)
-    _say(f"Deleted {home.root}. To remove the program itself: uv tool uninstall kotidam")
+    _say(
+        f"Deleted {home.root}. To remove the program itself, use the tool that installed it, "
+        "for example 'pip uninstall kotidam', or delete the unpacked package folder."
+    )
     return 0
 
 

@@ -4,15 +4,14 @@
 
 Kotidam never updates itself and never checks for updates. You update it, when you choose to.
 
-From a cloned folder:
+First stop it if it is running (`kotidam stop`). Then, by how you installed it:
 
-```bash
-uv run kotidam stop          # if it is running
-uv run kotidam backup        # optional: Kotidam also keeps its own copy, see below
-git pull
-uv sync
-uv run kotidam start
-```
+| Installed with | Update with |
+|---|---|
+| `pip` | `pip install --upgrade kotidam` |
+| `pipx` / `uv tool` | `pipx upgrade kotidam` / `uv tool upgrade kotidam` |
+| A self-contained package | Download the newer package and use that folder instead. Your data is elsewhere and is found again |
+| Source | `git pull`, then `uv sync` |
 
 - Read the [changelog](../CHANGELOG.md) first.
 - When a new version needs to change how your data is stored, it does so the first time it starts, and **keeps a copy of your data as it was** beside the database, named `kotidam.sqlite3.before-schema-N.bak`. `kotidam doctor` shows where the data folder is.
@@ -22,16 +21,16 @@ uv run kotidam start
 
 Data changes go forward only. An older Kotidam will not open data written by a newer one: it stops with a message and changes nothing. To go back, return both the program and the data:
 
-1. Stop Kotidam: `uv run kotidam stop`.
-2. Return the program to the earlier version: `git checkout <earlier commit or tag>` then `uv sync`.
+1. Stop Kotidam: `kotidam stop`.
+2. Return the program to the earlier version: `pip install kotidam==<earlier version>`, or use the earlier package folder, or from source `git checkout <tag>` then `uv sync`.
 3. Give it the copy made before the update:
 
    ```bash
-   uv run kotidam restore /path/to/kotidam.sqlite3.before-schema-N.bak
+   kotidam restore /path/to/kotidam.sqlite3.before-schema-N.bak
    ```
 
    Restoring keeps what it replaces, in the same folder, so this step can itself be undone.
-4. Start it: `uv run kotidam start`.
+4. Start it: `kotidam start`.
 
 Anything you recorded after the update is not in the earlier copy.
 
@@ -57,7 +56,7 @@ uv run python scripts/release.py build --out /tmp/mine
 diff /tmp/mine/SHA256SUMS <folder>/SHA256SUMS
 ```
 
-The program, source, requirements, list of parts and notices are the same whichever Python builds them. The offline bundle matches only when built with the same Python version on the same kind of system, because it holds that version's dependencies.
+The program, source, requirements, list of parts and notices are the same whichever Python builds them. The offline bundle and the self-contained packages match only when built with the same Python version on the same kind of system.
 
 ### What is in a release
 
@@ -66,7 +65,8 @@ The program, source, requirements, list of parts and notices are the same whiche
 | `kotidam-<version>-py3-none-any.whl` | The program, with the standards, guidance and rules inside |
 | `kotidam-<version>.tar.gz` | The source |
 | `requirements.txt` | Every dependency at its locked version, with hashes |
-| `kotidam-<version>-offline-<python>-<system>.tar.gz` | Everything needed to install with no internet |
+| `kotidam-<version>-linux-x86_64.tar.gz`, `-macos-arm64.tar.gz`, `-windows-x86_64.zip` | Self-contained packages: Kotidam with its own Python. See the [install guide](install.md#self-contained-package) |
+| `kotidam-<version>-offline-<python>-<system>.tar.gz` | Everything needed to install with no internet into a Python you already have |
 | `kotidam-<version>.cdx.json` | A list of every shipped part (CycloneDX 1.5), including the bundled standards |
 | `THIRD-PARTY-NOTICES.txt` | The licence of every shipped dependency |
 | `release.json`, `SHA256SUMS` | The manifest and the checksums |
@@ -76,6 +76,8 @@ Scanners, their vulnerability databases and AI models are **not** part of a rele
 ## Installing without internet
 
 Use this for a computer that has no connection, or must not have one.
+
+A [self-contained package](install.md#self-contained-package) is usually the simpler choice for a disconnected computer: it needs nothing, not even Python. Use the offline bundle when you must install into a Python you already manage.
 
 **What you need on that computer:** Python of the version named in the bundle's file name (for example `py313`), with its standard `venv` and `pip`, on the system named there. Nothing else.
 
@@ -109,6 +111,8 @@ To update a disconnected installation, repeat the steps with the newer bundle in
 uv run python scripts/release.py build              # writes dist/release/
 uv run python scripts/release.py verify dist/release
 uv run python scripts/release.py check-offline dist/release
+uv run python scripts/release.py portable                 # this system's self-contained package
+uv run python scripts/release.py check-portable dist/packages/kotidam-*
 ```
 
 Building needs the internet once, to fetch the dependencies named in `uv.lock`; each is checked against its recorded hash. The script notes when the working tree has uncommitted changes; do not publish such a build. See the [release checklist](release-checklist.md).

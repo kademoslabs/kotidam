@@ -156,6 +156,12 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-80 | An update damages data, or an older program corrupts newer data | T, D | Forward-only, checksummed data changes; a copy is kept before each; an older program refuses newer data without writing | — | Built (M1, M3); upgrade and going back tested in M6 |
 | T-81 | Someone makes Kotidam a team server by making it listen on the network | S, I, E | No such setting exists; any address that is not loopback is refused ([ADR-026](../docs/adr/ADR-026-local-only-deployment.md)) | `asvs:5.0.0:V13.4.5` | Built (M1); tested |
 
+| T-82 | The publishing token is stolen and someone uploads a false Kotidam to the Package Index | S, T | The token is in a restricted CircleCI context that only the two publishing jobs read; those run only for a version tag and only after a person approves; the workflow for branches and pull requests has no secrets; secrets are not passed to forked pull requests; the token is limited to this one project ([ADR-028](../docs/adr/ADR-028-distribution.md)) | — | Built (0.7); the workflow's shape is tested. **A long-lived secret remains; the index's secret-free publishing does not support this CI** |
+| T-83 | A self-contained package carries a Python or library with a known flaw, and nobody updates it | T, E | Kotidam listens on loopback only and makes no outbound connections, which limits exposure; maintainers watch Python security releases and publish a new version; the package's README and the install guide say that it does not update itself | — | Process only. **Not automated** |
+| T-84 | The user's own environment (`PYTHONPATH`, a personal site folder) makes the packaged Kotidam run other code | T, E | The launcher starts Python in isolated mode | — | Built (0.7); tested |
+| T-85 | A package leaks details of the computer that built it | I | The build refuses to write a package if any file contains the build folder, the builder's home folder or the source folder | — | Built (0.7); it stopped the first build attempt |
+| T-86 | Unsigned packages teach users to click through operating-system warnings | S | Checksums and repeatable builds; the guide tells users to check the checksum first and offers `pip` as the route with no warning. **This does not solve the problem; signing does** | — | Open |
+
 ### Accountability
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
@@ -205,6 +211,8 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | The offline bundle installs and runs with no network | `scripts/release.py check-offline`, in CI |
 | An update keeps a restorable copy; an older program refuses newer data | `tests/test_release.py` |
 | Every test named as evidence in the control matrices exists | `tests/test_controls.py` |
+| Package archives are repeatable and keep nothing of the build machine; the launcher ignores the user's Python settings; unsafe archive paths are refused | `tests/test_release.py`, and the `package` CI job on three systems |
+| Only the approved, tag-only publishing jobs can read a secret | `tests/test_release.py` |
 
 ## Open questions
 
@@ -212,7 +220,7 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
 3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
-5. Windows and macOS have each been tried on one machine (test suite and first start). On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
+5. Windows and macOS run the test suite in CI from version 0.7; before that each had been tried on one machine. On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
 6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.
 8. The release check's rules, the assurance record and the release tooling (ADR-023 to ADR-025) have not been reviewed by a second person. Releases are not signed. The offline bundle has been installed only inside a network namespace on Linux x86-64, not on a physically separate machine.
 9. **No independent security review of Kotidam has taken place.** This is the main reason the project is not at version 1.0.

@@ -3,7 +3,11 @@ version: 2.1
 # Continuous integration for Kotidam.
 #
 # Security notes:
-# - No contexts, project secrets or deploy keys are used by this pipeline.
+# - The "ci" workflow, which runs on every branch, uses no contexts, project secrets or
+#   deploy keys.
+# - Only the "release" workflow uses a secret, and only in its two publishing jobs, which
+#   run for a version tag after a person approves them. Keep that context
+#   ("kotidam-release") restricted to maintainers in the CircleCI organisation settings.
 # - Keep "Pass secrets to builds from forked pull requests" switched OFF in the
 #   CircleCI project settings.
 # - Tools are downloaded at pinned versions and verified by SHA-256 before use.
@@ -23,6 +27,65 @@ parameters:
   gitleaks-sha256:
     type: string
     default: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  # uv for macOS and Windows, same version as above. Checksums as published with the release.
+  uv-macos-sha256:
+    type: string
+    default: "9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1"
+  uv-windows-sha256:
+    type: string
+    default: "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+  # The Python inside the self-contained packages.
+  package-python:
+    type: string
+    default: "3.13"
+
+executors:
+  linux:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+  macos:
+    macos:
+      xcode: "27.1.0"
+    resource_class: m4pro.medium
+  windows:
+    machine:
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
+    shell: bash.exe
+
+commands:
+  install-uv-anywhere:
+    description: Install uv at the pinned version, checksum-verified, on Linux, macOS or Windows.
+    steps:
+      - run:
+          name: Install uv (pinned and checksum-verified)
+          command: |
+            set -euo pipefail
+            base="https://github.com/astral-sh/uv/releases/download/<< pipeline.parameters.uv-version >>"
+            case "$(uname -s)" in
+              Linux)  asset=uv-x86_64-unknown-linux-gnu.tar.gz; sum="<< pipeline.parameters.uv-sha256 >>" ;;
+              Darwin) asset=uv-aarch64-apple-darwin.tar.gz;     sum="<< pipeline.parameters.uv-macos-sha256 >>" ;;
+              *)      asset=uv-x86_64-pc-windows-msvc.zip;      sum="<< pipeline.parameters.uv-windows-sha256 >>" ;;
+            esac
+            curl -sSfL -o "$asset" "$base/$asset"
+            # macOS has no GNU sha256sum, so compare the digest ourselves.
+            if command -v shasum >/dev/null; then
+              actual=$(shasum -a 256 "$asset" | cut -d' ' -f1)
+            else
+              actual=$(sha256sum "$asset" | cut -d' ' -f1)
+            fi
+            if [ "$actual" != "$sum" ]; then
+              echo "uv download does not match its pinned checksum" >&2
+              exit 1
+            fi
+            mkdir -p "$HOME/.local/bin"
+            case "$asset" in
+              *.zip) unzip -o -j "$asset" -d "$HOME/.local/bin" ;;
+              *)     tar -xzf "$asset" --strip-components=1 -C "$HOME/.local/bin" ;;
+            esac
+            rm "$asset"
+            "$HOME/.local/bin/uv" --version
 
 jobs:
   checks:
@@ -151,6 +214,143 @@ jobs:
           name: Scan the repository history for secrets
           command: gitleaks git . --no-banner --redact --exit-code 1
 
+  # Runs the tests on one operating system, then builds that system's self-contained
+  # package twice, compares the two, unpacks one and uses it.
+  package:
+    parameters:
+      os:
+        type: executor
+    executor: << parameters.os >>
+    environment:
+      UV_PYTHON: << pipeline.parameters.package-python >>
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - checkout
+      - install-uv-anywhere
+      - run:
+          name: Install the locked dependencies
+          command: |
+            export PATH="$HOME/.local/bin:$PATH"
+            uv sync --locked
+      - run:
+          name: Run the tests on this operating system
+          command: |
+            export PATH="$HOME/.local/bin:$PATH"
+            if [ "$(uname -s)" = Linux ]; then
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+            fi
+            uv run pytest -rs
+      - run:
+          name: Build the self-contained package twice and compare
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            uv run python scripts/release.py portable --out dist/packages
+            uv run python scripts/release.py portable --out dist/packages-again
+            for built in dist/packages/kotidam-*; do
+              cmp "$built" "dist/packages-again/$(basename "$built")"
+            done
+      - run:
+          name: Unpack the package and use it
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            for built in dist/packages/kotidam-*; do
+              uv run python scripts/release.py check-portable "$built"
+            done
+      - store_artifacts:
+          path: dist/packages
+          destination: packages
+      - persist_to_workspace:
+          root: dist
+          paths:
+            - packages
+
+  # Puts one release together: the files that are the same everywhere, built once here,
+  # plus the three packages built on their own systems.
+  assemble:
+    executor: linux
+    environment:
+      UV_PYTHON: << pipeline.parameters.package-python >>
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - checkout
+      - install-uv-anywhere
+      - attach_workspace:
+          at: /tmp/workspace
+      - run:
+          name: Check the tag, the version and the changelog agree
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            version="$(uv run python -c 'import kotidam; print(kotidam.__version__)')"
+            test "v$version" = "$CIRCLE_TAG" || { echo "Tag $CIRCLE_TAG is not version $version"; exit 1; }
+            grep -q "^## \[$version\]" CHANGELOG.md || { echo "CHANGELOG.md has no entry for $version"; exit 1; }
+      - run:
+          name: Build the release and add the packages
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+            uv run python scripts/release.py build --out /tmp/release
+            grep -q '"uncommitted_changes": false' /tmp/release/release.json
+            uv run python scripts/release.py check-offline /tmp/release
+            uv run python scripts/release.py collect /tmp/release /tmp/workspace/packages/kotidam-*
+            uv run python scripts/release.py verify /tmp/release
+            (cd /tmp/release && sha256sum --check --quiet SHA256SUMS)
+            ls -la /tmp/release
+      - store_artifacts:
+          path: /tmp/release
+          destination: release
+      - persist_to_workspace:
+          root: /tmp
+          paths:
+            - release
+
+  # Uploads the wheel and source archive to the Python Package Index. Cannot be undone:
+  # a version number can be used once. Runs only after a person approves it.
+  publish-pypi:
+    executor: linux
+    steps:
+      - checkout
+      - install-uv-anywhere
+      - attach_workspace:
+          at: /tmp/workspace
+      - run:
+          name: Verify the release, then upload to the Python Package Index
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            test -n "${UV_PUBLISH_TOKEN:-}" || { echo "UV_PUBLISH_TOKEN is not set in the kotidam-release context"; exit 1; }
+            uv run --no-project python scripts/release.py verify /tmp/workspace/release
+            uv publish /tmp/workspace/release/kotidam-*-py3-none-any.whl \
+              "/tmp/workspace/release/kotidam-${CIRCLE_TAG#v}.tar.gz"
+
+  # Prepares a draft release on GitHub with every file attached. A person reads it and
+  # presses "Publish". Skipped, with a message, until GH_TOKEN is added to the context.
+  github-release:
+    executor: linux
+    steps:
+      - checkout
+      - attach_workspace:
+          at: /tmp/workspace
+      - run:
+          name: Create a draft GitHub release
+          command: |
+            set -euo pipefail
+            if [ -z "${GH_TOKEN:-}" ]; then
+              echo "GH_TOKEN is not set in the kotidam-release context; no GitHub release was made."
+              echo "The release files are stored as artifacts of the 'assemble' job."
+              exit 0
+            fi
+            command -v gh >/dev/null || { echo "The GitHub CLI (gh) is not on this image"; exit 1; }
+            version="${CIRCLE_TAG#v}"
+            awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > /tmp/notes.md
+            printf '\nChecksums are in `SHA256SUMS`. Releases are checksummed, not signed. See `docs/install.md`.\n' >> /tmp/notes.md
+            gh release create "$CIRCLE_TAG" /tmp/workspace/release/* \
+              --repo "$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME" \
+              --draft --verify-tag --title "Kotidam $version" --notes-file /tmp/notes.md
+
 workflows:
   ci:
     jobs:
@@ -159,3 +359,54 @@ workflows:
           matrix:
             parameters:
               python: ["3.12", "3.13", "3.14"]
+      - package:
+          name: package-<< matrix.os >>
+          matrix:
+            parameters:
+              os: [linux, macos, windows]
+
+  # Starts when a tag such as v0.7.0 is pushed. Everything is built and checked first;
+  # nothing is published until a person presses "Approve" on approve-publish.
+  release:
+    jobs:
+      - checks:
+          name: release-checks-python-<< matrix.python >>
+          matrix:
+            parameters:
+              python: ["3.12", "3.13", "3.14"]
+          # Only version tags such as v0.7.0 start this workflow.
+          filters: &release-tags
+            tags:
+              only: /^v\d+\.\d+\.\d+$/
+            branches:
+              ignore: /.*/
+      - package:
+          name: release-package-<< matrix.os >>
+          matrix:
+            parameters:
+              os: [linux, macos, windows]
+          filters: *release-tags
+      - assemble:
+          requires:
+            - release-checks-python-3.12
+            - release-checks-python-3.13
+            - release-checks-python-3.14
+            - release-package-linux
+            - release-package-macos
+            - release-package-windows
+          filters: *release-tags
+      - approve-publish:
+          type: approval
+          requires:
+            - assemble
+          filters: *release-tags
+      - publish-pypi:
+          context: kotidam-release
+          requires:
+            - approve-publish
+          filters: *release-tags
+      - github-release:
+          context: kotidam-release
+          requires:
+            - approve-publish
+          filters: *release-tags
