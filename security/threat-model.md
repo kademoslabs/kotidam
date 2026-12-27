@@ -115,6 +115,18 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-49 | A kernel flaw lets a scanner escape the sandbox | E | None beyond keeping the system updated; no seccomp filter | — | Accepted risk, documented in ADR-016 |
 | T-44 | Hostile scanner output (markup, false paths, embedded instructions) | T | Schema validation; treated as untrusted in the UI and in model context | `aisvs:1.01:C9.3.2` | Built (M3): shown as text only, tested in a real browser. Findings are not sent to the model yet |
 
+### Deciding about findings
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-56 | A finding is dismissed without a reason and stays hidden for good | R, T | Fixed states; reason always required; evidence for a false alarm or fix; owner and end date for an accepted risk; the same rules as database constraints; append-only history (ADR-018) | `asvs:5.0.0:V16.3.3` | Built (M4); tested |
+| T-57 | A dismissal outlives the facts it was based on | T | Decisions record scan, code fingerprint, tool version, severity and file fingerprint; flagged on expiry, reappearance, higher severity, file change, or a fix a later scan contradicts | — | Built (M4); tested. File change is known only for scans Kotidam ran |
+| T-58 | An accepted risk, or an unconfirmed fix, is reported as resolved | R | Separate states in page, counts and exports; a fix is confirmed only by a later finished Kotidam scan; SARIF suppression only for a standing false alarm | — | Built (M4); tested |
+| T-59 | Two different problems are merged and one is never reviewed | T | No automatic merging; duplicates marked by a person, never chained, reversible; every sighting kept | — | Built (M4); 25 labelled cases, none merged. Fixtures written by the author |
+| T-60 | A path in a hostile results file makes the evidence view show a file outside the project, or a secret | I | Relative paths only, resolved inside the source folder, no final link followed, size and text checks; lines filtered and cut; nothing shown for secret findings; nothing stored (ADR-019) | `asvs:5.0.0:V5.3.2` | Built (M4); tested. The secret filter is pattern-based |
+| T-61 | Text in code or a scanner message makes the AI dismiss, downgrade or suppress a finding | T, E | The AI can only explain: explanations are stored apart and nothing reads them to decide; strict reply shape; invented citations refused (ADR-019) | `aisvs:1.01:C9.3.2` | Built (M4); tested with hostile text and a local model. A phrase filter for verdicts is best effort and missed all 12 reworded cases |
+| T-62 | Source code shown for an explanation leaves the computer | I | Local model only, off by default; at most eleven filtered lines; none for secret findings | — | Built (M4); tested with the outbound-connection recorder |
+
 ### Accountability
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
@@ -148,6 +160,11 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Time limit, cancel and internal errors end the scan, kill its children and delete the copy | `tests/test_runner.py`, `tests/test_scan_web.py` |
 | Failed, cancelled, incomplete and out-of-date scans are never presented as a clean result | `tests/test_scans.py`, `tests/test_runner.py` |
 | Hostile, oversized and damaged results files are refused or defused; nothing is fetched | `tests/test_scans.py`, `tests/test_scan_web.py`, `tests/test_browser.py` |
+| A decision without its reason, evidence, owner or end date is refused by the application and by the database | `tests/test_triage.py`, `tests/test_scan_web.py`, `tests/test_browser.py` |
+| Decisions are flagged again on expiry, reappearance, higher severity, file change and a contradicted fix; accepted and fixed stay distinct in exports | `tests/test_triage.py`, `tests/test_runner.py` (pilot with the real Semgrep) |
+| Different problems are never merged | `evals/triage/duplicates.json` through `tests/test_triage.py` |
+| The evidence view cannot read outside the source folder and never shows a secret finding's code | `tests/test_triage.py` |
+| An AI reply cannot change a decision; malformed replies and invented citations are refused | `tests/test_triage.py`, `evals/triage/explanations.json` |
 
 ## Open questions
 
@@ -155,4 +172,5 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 2. Session bootstrap, CSRF token and cookie behaviour on a plain-HTTP loopback origin are designed but untested (M1, research item R1.4).
 3. Scanner isolation uses unprivileged Linux namespaces ([ADR-016](../docs/adr/ADR-016-scanner-sandbox-and-tool-broker.md)). It has not been reviewed by a second person or tested against a deliberate escape attempt beyond the cases in `tests/test_runner.py`.
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
-5. Windows and macOS behaviour is untested on real machines. On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
+5. Windows and macOS have each been tried on one machine (test suite and first start). On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
+6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.

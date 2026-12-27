@@ -16,7 +16,7 @@ uv run kotidam start
 
 `uv sync` downloads Kotidam's dependencies once. After that, nothing needs the internet.
 
-Tested on Linux (including WSL2). macOS and Windows are written to work for everything except running scanners (import their results instead), but this has not yet been confirmed on real machines. On Windows, keep Kotidam's data in its default place inside your user folder.
+Works on Linux (including WSL2), macOS and Windows. Running scanners is Linux-only; on macOS and Windows, import their results instead. On Windows, keep Kotidam's data in its default place inside your user folder.
 
 ## First use
 
@@ -71,9 +71,43 @@ Kotidam does not install scanners or download their data. The scanner runs in a 
 
 - Every scan shows how it ended. **Finished** is a result. **Incomplete**, **Failed**, **Cancelled** and **Out of date** are not, and say so. Open **Limits of this scan** to see what was not covered.
 - A scan with no findings is not proof that the code is secure. It means that scanner, with those rules, found nothing in what it looked at.
-- Open a finding to see where it is. Where Kotidam knows a requirement that is probably related, choose **Link**. A link is a pointer for you; it never marks a requirement as met or not met.
+- Open a finding to see where it is, then choose **Look into this finding**. Where Kotidam knows a requirement that is probably related, choose **Link**. A link is a pointer for you; it never marks a requirement as met or not met.
 - **Third-party parts** is a list of what the project uses, kept apart from the list of problems.
 - Download everything as JSON, or the current findings as SARIF.
+
+**Deciding what to do about a finding.**
+
+**Look into this finding** shows what you need to decide:
+
+- **The code.** A few lines around the reported line, read from your source folder at that moment. Kotidam does not keep them. Anything that looks like a secret is hidden, and for a finding that is itself a secret no code is shown. If you have not saved a source folder, or the file is not in it, the page says so.
+- **How to fix this kind of problem.** A short note with steps, a before-and-after example and a way to check the fix. It is general advice, not written for your code.
+- **What the scanner saw.** Each scan that reported it, and the limits of the latest scan. The severity is the scanner's general rating; how much it matters in your application is for you to judge.
+
+Then record your decision. Every decision needs a reason.
+
+| Decision | Also needs | What Kotidam does afterwards |
+|---|---|---|
+| Needs investigation | | Keeps it in the to-do list |
+| Confirmed | | Keeps it in the to-do list until you record a fix |
+| Fixed | What you checked | Counts the fix as confirmed only when a later scan *it ran itself* no longer reports the finding. If a later scan still reports it, it tells you |
+| False alarm | What you checked | Asks you to look again if the file changes, the scanner rates it higher, or it comes back after going away |
+| Risk accepted for now | Who accepts it, and an end date at most a year away | Lists it as accepted, never as fixed, and asks you to look again on that date or if the file changes |
+| Duplicate | Which other finding it is the same as | Keeps both. You can copy your earlier decision to the other one, and undo this later |
+
+Kotidam never decides for you and never merges two findings by itself. If a line moves, the finding shows up as a new one and the page suggests which earlier finding it may be. **Withdraw decision** returns a finding to "not decided"; earlier decisions stay in its history.
+
+If you have switched on the AI assistant, **Ask the local model to explain this finding** adds a short explanation and things to check. It is unchecked and can be wrong, it runs only on your computer, and it cannot change a decision.
+
+From the command line:
+
+```
+uv run kotidam scan findings "My project"
+uv run kotidam scan decide "My project" 3f9a1c2e --as false_positive \
+    --why "The value is a fixed table name." --checked "Read app.py lines 28 to 35."
+uv run kotidam scan decide "My project" 7b20d4aa --as accepted_risk \
+    --why "Fix is planned with the sign-in rework." --owner Ana --until 2027-03-01
+uv run kotidam scan reopen "My project" 3f9a1c2e
+```
 
 If you open a new browser tab, or you are signed out after 30 minutes without activity, run `uv run kotidam open` for a new link.
 

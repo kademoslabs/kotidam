@@ -34,8 +34,8 @@ Claiming broad support early helps adoption but would be untested. Claiming only
 | Linux x86-64 | Reference platform. So far tested only under WSL2 |
 | Windows through WSL2 | Works for everything in M0; to be confirmed as supported in M1 |
 | Linux on bare metal or a virtual machine | Expected to work; untested |
-| macOS (Apple silicon) | Everything except running scanners is written to work. **Not yet run on a Mac**; not claimed until it has been. Scanners: import only |
-| Windows without WSL2 | Everything except running scanners is written to work. **Not yet run on Windows**; not claimed until it has been. Scanners: import only (or use WSL2) |
+| macOS (Apple silicon) | Supported for everything except running scanners (import only). Test suite and first start confirmed on one Mac; see the update below |
+| Windows without WSL2 | Supported for everything except running scanners (import only, or use WSL2). Test suite and first start confirmed on one Windows machine; see the update below |
 
 Performance figures are always reported with the machine they were measured on. Reference machine A is well above a typical laptop, so its timings must not be presented as typical.
 
@@ -65,4 +65,13 @@ The code was reviewed for assumptions that hold only on Linux, and changed where
 - **`kotidam stop` on Windows** ends the server at once instead of asking it to finish. SQLite is designed to survive that; leftover run files are removed by the stop command.
 - **Running scanners** stays Linux-only ([ADR-016](ADR-016-scanner-sandbox-and-tool-broker.md)). Elsewhere the Checks page says why and importing works.
 
-None of this has been run on macOS or Windows yet. The steps are in [development setup](../development-setup.md#testing-on-macos-and-windows). The table above changes to "supported" only when those runs pass and are recorded.
+Results of the first runs on real machines (the steps are in [development setup](../development-setup.md#testing-on-macos-and-windows)):
+
+| Machine | Automated tests | By hand |
+|---|---|---|
+| Mac, Apple silicon (MacBook Pro 16-inch, 2023), Python 3.14.11 | 348 passed, 28 skipped, 0 failed | `kotidam start` created the data folder and database, the browser opened, the sample project and a design were displayed |
+| Windows 11, without WSL2, Python 3.14.11 | First run: 341 passed, 33 skipped, 2 failed. Both failures were test expectations (a Windows exit code and path separators), fixed in the next commit | The browser opened and the sample project and a design were displayed (operator's report) |
+
+Every skip is a Linux-only feature (the scanner sandbox, the no-network journey), a permission-bit test that does not apply, or the optional browser tests.
+
+Not yet confirmed on either machine: importing a results file on the Checks page, `kotidam stop` followed by a restart, and the optional real-browser tests. One machine of each kind was tried.

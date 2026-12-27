@@ -1,0 +1,949 @@
+{
+ "format": "kotidam-duplicate-fixtures",
+ "schema_version": 1,
+ "about": "Each finding carries a label. Two findings with the same label are the same problem; different labels are different problems. Written by the Kotidam authors, not taken from real projects.",
+ "cases": [
+  {
+   "name": "the same finding, scanned twice",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same finding with a reworded message",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": "",
+       "message": "different words"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a finding that moved down the file",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 42,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one fixed, and a different one of the same kind added to the same file",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 42,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two of the same kind in one file",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 42,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two of the same kind on neighbouring lines",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 11,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same kind in two files",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "a.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "b.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same kind in files that differ only by folder",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "api/app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "web/app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two rules on the same line",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "shell",
+       "kind": "code",
+       "cwe": "CWE-78",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools agree on the weakness and the line",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "bandit",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "bandit",
+       "rule": "B608",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools, same weakness, same file, other line",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "bandit",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "bandit",
+       "rule": "B608",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 90,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools, same line, different weakness",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "bandit",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "bandit",
+       "rule": "B602",
+       "kind": "code",
+       "cwe": "CWE-78",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools, same weakness and line number, different file",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "a.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "bandit",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "bandit",
+       "rule": "B608",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "b.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a file that was renamed",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "old_name.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ],
+     "files": {
+      "old_name.py": "same-contents"
+     }
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "new_name.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ],
+     "files": {
+      "new_name.py": "same-contents"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a different file with the same rule on the same line",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "old_name.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ],
+     "files": {
+      "old_name.py": "contents-one"
+     }
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "other.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ],
+     "files": {
+      "other.py": "contents-two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "one vulnerability in two versions of a package",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      },
+      {
+       "label": "b",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one vulnerability number in two packages",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2021-0001",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2021-0001",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "libfoo",
+       "version": "1.0"
+      },
+      {
+       "label": "b",
+       "tool": "trivy",
+       "rule": "CVE-2021-0001",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2021-0001",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "libbar",
+       "version": "1.0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two vulnerabilities in one package",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      },
+      {
+       "label": "b",
+       "tool": "trivy",
+       "rule": "CVE-2020-1747",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-1747",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools report one vulnerability in one package version",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      }
+     ]
+    },
+    {
+     "tool": "grype",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "grype",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two tools report one vulnerability in different versions",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      }
+     ]
+    },
+    {
+     "tool": "grype",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "grype",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a package upgraded to a version that is still affected",
+   "scans": [
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.1"
+      }
+     ]
+    },
+    {
+     "tool": "trivy",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "trivy",
+       "rule": "CVE-2020-14343",
+       "kind": "dependency",
+       "cwe": "",
+       "cve": "CVE-2020-14343",
+       "path": "requirements.txt",
+       "line": 3,
+       "package": "pyyaml",
+       "version": "5.3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "two secrets of one type in one file",
+   "scans": [
+    {
+     "tool": "gitleaks",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "gitleaks",
+       "rule": "generic-api-key",
+       "kind": "secret",
+       "cwe": "CWE-798",
+       "cve": "",
+       "path": "settings.py",
+       "line": 4,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "gitleaks",
+       "rule": "generic-api-key",
+       "kind": "secret",
+       "cwe": "CWE-798",
+       "cve": "",
+       "path": "settings.py",
+       "line": 9,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a secret and a code finding on one line",
+   "scans": [
+    {
+     "tool": "gitleaks",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "gitleaks",
+       "rule": "generic-api-key",
+       "kind": "secret",
+       "cwe": "CWE-798",
+       "cve": "",
+       "path": "settings.py",
+       "line": 4,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "debug",
+       "kind": "code",
+       "cwe": "CWE-489",
+       "cve": "",
+       "path": "settings.py",
+       "line": 4,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a finding that went away and came back",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    },
+    {
+     "tool": "semgrep",
+     "findings": []
+    },
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "app.py",
+       "line": 10,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a finding with no line number, in two files",
+   "scans": [
+    {
+     "tool": "semgrep",
+     "findings": [
+      {
+       "label": "a",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "a.py",
+       "line": null,
+       "package": "",
+       "version": ""
+      },
+      {
+       "label": "b",
+       "tool": "semgrep",
+       "rule": "sqli",
+       "kind": "code",
+       "cwe": "CWE-89",
+       "cve": "",
+       "path": "b.py",
+       "line": null,
+       "package": "",
+       "version": ""
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

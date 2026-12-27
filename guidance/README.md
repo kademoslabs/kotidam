@@ -11,3 +11,10 @@ project. Each pack is one JSON file that Kotidam installs on first start.
 
 `kotidam-starter.json` covers 28 widely applicable requirements. Corrections
 are welcome; every entry must stay faithful to the requirement it explains.
+
+## How-to-fix notes
+
+`remediation/weaknesses.json` holds short notes shown beside a scanner finding: why the
+weakness matters, how to fix it, a small before-and-after example and how to check the fix.
+They are matched to a finding by its weakness number (CWE) or its kind. Same licence,
+**CC BY-SA 4.0**. They are general advice; they do not know your code.

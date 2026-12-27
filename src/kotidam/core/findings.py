@@ -87,6 +87,7 @@ def finish_scan(
     data_version: str = "",
     source_digest: str = "",
     retest: bool = False,
+    file_digests: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Store how a scan ended and, if it produced results, what it found.
 
@@ -107,6 +108,7 @@ def finish_scan(
     connection.execute("BEGIN IMMEDIATE")
     try:
         seen: set[str] = set()
+        observed: list[tuple[Any, ...]] = []
         if parsed is not None and status in ("success", "partial"):
             for item in parsed.findings:
                 fingerprint = item.fingerprint()
@@ -117,6 +119,10 @@ def finish_scan(
                     "SELECT id FROM finding WHERE project_id = ? AND fingerprint = ?",
                     (project_id, fingerprint),
                 ).fetchone()
+                finding_id = existing["id"] if existing else str(uuid.uuid4())
+                # What this scan saw, kept as its own record whatever is decided later.
+                observed.append((finding_id, scan_id, item.severity, item.line,
+                                 (file_digests or {}).get(item.path, ""), now))  # fmt: skip
                 if existing:
                     connection.execute(
                         "UPDATE finding SET state = 'present', last_scan_id = ?, title = ?, "
@@ -130,12 +136,15 @@ def finish_scan(
                     "message, severity, cwe, cve, path, line, package, package_version, "
                     "fixed_version, first_scan_id, last_scan_id, created_at, updated_at) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (str(uuid.uuid4()), project_id, fingerprint, item.tool, item.rule_id,
+                    (finding_id, project_id, fingerprint, item.tool, item.rule_id,
                      item.kind, item.title, item.message, item.severity, item.cwe, item.cve,
                      item.path, item.line, item.package, item.package_version,
                      item.fixed_version, scan_id, scan_id, now, now),
                 )  # fmt: skip
                 new_findings += 1
+            connection.executemany(
+                "INSERT OR REPLACE INTO finding_observation VALUES (?, ?, ?, ?, ?, ?)", observed
+            )
             for component in parsed.components:
                 connection.execute(
                     "INSERT INTO component VALUES (?, ?, ?, ?, ?, ?)",
@@ -502,7 +511,8 @@ def export_json(connection: sqlite3.Connection, project_id: str) -> dict[str, An
             for s in list_scans(connection, project_id)
         ],
         "findings": [
-            {**{k: f[k] for k in ("tool", "rule_id", "kind", "title", "message", "severity", "cwe",
+            {**{k: f[k] for k in ("id", "tool", "rule_id", "kind", "title", "message", "severity",
+                                  "cwe",
                                   "cve", "path", "line", "package", "package_version",
                                   "fixed_version", "state", "first_scan_id", "last_scan_id")},
              "requirements": [r["id"] for r in f["requirements"]]}

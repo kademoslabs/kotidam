@@ -253,7 +253,30 @@ def test_scan_commands_import_list_and_export(
     capsys.readouterr()
     assert _run(home, "scan", "findings", name) == 0
     out = capsys.readouterr().out
-    assert out.startswith("critical") and "pyyaml 5.3" in out and "Look at the 12 findings" in out
+    first = out.splitlines()[0].split()
+    assert first[1] == "critical" and "Not decided" in out and "pyyaml 5.3" in out
+    assert "Decide what to do about 12 findings" in out
+
+    # Deciding from the command line follows the same rules as the page.
+    short = first[0]
+    assert len(short) == 8
+    assert _run(home, "scan", "decide", name, short, "--as", "false_positive",
+                "--why", "We never load untrusted YAML.") == 2  # fmt: skip
+    assert "what you checked" in capsys.readouterr().err
+    # fmt: off
+    assert _run(home, "scan", "decide", name, short, "--as", "accepted_risk", "--owner", "Ana",
+                "--why", "Upgrade planned for next release.", "--until", "2020-01-01") == 2
+    # fmt: on
+    assert "in the future" in capsys.readouterr().err
+    assert (
+        _run(home, "scan", "decide", name, "zz", "--as", "confirmed", "--why", "It is real.") == 2
+    )
+    assert "No finding starts with" in capsys.readouterr().err
+    assert _run(home, "scan", "decide", name, short, "--as", "confirmed",
+                "--why", "It is real and will be upgraded.") == 0  # fmt: skip
+    assert "Confirmed, to fix" in capsys.readouterr().out
+    assert _run(home, "scan", "reopen", name, short) == 0
+    assert "Not decided" in capsys.readouterr().out
     target = tmp_path / "out.sarif"
     assert _run(home, "scan", "export", name, "--format", "sarif", "-o", str(target)) == 0
     assert _run(home, "scan", "export", name, "--format", "sarif", "-o", str(target)) == 2

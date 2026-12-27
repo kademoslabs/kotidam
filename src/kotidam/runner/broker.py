@@ -168,7 +168,8 @@ def _execute(
                            "incomplete.")  # fmt: skip
     detail = " ".join(warnings)
     return {**common, "status": "partial" if incomplete else "success", "parsed": parsed,
-            "detail": detail, "cautions": cautions, "retest": tool.reports_findings}  # fmt: skip
+            "detail": detail, "cautions": cautions, "retest": tool.reports_findings,
+            "file_digests": taken.file_digests}  # fmt: skip
 
 
 def run_now(

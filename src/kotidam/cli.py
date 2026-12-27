@@ -32,6 +32,7 @@ from kotidam.core import (
     sample,
     settings,
     sources,
+    triage,
 )
 from kotidam.core.catalogue_store import CatalogueConflict
 from kotidam.core.scan_formats import MAX_SCAN_BYTES, ScanRejected
@@ -339,6 +340,29 @@ def _scan_line(scan: dict[str, Any]) -> str:
     return line + (f". {scan['detail']}" if scan["detail"] else "")
 
 
+def _finding_line(item: dict[str, Any]) -> str:
+    where = (
+        f"{item['package']} {item['package_version']}"
+        if item["kind"] == "dependency"
+        else f"{item['path']}:{item['line'] or '?'}"
+    )
+    label = item["review"]["label"]
+    return f"{item['id'][:8]}  {item['severity']:<9} {label:<20} {where}  {item['title']}"
+
+
+def _finding_id(connection: sqlite3.Connection, project_id: str, text: str) -> str:
+    """Accept the short id that ``kotidam scan findings`` prints, or a full one."""
+    wanted = text.strip().lower()
+    matches = [
+        f["id"] for f in triage.list_findings(connection, project_id) if f["id"].startswith(wanted)
+    ]
+    if len(wanted) < 4 or not matches:
+        raise CliError(f"No finding starts with '{text}'. See: kotidam scan findings PROJECT")
+    if len(matches) > 1:
+        raise CliError(f"More than one finding starts with '{text}'. Give more of the id.")
+    return str(matches[0])
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     action = args.scan_command
     if action == "tools":
@@ -384,7 +408,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     _say(f"  Note: {caution}")
                 if scan["status"] != "success":
                     code = 1
-            _say(findings.summary(connection, project_id)["next_step"]["text"])
+            _say(triage.summary(connection, project_id)["next_step"]["text"])
         elif action == "import":
             try:
                 scan = findings.import_scan(connection, project_id, raw)
@@ -403,20 +427,30 @@ def cmd_scan(args: argparse.Namespace) -> int:
             for scan in listing:
                 _say(f"{scan['started_at'][:16]}  {_scan_line(scan)}")
         elif action == "findings":
-            listing = findings.list_findings(connection, project_id, include_not_seen=False)
-            for item in listing:
-                where = (
-                    f"{item['package']} {item['package_version']}"
-                    if item["kind"] == "dependency"
-                    else f"{item['path']}:{item['line'] or '?'}"
-                )
-                _say(f"{item['severity']:<9} {item['tool']:<9} {where}  {item['title']}")
-            _say(findings.summary(connection, project_id)["next_step"]["text"])
+            for item in triage.list_findings(connection, project_id):
+                if item["state"] != "present":
+                    continue
+                _say(_finding_line(item))
+                for reason in item["review"]["attention"]:
+                    _say(f"{'':<9} Look again: {reason}")
+            _say(triage.summary(connection, project_id)["next_step"]["text"])
+        elif action == "decide":
+            finding_id = _finding_id(connection, project_id, args.finding)
+            same = _finding_id(connection, project_id, args.same_as) if args.same_as else None
+            decided = triage.decide(
+                connection, project_id, finding_id, args.state, args.why,
+                evidence=args.checked, owner=args.owner, expires_on=args.until,
+                duplicate_of=same, carry_decision=args.carry,
+            )  # fmt: skip
+            _say(_finding_line(decided))
+        elif action == "reopen":
+            finding_id = _finding_id(connection, project_id, args.finding)
+            _say(_finding_line(triage.reopen(connection, project_id, finding_id)))
         else:
             data = (
-                findings.export_sarif(connection, project_id)
+                triage.export_sarif(connection, project_id)
                 if args.format == "sarif"
-                else findings.export_json(connection, project_id)
+                else triage.export_json(connection, project_id)
             )
             text = exchange.dumps(data)
     finally:
@@ -603,6 +637,21 @@ def build_parser() -> argparse.ArgumentParser:
     scan_import.add_argument("file")
     for name, text in (("list", "show a project's scans"), ("findings", "show what was found")):
         scan_commands.add_parser(name, help=text).add_argument("project", help="project name or id")
+    scan_decide = scan_commands.add_parser("decide", help="record your decision about a finding")
+    scan_decide.add_argument("project", help="project name or id")
+    scan_decide.add_argument("finding", help="the id shown by: kotidam scan findings")
+    scan_decide.add_argument("--as", dest="state", required=True, choices=sorted(triage.STATES))
+    scan_decide.add_argument("--why", required=True, help="your reason, in a sentence")
+    scan_decide.add_argument("--checked", default="", help="what you checked (false alarm or fix)")
+    scan_decide.add_argument("--owner", default="", help="who accepts the risk")
+    scan_decide.add_argument("--until", help="YYYY-MM-DD, when an accepted risk ends")
+    scan_decide.add_argument("--same-as", help="for a duplicate: the id of the other finding")
+    scan_decide.add_argument(
+        "--carry", action="store_true", help="copy this finding's decision to the other one"
+    )
+    scan_reopen = scan_commands.add_parser("reopen", help="withdraw a decision about a finding")
+    scan_reopen.add_argument("project", help="project name or id")
+    scan_reopen.add_argument("finding", help="the id shown by: kotidam scan findings")
     scan_export = scan_commands.add_parser("export", help="write scans and findings to a file")
     scan_export.add_argument("project", help="project name or id")
     scan_export.add_argument("--format", choices=["json", "sarif"], default="json")

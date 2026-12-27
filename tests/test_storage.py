@@ -59,9 +59,9 @@ def test_database_file_is_owner_only_and_loose_one_is_refused(tmp_path: Path) ->
 def test_migrations_apply_once_and_are_recorded(tmp_path: Path) -> None:
     connection = connect(tmp_path / "db.sqlite3")
     assert schema_version(connection) == 0
-    assert migrate(connection) == [1, 2, 3]
+    assert migrate(connection) == [1, 2, 3, 4]
     assert migrate(connection) == []
-    assert schema_version(connection) == 3
+    assert schema_version(connection) == 4
     assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
@@ -76,7 +76,7 @@ def test_database_from_a_newer_version_is_refused(tmp_path: Path) -> None:
 def test_changed_migration_is_refused(tmp_path: Path) -> None:
     connection = connect(tmp_path / "db.sqlite3")
     migrate(connection)
-    connection.execute("UPDATE schema_migration SET checksum = 'tampered' WHERE version = 3")
+    connection.execute("UPDATE schema_migration SET checksum = 'tampered' WHERE version = 4")
     with pytest.raises(MigrationError, match="has changed"):
         migrate(connection)
 
@@ -150,7 +150,7 @@ def test_restore_refuses_a_file_that_is_not_a_kotidam_database(tmp_path: Path) -
     for bad in (other, tmp_path / "junk.bin"):
         with pytest.raises(MigrationError):
             restore_database(bad, database)
-    assert schema_version(connect(database)) == 3
+    assert schema_version(connect(database)) == 4
 
 
 # --- Windows: privacy comes from the user folder, not from permission bits ----------------------

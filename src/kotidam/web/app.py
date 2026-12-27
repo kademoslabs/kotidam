@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import kotidam
-from kotidam.ai import assistant, threat_review
+from kotidam.ai import assistant, finding_explainer, threat_review
 from kotidam.ai.adapter import ModelAdapter, NullAdapter
 from kotidam.ai.ollama import OllamaAdapter
 from kotidam.core import (
@@ -29,6 +29,7 @@ from kotidam.core import (
     catalogue_store,
     design,
     design_exchange,
+    evidence,
     exchange,
     findings,
     guidance,
@@ -37,6 +38,7 @@ from kotidam.core import (
     settings,
     sources,
     threats,
+    triage,
 )
 from kotidam.core.design_templates import TEMPLATES, list_templates, template_graph
 from kotidam.core.profile import Profile, questionnaire, suggest_level
@@ -167,6 +169,19 @@ class SourceFolder(_Strict):
 
 class ScanStart(_Strict):
     tool: str = Field(min_length=1, max_length=40)
+
+
+class FindingDecision(_Strict):
+    state: Literal[
+        "needs_investigation", "confirmed", "mitigated", "false_positive", "accepted_risk",
+        "duplicate",
+    ]  # fmt: skip
+    rationale: str = Field(max_length=1000)
+    evidence: str = Field(default="", max_length=1000)
+    owner: str = Field(default="", max_length=80)
+    expires_on: str | None = Field(default=None, max_length=10)
+    duplicate_of: str | None = Field(default=None, max_length=36)
+    carry_decision: bool = False
 
 
 class AskRequest(_Strict):
@@ -641,7 +656,7 @@ def create_app(config: AppConfig) -> FastAPI:
             "source": sources.get_source(connection, pid),
             "sandbox": {"ready": ready, "reason": reason},
             "tools": adapters.describe(),
-            "summary": findings.summary(connection, pid),
+            "summary": triage.summary(connection, pid),
             "scans": findings.list_scans(connection, pid),
         }
 
@@ -690,13 +705,13 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/projects/{project}/findings")
     def list_findings(connection: Db, pid: ProjectId) -> Any:
-        return findings.list_findings(connection, pid)
+        return triage.list_findings(connection, pid)
 
     @app.get("/api/projects/{project}/findings/export")
     def export_findings(connection: Db, pid: ProjectId, format: Literal["json", "sarif"]) -> Any:
         if format == "sarif":
-            return findings.export_sarif(connection, pid)
-        return findings.export_json(connection, pid)
+            return triage.export_sarif(connection, pid)
+        return triage.export_json(connection, pid)
 
     @app.get("/api/projects/{project}/inventory")
     def inventory(connection: Db, pid: ProjectId) -> Any:
@@ -711,5 +726,28 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.delete("/api/projects/{project}/findings/{item}/requirements/{requirement}")
     def unlink_finding(connection: Db, pid: ProjectId, fid: ItemId, rid: RequirementIdParam) -> Any:
         return findings.unlink_requirement(connection, pid, fid, rid)
+
+    # --- deciding about findings ------------------------------------------------
+
+    @app.get("/api/projects/{project}/findings/{item}/evidence")
+    def finding_evidence(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return evidence.gather(connection, pid, fid)
+
+    @app.put("/api/projects/{project}/findings/{item}/review")
+    def decide_finding(connection: Db, pid: ProjectId, fid: ItemId, body: FindingDecision) -> Any:
+        other = None if body.duplicate_of is None else item_id(body.duplicate_of)
+        return triage.decide(
+            connection, pid, fid, body.state, body.rationale, evidence=body.evidence,
+            owner=body.owner, expires_on=body.expires_on, duplicate_of=other,
+            carry_decision=body.carry_decision,
+        )  # fmt: skip
+
+    @app.delete("/api/projects/{project}/findings/{item}/review")
+    def reopen_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return triage.reopen(connection, pid, fid)
+
+    @app.post("/api/projects/{project}/findings/{item}/explain")
+    def explain_finding(connection: Db, pid: ProjectId, fid: ItemId) -> Any:
+        return finding_explainer.explain(connection, pid, fid, make_adapter(connection))
 
     return app

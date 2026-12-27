@@ -25,5 +25,7 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-015](ADR-015-threat-suggestions-and-review.md) | Threats are suggested by fixed rules, decided by people, re-opened on change | Accepted |
 | [ADR-016](ADR-016-scanner-sandbox-and-tool-broker.md) | Scanners run from a fixed list, on a private copy, in a sandbox with no network | Accepted |
 | [ADR-017](ADR-017-findings-and-imported-results.md) | Scanner results are untrusted input, stored as bounded findings, never proof | Accepted |
+| [ADR-018](ADR-018-finding-decisions.md) | People decide about findings with a reason; decisions come back when facts change; nothing is merged automatically | Accepted |
+| [ADR-019](ADR-019-evidence-view-and-ai-explanation.md) | The evidence view keeps no code; the AI may explain a finding and may not judge it | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

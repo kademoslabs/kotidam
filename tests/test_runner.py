@@ -16,13 +16,15 @@ import textwrap
 import threading
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from kotidam import runtime
-from kotidam.core import findings, projects, sources
+from kotidam.core import design, evidence, findings, projects, sources, threats, triage
+from kotidam.core.design_templates import template_graph
 from kotidam.runner import adapters, broker, sandbox, snapshot
 from kotidam.runner.sandbox import Mount
 
@@ -444,3 +446,95 @@ def test_real_scanners_find_what_is_planted_in_the_demo_project(
     )
     assert planted not in stored, "the secret's value is never stored"
     assert _leftovers(home) == []
+
+
+@pytest.mark.scanners
+def test_pilot_from_requirement_to_confirmed_fix_on_the_demo_project(
+    setup: Any, tmp_path: Path
+) -> None:
+    """The whole path once, with the real Semgrep in the real sandbox: requirement, threat,
+    scan, evidence, decision, fix, rescan, export."""
+    connection, home, pid, _, _ = setup
+    plan = adapters.TOOLS["semgrep"].plan()
+    if isinstance(plan, str):
+        if os.environ.get("KOTIDAM_REQUIRE_SCANNERS") == "1":
+            pytest.fail(plan)
+        pytest.skip(plan)
+    started = time.monotonic()
+
+    # 1. A requirement and a threat, tied together.
+    requirement = "asvs:5.0.0:V1.2.4"
+    assert projects.get_project_requirement(connection, pid, requirement)["applicability"] != (
+        "not_applicable"
+    )
+    drawing = design.create_design(connection, pid, "Notes", template_graph("web-api"))
+    tampering = next(
+        t for t in threats.list_threats(connection, pid, drawing["id"])
+        if t["category"] == "tampering"
+    )  # fmt: skip
+    threats.link_requirement(connection, pid, tampering["id"], requirement)
+
+    # 2. Scan the demo project.
+    demo = tmp_path / "demo"
+    shutil.copytree(REPO / "fixtures" / "demo-project", demo)
+    sources.set_source(connection, pid, str(demo), home.root)
+    first = broker.run_now(connection, home.root, pid, "semgrep")
+    assert first["status"] == "success" and first["findings_count"] == 4, first["detail"]
+    found = {f["cwe"]: f for f in triage.list_findings(connection, pid)}
+    sql, shell, weak_hash, debug = (found[c] for c in ("CWE-89", "CWE-78", "CWE-328", "CWE-489"))
+    assert all(f["review"]["state"] == "open" for f in found.values())
+
+    # 3. Look at the evidence, link the requirement, decide.
+    view = evidence.gather(connection, pid, sql["id"])
+    (hit,) = [row for row in view["code"]["lines"] if row["target"]]
+    assert "FIXTURE:sql-injection" in hit["text"] and view["code"]["changed_since_scan"] is False
+    assert view["how_to_fix"]["steps"] and view["observations"][0]["file_digest"]
+    findings.link_requirement(connection, pid, sql["id"], requirement)
+    triage.decide(connection, pid, sql["id"], "confirmed", "Visitor text reaches the query.")
+    triage.decide(connection, pid, shell["id"], "mitigated", "File name is now checked first.",
+                  evidence="Reviewed export_notes with a colleague.")  # fmt: skip
+    until = (datetime.now(UTC).date() + timedelta(days=60)).isoformat()
+    triage.decide(connection, pid, weak_hash["id"], "accepted_risk",
+                  "Replacing the hash is planned with the sign-in rework.", owner="Ana",
+                  expires_on=until)  # fmt: skip
+    triage.decide(connection, pid, debug["id"], "false_positive", "This file is a demo only.",
+                  evidence="Checked the deployment settings by hand.")  # fmt: skip
+    assert triage.summary(connection, pid)["reviews"]["to_review"] == 1, "the confirmed one"
+
+    # 4. Fix one problem for real, on the same line so nothing else moves, and scan again.
+    source = demo / "notes_api" / "app.py"
+    text = source.read_text(encoding="utf-8")
+    vulnerable = next(line for line in text.splitlines() if "FIXTURE:sql-injection" in line)
+    fixed = '    query, values = "SELECT id, title FROM notes WHERE title LIKE ?", (f"%{term}%",)'
+    source.write_text(text.replace(vulnerable, fixed), encoding="utf-8")
+    second = broker.run_now(connection, home.root, pid, "semgrep")
+    assert second["status"] == "success" and second["findings_count"] == 3
+
+    after = {f["cwe"]: f for f in triage.list_findings(connection, pid)}
+    assert after["CWE-89"]["state"] == "not_seen", "the scan no longer reports the fixed query"
+    assert not after["CWE-89"]["review"]["fix_confirmed"], "it was never marked as fixed"
+    done = triage.decide(connection, pid, sql["id"], "mitigated", "Query now uses a parameter.",
+                         evidence="Rescanned after the change to notes_api/app.py.")  # fmt: skip
+    assert done["review"]["fix_confirmed"]
+    assert after["CWE-78"]["review"]["attention"] == [
+        "A later scan still reports this, so the fix is not confirmed.",
+    ], "saying it is fixed is not enough"
+    for cwe in ("CWE-328", "CWE-489"):
+        assert after[cwe]["review"]["attention"] == [
+            "The file has changed since this was decided."
+        ], cwe
+
+    # 5. The record that leaves the tool keeps these apart.
+    report = {f["cwe"]: f for f in triage.export_json(connection, pid)["findings"]}
+    assert report["CWE-89"]["review"]["fix_confirmed"]
+    assert report["CWE-328"]["review"]["state"] == "accepted_risk"
+    assert not report["CWE-328"]["review"]["fix_confirmed"]
+    assert len(report["CWE-89"]["observations"]) == 1 and len(report["CWE-78"]["observations"]) == 2
+    results = triage.export_sarif(connection, pid)["runs"][0]["results"]
+    assert len(results) == 3 and not any("suppressions" in r for r in results), (
+        "the false alarm needs another look, so it is not exported as suppressed"
+    )
+    task = projects.get_project_requirement(connection, pid, requirement)
+    assert task["verification"] == "not_assessed", "nothing marked the requirement as met"
+    assert _leftovers(home) == []
+    print(f"pilot took {time.monotonic() - started:.1f} s")

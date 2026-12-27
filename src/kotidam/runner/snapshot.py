@@ -30,6 +30,7 @@ class Snapshot:
     bytes: int = 0
     skipped: dict[str, int] = field(default_factory=dict)
     truncated: bool = False
+    file_digests: dict[str, str] = field(default_factory=dict)  # path in the project -> SHA-256
 
     def scope(self) -> dict[str, object]:
         """What the scan covered, for the record."""
@@ -109,6 +110,7 @@ def take(source: Path, destination: Path) -> Snapshot:
     for relative, digest in sorted(entries):
         overall.update(f"{relative}\0{digest}\n".encode("utf-8", "surrogateescape"))
     snapshot.digest = overall.hexdigest()
+    snapshot.file_digests = {Path(relative).as_posix(): digest for relative, digest in entries}
     return snapshot
 
 

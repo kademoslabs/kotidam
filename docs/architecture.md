@@ -139,7 +139,7 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestones M1 to M3, all inside one Python package (`src/kotidam`):
+Built in milestones M1 to M4, all inside one Python package (`src/kotidam`):
 
 | Part | Where | What it does |
 |---|---|---|
@@ -157,5 +157,7 @@ Built in milestones M1 to M3, all inside one Python package (`src/kotidam`):
 | Threats | `core/threats.py`, `ai/threat_review.py` | Rule-based suggestions, human decisions, links to requirements and planned checks, re-opening on design change, optional labelled AI ideas; see [ADR-015](adr/ADR-015-threat-suggestions-and-review.md) |
 | Scan results | `core/scan_formats.py`, `core/findings.py`, `web/ui/checks.js` | Bounded readers for SARIF and CycloneDX, deduplicated findings, honest scan states, inventory, requirement links, export; see [ADR-017](adr/ADR-017-findings-and-imported-results.md) |
 | Scanner runner | `runner/`, `core/sources.py`, `rules/` | Fixed adapters for Gitleaks, Semgrep and Trivy, run on a private copy in an unprivileged sandbox with no network (Linux); see [ADR-016](adr/ADR-016-scanner-sandbox-and-tool-broker.md) |
+| Decisions about findings | `core/triage.py`, `core/evidence.py`, `core/remediation.py`, `guidance/remediation/` | Review states with required reasons, flags when a decision's basis changes, duplicate suggestions that a person accepts, a live evidence view that stores no code, fixed how-to-fix notes; see [ADR-018](adr/ADR-018-finding-decisions.md) |
+| Finding explanation | `ai/finding_explainer.py`, `triage_eval.py`, `evals/triage/` | Optional explanation of one finding by the local model; it cannot decide. Evaluation of duplicates and replies; see [ADR-019](adr/ADR-019-evidence-view-and-ai-explanation.md) |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).

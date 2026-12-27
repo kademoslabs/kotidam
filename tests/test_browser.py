@@ -294,8 +294,9 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
     recorded = repo / "tests" / "data" / "scans"
     hostile = repo / "fixtures" / "adversarial" / "sarif"
     code = tmp_path / "code"
-    code.mkdir()
-    (code / "app.py").write_text("print('nothing to see')\n")
+    (code / "notes_api").mkdir(parents=True)
+    demo = (repo / "fixtures" / "demo-project" / "notes_api" / "app.py").read_bytes()
+    (code / "notes_api" / "app.py").write_bytes(demo)
     page = session.page
     dialogs: list[str] = []
 
@@ -321,8 +322,33 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
     finding = page.locator("details.card").filter(has_text="SQL text is built")
     finding.locator("summary").click()
     assert "notes_api/app.py, line 33" in finding.inner_text()
+    assert finding.locator(".tag.review-open").inner_text() == "Not decided"
+    finding.get_by_role("button", name="Look into this finding").click()
+    page.wait_for_selector("text=How to fix this kind of problem")
+    assert "Build database queries with parameters" in finding.inner_text()
+    assert "Save the project's source folder above" in finding.inner_text(), "no folder chosen yet"
     finding.get_by_role("button", name="Link to v5.0.0-1.2.4").click()
     page.wait_for_selector("button[aria-label='Remove link to v5.0.0-1.2.4']")
+    assert finding.get_by_role("button", name=re.compile("local model")).count() == 0, "AI is off"
+
+    # A decision: calling it a false alarm is refused without saying what was checked.
+    choice = finding.locator("select").first
+    choice.select_option("false_positive")
+    finding.locator("textarea").nth(0).fill("The value is a fixed table name from our own code.")
+    finding.get_by_role("button", name="Save decision").click()
+    page.wait_for_selector("[role=alert]:has-text('what you checked')")
+    assert finding.locator(".tag.review-open").count() == 1, "nothing was recorded"
+    finding.locator("textarea").nth(0).fill("The value is a fixed table name from our own code.")
+    finding.locator("textarea").nth(1).fill(
+        "Read notes_api/app.py lines 28 to 35 with a colleague."
+    )
+    finding.get_by_role("button", name="Save decision").click()
+    page.wait_for_selector("summary:has-text('Decided (1)')")
+    assert "3 to decide or still to fix" in page.inner_text("main")
+    decided = page.locator("details.card").filter(has_text="SQL text is built")
+    # It has moved into the folded "Decided" group, so read its text rather than what is visible.
+    assert decided.locator(".tag.review-false_positive").text_content() == "False alarm"
+    assert "Decide what to do about 3 findings" in page.inner_text(".next")
 
     # The same file again adds nothing; a damaged file is refused and says why.
     picker.set_input_files(str(recorded / "semgrep.sarif"))
@@ -342,13 +368,22 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
     page.wait_for_selector("td:has-text('jinja2')")
 
     # A folder Kotidam should not scan is refused; a sensible one is saved.
-    folder = page.locator("input[type=text]")
+    folder = page.locator("input[placeholder^='/home/you']")
     folder.fill(tmp_path.anchor)  # the top of the disk
     page.get_by_role("button", name="Save folder").click()
     page.wait_for_selector("[role=alert]:has-text('too broad')")
     folder.fill(str(code))
     page.get_by_role("button", name="Save folder").click()
     page.wait_for_selector("button:has-text('Forget folder')")
+
+    # With the folder known, the code around a finding is shown, read just now and never stored.
+    # Chosen by its own heading: other open findings list this one's title in their forms.
+    shell = page.locator("details.card:has(> summary:has-text('A shell command is built'))")
+    shell.locator("> summary").click()
+    shell.get_by_role("button", name="Look into this finding").click()
+    page.wait_for_selector("pre.code .hit")
+    assert "shell=True" in shell.locator("pre.code .hit").first.inner_text()
+    assert "FIXTURE:command-injection" in shell.locator("pre.code").first.inner_text()
 
     # Where a scanner and the sandbox exist, run one and watch it finish on its own.
     secrets = page.locator(".found").filter(has_text="Secrets left in files")
@@ -359,4 +394,6 @@ def test_checks_page_import_review_and_run(session: Session, tmp_path: Path) -> 
         assert "A scan is running" not in page.inner_text(".next")
 
     assert dialogs == [] and session.errors == [] and session.elsewhere == []
-    assert session.refused == [422, 422], "the damaged file and the refused folder"
+    assert session.refused == [422, 422, 422], (
+        "the decision without evidence, the damaged file and the refused folder"
+    )

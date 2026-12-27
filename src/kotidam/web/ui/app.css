@@ -42,7 +42,7 @@ button.primary, .button.primary { background: var(--accent); color: var(--accent
 button.danger { color: var(--bad); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input[type=text], textarea, select { font: inherit; width: 100%; padding: 8px;
+input[type=text], input[type=date], textarea, select { font: inherit; width: 100%; padding: 8px;
   border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
   color: var(--text); }
 textarea { min-height: 70px; }
@@ -146,3 +146,15 @@ details.card > summary .muted { margin-top: 2px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); }
 th { font-size: .85rem; color: var(--muted); }
+
+/* Deciding about a finding */
+.tag.review-open, .tag.review-needs_investigation { color: var(--warn); border-color: var(--warn); }
+.tag.review-confirmed { color: var(--bad); border-color: var(--bad); }
+.tag.review-mitigated { color: var(--good); border-color: var(--good); }
+.tag.review-false_positive, .tag.review-accepted_risk, .tag.review-duplicate { color: var(--muted); }
+pre.code { background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 10px; overflow-x: auto; font-size: .85rem; line-height: 1.45; margin: 6px 0; }
+pre.code .hit { background: color-mix(in srgb, var(--warn) 22%, transparent); font-weight: 600; }
+details.card h3 { margin-top: 18px; }
+[hidden] { display: none !important; }
+input[type=date] { width: auto; }

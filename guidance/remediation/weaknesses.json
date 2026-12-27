@@ -1,0 +1,128 @@
+{
+  "format": "kotidam-remediation",
+  "schema_version": 1,
+  "version": "1.0.0",
+  "licence": "CC-BY-SA-4.0",
+  "source": "Written by the Kotidam project.",
+  "entries": [
+    {
+      "match": {
+        "cwe": [
+          "CWE-89"
+        ]
+      },
+      "title": "Build database queries with parameters, not by joining text",
+      "lesson": "When text from outside is joined into a database query, the database cannot tell your query from the visitor's text. An attacker can then rewrite the query: read other people's data, change it or delete it. Parameters keep the two apart, so input is only ever treated as a value.",
+      "steps": [
+        "Find every place where the query text is built with +, an f-string, .format() or %.",
+        "Replace the joined values with placeholders and pass the values separately to the database call.",
+        "Names of tables or columns cannot be parameters. If they must vary, choose them from a fixed list in your code.",
+        "Keep the database account's rights as small as the application needs."
+      ],
+      "example": {
+        "language": "python",
+        "before": "cursor.execute(\"SELECT * FROM notes WHERE owner = '\" + owner + \"'\")",
+        "after": "cursor.execute(\"SELECT * FROM notes WHERE owner = ?\", (owner,))"
+      },
+      "verify": "Add a test that passes a value containing a quote and SQL keywords and checks that it is stored or searched for as plain text. Then run the scan again."
+    },
+    {
+      "match": {
+        "cwe": [
+          "CWE-78"
+        ]
+      },
+      "title": "Run other programs with a list of arguments and no shell",
+      "lesson": "A shell treats characters such as ; | and $( ) as instructions. If a command line is built from outside text and handed to a shell, an attacker can add commands of their own, which run with your application's rights.",
+      "steps": [
+        "Ask first whether a library can do the job without starting another program.",
+        "If a program is needed, pass the program and each argument as separate items in a list, and do not use a shell.",
+        "Check the outside value against what you expect (for example a number, or one of a fixed set of names) before using it.",
+        "Put -- before file names or other free values where the program supports it, so a value starting with - is not read as an option."
+      ],
+      "example": {
+        "language": "python",
+        "before": "subprocess.run(\"convert \" + filename + \" out.png\", shell=True)",
+        "after": "subprocess.run([\"convert\", \"--\", filename, \"out.png\"], check=True)"
+      },
+      "verify": "Add a test with a value such as 'x; touch proof' and check that no file named proof appears. Then run the scan again."
+    },
+    {
+      "match": {
+        "cwe": [
+          "CWE-328",
+          "CWE-916",
+          "CWE-327"
+        ]
+      },
+      "title": "Replace MD5 and SHA-1; for passwords use a password-hashing function",
+      "lesson": "MD5 and SHA-1 are broken for security use: different inputs can be made to give the same result. For passwords any fast hash is the wrong tool, because a fast hash lets an attacker who steals the stored values try billions of guesses.",
+      "steps": [
+        "Work out what the hash is for. If it is not for security (for example a cache key), say so in a comment and record the finding as a false alarm with that evidence.",
+        "For passwords use Argon2id (or scrypt, or bcrypt where those are not available) through a maintained library, with its recommended settings.",
+        "For integrity or signatures use SHA-256 or stronger.",
+        "Plan how existing stored values move over: re-hash a password the next time its owner signs in."
+      ],
+      "example": {
+        "language": "python",
+        "before": "stored = hashlib.md5(password.encode()).hexdigest()",
+        "after": "from argon2 import PasswordHasher\nstored = PasswordHasher().hash(password)"
+      },
+      "verify": "Check that a stored value begins with the new scheme's marker (for example $argon2id$) and that signing in still works. Then run the scan again."
+    },
+    {
+      "match": {
+        "cwe": [
+          "CWE-489"
+        ]
+      },
+      "title": "Switch debug mode off outside development",
+      "lesson": "Debug modes are built to help the developer: they show source code and settings in error pages and often let anyone who can reach the page run code. Left on in production, they hand that to every visitor.",
+      "steps": [
+        "Remove the debug switch from the code.",
+        "Read it from configuration that defaults to off, and switch it on only on a developer's machine.",
+        "Check that error pages shown to visitors say nothing about the code or the server."
+      ],
+      "example": {
+        "language": "python",
+        "before": "app.run(debug=True)",
+        "after": "app.run(debug=os.environ.get(\"APP_DEBUG\") == \"1\")"
+      },
+      "verify": "Start the application as it runs in production, cause an error, and check the page shows no code or settings. Then run the scan again."
+    },
+    {
+      "match": {
+        "kind": "secret"
+      },
+      "title": "Treat the secret as exposed: replace it, then remove it from the code",
+      "lesson": "A password or key written in a file is readable by everyone who can read the file, now or later: colleagues, anyone with a copy of the repository, and anything that backs it up. Deleting the line does not help, because earlier versions still hold it.",
+      "steps": [
+        "Replace the secret at its source first: issue a new key or password and switch the old one off. Until then, assume it can be misused.",
+        "Take the value out of the code. Read it at start-up from the environment or from a secrets store, and fail clearly if it is missing.",
+        "Keep files that hold real secrets out of version control.",
+        "If the value was only ever an example or a test value, record this finding as a false alarm and say how you know."
+      ],
+      "example": {
+        "language": "python",
+        "before": "API_KEY = \"<the real key was written here>\"",
+        "after": "API_KEY = os.environ[\"APP_API_KEY\"]"
+      },
+      "verify": "Confirm the old secret no longer works where it was issued. Then run the scan again; note that the check looks at current files, not at earlier versions."
+    },
+    {
+      "match": {
+        "kind": "dependency"
+      },
+      "title": "Update the third-party part, or decide knowingly not to",
+      "lesson": "Most of an application is other people's code. When a weakness in one of those parts is published, attackers look for applications still using the old version. Staying current is usually the cheapest fix there is.",
+      "steps": [
+        "Read what the weakness needs in order to matter, and whether your application uses the affected feature at all.",
+        "Update to a version that fixes it and run your tests.",
+        "If no fixed version exists, look for a setting that switches the affected feature off, or for a replacement.",
+        "If you decide to wait, record it as an accepted risk with an owner and an end date."
+      ],
+      "example": null,
+      "verify": "Run the list of third-party parts and the known-vulnerabilities check again and confirm the finding is no longer reported."
+    }
+  ]
+}
