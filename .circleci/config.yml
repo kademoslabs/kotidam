@@ -34,6 +34,9 @@ jobs:
     resource_class: medium
     environment:
       UV_PYTHON: << parameters.python >>
+      # Always uv's own Python. The image's system Python 3.12 is Debian's, which ships
+      # without venv and pip unless python3-venv is installed, so one job would differ.
+      UV_PYTHON_PREFERENCE: only-managed
       KOTIDAM_REQUIRE_NETNS: "1"
     steps:
       - checkout

@@ -79,6 +79,8 @@ Use this for a computer that has no connection, or must not have one.
 
 **What you need on that computer:** Python of the version named in the bundle's file name (for example `py313`), with its standard `venv` and `pip`, on the system named there. Nothing else.
 
+> **Debian and Ubuntu:** the system Python comes without `venv` and `pip` until you install the `python3-venv` package (for example `python3.12-venv`). That package must be on the computer before it is disconnected, or be carried across with the bundle. `python3 -m venv --help` succeeding is not enough; `python3 -c "import ensurepip"` printing nothing means you are ready.
+
 1. On a connected computer, get the release folder and check it as above.
 2. Move `kotidam-<version>-offline-….tar.gz` across.
 3. On the disconnected computer:

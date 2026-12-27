@@ -47,6 +47,7 @@ Kotidam {version}: install with no internet
 
 This bundle was built for Python {python} on {platform}. It needs that Python
 (with its standard 'venv' and 'pip') and nothing else.
+On Debian and Ubuntu that means the python3-venv package must be installed.
 
 1. Check the bundle (optional but recommended):
 
@@ -364,6 +365,14 @@ def check_offline(folder: Path) -> dict[str, Any]:
         env_dir, home = work / "env", work / "home"
         py = env_dir / ("Scripts" if os.name == "nt" else "bin") / "python"
         wheel = next(bundle.glob("kotidam-*.whl"))
+        try:
+            import ensurepip  # noqa: F401
+        except ImportError:
+            raise ReleaseError(
+                f"{sys.executable} has no 'ensurepip', so it cannot create an environment "
+                "with pip. On Debian and Ubuntu install python3-venv (for example "
+                "'apt install python3.12-venv'), or run this with a Python installed by uv."
+            ) from None
         steps: list[tuple[str, list[str]]] = [
             ("venv", [sys.executable, "-m", "venv", str(env_dir)]),
             ("dependencies", [str(py), "-m", "pip", "install", "--quiet", "--no-index",
