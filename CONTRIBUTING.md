@@ -1,8 +1,15 @@
 # Contributing to Kotidam
 
-Thank you for your interest. Kotidam is in beta: the planned features are built, and the project now most needs people to try it, report what is unclear, and review it. [What works where](docs/capabilities.md) shows the current state, and [MAINTAINERS.md](MAINTAINERS.md) what is needed before version 1.0.
+Thank you for your interest. Kotidam is at version 1.0: the planned features are built, and the project now most needs people to try it, report what is unclear, and review it. [What works where](docs/capabilities.md) shows the current state, and [MAINTAINERS.md](MAINTAINERS.md) what is still missing.
 
-Good first contributions: a report from macOS or Windows, a correction to a lesson or to plain-language guidance, a missing FAQ answer.
+Good first contributions:
+
+- **Tell us how it went.** The [feedback form](https://github.com/kademoslabs/kotidam/issues/new/choose) takes two minutes.
+- **Report how your AI model did.** Run `kotidam ai report` and paste it into a "Model report". No model has passed on the project's own machine yet.
+- A report from macOS or Windows, a correction to a lesson or to plain-language guidance, a missing FAQ answer.
+- An issue labelled [`good first issue`](https://github.com/kademoslabs/kotidam/labels/good%20first%20issue) or [`help wanted`](https://github.com/kademoslabs/kotidam/labels/help%20wanted).
+
+Stable interfaces are listed in [ADR-031](docs/adr/ADR-031-what-version-1-promises.md). A change that breaks one needs a decision record first.
 
 By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through the [security policy](SECURITY.md), never through public issues.
 

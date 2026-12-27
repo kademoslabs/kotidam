@@ -30,13 +30,16 @@ This is the project's largest open risk and is stated wherever it matters.
 | Supported systems | Lead maintainer, with reports from users | [What works where](docs/capabilities.md) is updated with each release |
 | The gates for a stable version | See below | |
 
-## What must be true before version 1.0
+## What version 1.0 is still missing
 
-1. An independent security review, with its serious findings resolved.
+Version 1.0.0 is a promise about stability ([ADR-031](docs/adr/ADR-031-what-version-1-promises.md)). These were once listed as conditions for 1.0. They are not done, and they are now the project's first goals:
+
+1. An independent security review, with its serious findings resolved and published.
 2. A second maintainer, so that review and release are done by different people.
-3. A group of developers who did not build Kotidam have completed its main workflow from the documentation alone.
-4. The test suite has run on macOS and Windows for the release itself, or those systems are described as untested.
-5. Releases are signed, or the documents continue to say plainly that they are not.
+3. A group of developers who did not build Kotidam completing its main workflow from the documentation alone.
+4. Signed releases.
+
+Until each is done, the README, the security policy and [What works where](docs/capabilities.md) say so plainly.
 
 ## Becoming a maintainer
 

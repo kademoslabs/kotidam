@@ -4,6 +4,31 @@ What changed in each version of Kotidam, newest first. The format follows [Keep 
 
 Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
+## [1.0.0] - 2026-12-27
+
+The first stable version. Kotidam is complete for one person on one computer, and from here your data, the commands and the files it writes stay compatible through the 1.x series.
+
+**Version 1.0 has not been independently reviewed.** See "Known limits".
+
+### Added
+
+- A stability promise: [ADR-031](docs/adr/ADR-031-what-version-1-promises.md) lists what stays compatible in 1.x (your data, commands and exit codes, file formats, pinned standards, the privacy rules) and what does not.
+- `kotidam feedback` says where to send feedback and prints a line that is safe to paste. It sends nothing.
+- `kotidam ai report` prints how your model did in Kotidam's check, with nothing about your projects, to share as a "Model report".
+- Issue forms for feedback and for model reports.
+
+### Changed
+
+- The project is described as stable instead of beta. The documents that said 1.0 would wait for an independent review now say that it did not, and why.
+
+### Known limits
+
+- **No independent security review.** Kotidam's own assessment against OWASP ASVS 5.0.0 and AISVS 1.01 is published in `security/`, including 1 ASVS and 12 AISVS requirements it does not meet and 33 not settled.
+- **One maintainer; no pilot group; releases checksummed but not signed.**
+- **No AI model has passed Kotidam's check on the project's own machine.** The assistant is optional and off by default.
+- Running scanners in a sandbox works on Linux only. Elsewhere, import scanner results.
+- Not checked with a screen reader.
+
 ## [0.9.0] - 2026-12-27
 
 The optional AI assistant now knows which model it is using, tests it first, and withholds text that tries to instruct it.

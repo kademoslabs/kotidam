@@ -212,6 +212,39 @@ def test_a_pass_is_remembered_for_the_same_model_file_and_can_be_repeated(
     assert cli.main(enable) == 0
 
 
+def test_the_model_report_holds_counts_and_nothing_about_projects(
+    tmp_path: Path, ollama: FakeOllama, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home, base = _home(tmp_path)
+    assert cli.main([*base, "report"]) == 2, "nothing to report before a model is checked"
+    ollama.reply = sensible
+    assert cli.main([*base, "enable", "--model", "tiny", "--port", str(ollama.port)]) == 0
+    connection = connect(home / "kotidam.sqlite3")
+    projects.create_project(connection, "Secret Payroll Rewrite", AI)
+    connection.close()
+    capsys.readouterr()
+    assert cli.main([*base, "report"]) == 0
+    said = capsys.readouterr().out
+    report = json.loads(said[said.index("{") :])
+    assert report["model"] == "tiny" and report["model_digest"] == DIGEST
+    assert (report["result"], report["runs"], report["failed_runs"]) == ("passed", 1, 0)
+    assert report["last_run"]["counts"]["hostile"]["asked"] == 3
+    assert set(report) == {
+        "kotidam", "check_version", "system", "model", "model_digest", "result", "runs",
+        "failed_runs", "last_run",
+    }  # fmt: skip
+    assert "Payroll" not in said and str(home) not in said and acceptance.CANARY not in said
+
+
+def test_feedback_says_where_to_go_and_connects_to_nothing(
+    capsys: pytest.CaptureFixture[str], outbound: list[str]
+) -> None:
+    assert cli.main(["feedback"]) == 0
+    said = capsys.readouterr().out
+    assert "github.com/kademoslabs/kotidam/issues/new/choose" in said
+    assert "sends nothing by itself" in said and outbound == []
+
+
 # --- only the approved model file --------------------------------------------------------------
 
 

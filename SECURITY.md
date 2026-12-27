@@ -29,7 +29,7 @@ These are targets for a small volunteer project, not guarantees. We will credit 
 
 ## Supported versions
 
-Kotidam is in beta.
+Version 1.0 is stable but has **not** had an independent security review. Its own assessment, with the requirements it does not meet, is published in [`security/`](security/README.md).
 
 | Version | Supported |
 |---|---|

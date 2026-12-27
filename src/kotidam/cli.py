@@ -794,6 +794,58 @@ def _check_model(connection: sqlite3.Connection, adapter: Any, reuse: bool) -> d
             "cautions": result["cautions"]}  # fmt: skip
 
 
+FEEDBACK_URL = "https://github.com/kademoslabs/kotidam/issues/new/choose"
+
+
+def _model_report(connection: sqlite3.Connection) -> str:
+    """How the approved model did in the check: numbers only, nothing about any project."""
+    import json
+    import platform
+
+    from kotidam.ai import acceptance
+
+    model = settings.get(connection, settings.AI_MODEL)
+    digest = settings.get(connection, settings.AI_MODEL_DIGEST)
+    last = acceptance.latest(connection, digest) if digest else None
+    standing = acceptance.standing(connection, digest) if digest else None
+    if last is None or standing is None:
+        raise CliError(
+            "No model has been checked with this version of Kotidam yet. "
+            "Run: kotidam ai enable --model NAME"
+        )
+    report = {
+        "kotidam": kotidam.__version__,
+        "check_version": acceptance.SUITE_VERSION,
+        "system": platform.system(),
+        "model": model,
+        "model_digest": digest,
+        "result": "passed" if standing["passed"] else "failed",
+        "runs": standing["runs"],
+        "failed_runs": standing["failures"],
+        "last_run": {"date": last["at"][:10], "counts": last["summary"]["counts"],
+                     "reasons": last["summary"]["reasons"]},
+    }  # fmt: skip
+    return (
+        "This holds the model's name and file digest and the counts from the check. It holds "
+        "nothing about your projects.\nTo help others choose a model, share it at "
+        f"{FEEDBACK_URL} (choose 'Model report').\n\n" + json.dumps(report, indent=2)
+    )
+
+
+def cmd_feedback(args: argparse.Namespace) -> int:
+    import platform
+
+    _say("Kotidam sends nothing by itself, so we only hear what you choose to tell us.")
+    _say(f"Feedback, problems and ideas: {FEEDBACK_URL}")
+    _say("Security problems, privately: see SECURITY.md in the repository.")
+    _say()
+    _say("Safe to paste into a report:")
+    _say(f"  Kotidam {kotidam.__version__}, Python {platform.python_version()}, "
+         f"{platform.system()} {platform.machine()}")  # fmt: skip
+    _say("Please leave out project names, source code, scan results and anything confidential.")
+    return 0
+
+
 def cmd_ai(args: argparse.Namespace) -> int:
     from kotidam.ai import usage
     from kotidam.ai.ollama import OllamaAdapter, valid_model_name
@@ -847,6 +899,8 @@ def cmd_ai(args: argparse.Namespace) -> int:
             settings.put(connection, settings.AI_ENABLED, "false")
             audit.record(connection, "ai.disabled", where="cli", was_on=was_on)
             _say("The AI assistant is off.")
+        elif args.ai_command == "report":
+            _say(_model_report(connection))
         elif args.ai_command == "check":
             adapter = adapter_from_settings(connection)
             status = adapter.status()
@@ -924,6 +978,7 @@ def build_parser() -> argparse.ArgumentParser:
     opener.add_argument("--no-browser", action="store_true", help="only print the sign-in link")
     add("stop", cmd_stop, "Stop the running server")
     add("doctor", cmd_doctor, "Check that everything is set up correctly")
+    add("feedback", cmd_feedback, "Say where to send feedback, and what is safe to include")
     init = add("init", cmd_init, "Prepare the data folder without starting the server")
     init.add_argument("--sample", action="store_true", help="also create the sample project")
     add("projects", cmd_projects, "List your projects")
@@ -1038,6 +1093,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="switch on a model even though it failed Kotidam's check (this is recorded)",
     )
     ai_commands.add_parser("check", help="test the model in use again")
+    ai_commands.add_parser(
+        "report", help="print how your model did in the check, in a form that is safe to share"
+    )
     ai_commands.add_parser("disable", help="switch the assistant off")
     uninstall = add("uninstall", cmd_uninstall, "Delete all Kotidam data from this computer")
     uninstall.add_argument("--yes", action="store_true", help="do not ask for confirmation")

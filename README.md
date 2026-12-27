@@ -5,13 +5,34 @@
 </p>
 
 <p align="center">
-  <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main"><img alt="Build status on the main branch" src="https://dl.circleci.com/status-badge/img/gh/kademoslabs/kotidam/tree/main.svg?style=shield"></a>
-  <a href="https://pypi.org/project/kotidam/"><img alt="Version on the Python Package Index" src="https://img.shields.io/pypi/v/kotidam?color=2167b8"></a>
-  <a href="pyproject.toml"><img alt="Python 3.12, 3.13 and 3.14" src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-2167b8"></a>
-  <a href="LICENSE"><img alt="Code licence: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-087d6d"></a>
-  <a href="LICENSES/CC-BY-SA-4.0.txt"><img alt="Guidance licence: CC BY-SA 4.0" src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d"></a>
-  <a href="standards/README.md"><img alt="OWASP ASVS 5.0.0" src="https://img.shields.io/badge/OWASP%20ASVS-5.0.0-081521"></a>
-  <a href="standards/README.md"><img alt="OWASP AISVS 1.01" src="https://img.shields.io/badge/OWASP%20AISVS-1.01-081521"></a>
+  <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main">
+    <img alt="CircleCI build status on main"
+         src="https://img.shields.io/circleci/build/github/kademoslabs/kotidam/main?style=flat&amp;label=build">
+  </a>
+  <a href="https://pypi.org/project/kotidam/">
+    <img alt="Version on the Python Package Index"
+         src="https://img.shields.io/pypi/v/kotidam?style=flat&amp;color=2167b8">
+  </a>
+  <a href="https://github.com/kademoslabs/kotidam/blob/main/pyproject.toml">
+    <img alt="Supported Python versions: 3.12, 3.13 and 3.14"
+         src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-2167b8?style=flat">
+  </a>
+  <a href="https://github.com/kademoslabs/kotidam/blob/main/LICENSE">
+    <img alt="Code licence: Apache-2.0"
+         src="https://img.shields.io/badge/license-Apache--2.0-087d6d?style=flat">
+  </a>
+  <a href="https://github.com/kademoslabs/kotidam/blob/main/LICENSES/CC-BY-SA-4.0.txt">
+    <img alt="Guidance licence: CC BY-SA 4.0"
+         src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d?style=flat">
+  </a>
+  <a href="https://github.com/kademoslabs/kotidam/blob/main/standards/README.md">
+    <img alt="Referenced standard: OWASP ASVS 5.0.0"
+         src="https://img.shields.io/badge/OWASP%20ASVS-5.0.0-081521?style=flat">
+  </a>
+  <a href="https://github.com/kademoslabs/kotidam/blob/main/standards/README.md">
+    <img alt="Referenced standard: OWASP AISVS 1.01"
+         src="https://img.shields.io/badge/OWASP%20AISVS-1.01-081521?style=flat">
+  </a>
 </p>
 
 <p align="center">
@@ -116,14 +137,21 @@ Missing information is never read as a pass. The rules live in a small policy fi
 
 ## Project status
 
-**Beta, version 0.9.0. Not yet 1.0.**
+**Version 1.0.0: stable, and not yet independently reviewed.**
 
-Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14, and the test suite also runs on macOS and Windows. A stable 1.0 is waiting on things only other people can provide:
+Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14, and the test suite also runs on macOS and Windows.
+
+**What 1.0 promises.** Your data, the commands, the files Kotidam writes and its privacy rules stay compatible for the whole 1.x series. Updating copies your data first. The details are in [ADR-031](docs/adr/ADR-031-what-version-1-promises.md).
+
+**What 1.0 does not mean.** Read these before relying on Kotidam:
 
 - **No independent security review yet.** Kotidam applies OWASP ASVS and AISVS to itself and publishes the result, gaps included, in [security/](security/README.md): every applicable requirement has been assessed by the project, and the ones it fails are listed. Nobody outside the project has checked it.
-- **No pilot users yet.** Ease of use has been tested by automated journeys and by the maintainers, not by a group of developers.
-- **One author.** Lessons, rules and decision records have not been reviewed by a second person.
+- **No pilot group yet.** Ease of use has been tested by automated journeys and by the maintainer, not by a group of developers. [Tell us how it went](https://github.com/kademoslabs/kotidam/issues/new/choose).
+- **One maintainer.** Lessons, rules and decision records have not been reviewed by a second person.
 - **Releases are checksummed, not signed.** macOS and Windows warn about the self-contained packages; `pip` is unaffected.
+- **No AI model has passed Kotidam's own check yet.** The assistant is optional; see the [list of tested models](security/ai-bom.cdx.json).
+
+If you can help with any of these, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Kotidam does not certify anything. Its records and its release check describe what you recorded; they do not prove that an application is secure or that it complies with a standard.
 

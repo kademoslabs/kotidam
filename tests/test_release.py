@@ -395,13 +395,18 @@ def test_the_readme_badges_say_what_the_package_says() -> None:
     text. Fixed text can go stale: this keeps it in step with pyproject.toml."""
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    badges = re.findall(r'src="(https://img\.shields\.io/[^"]+)"', readme)
+    found = re.findall(r'src="(https://img\.shields\.io/[^"]+)"', readme)
+    badges = [url.split("?")[0] for url in found]  # the look of a badge is not checked
     pythons = [c.rsplit(" ", 1)[1] for c in project["classifiers"]
                if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c)]  # fmt: skip
     assert pythons and project["requires-python"] == f">={pythons[0]}"
     assert f"https://img.shields.io/badge/python-{'%20%7C%20'.join(pythons)}-2167b8" in badges
     assert project["license"].startswith("Apache-2.0")
     assert "https://img.shields.io/badge/license-Apache--2.0-087d6d" in badges
-    # Only the published version is looked up live; nothing else may depend on a third party.
-    live = [b for b in badges if "/badge/" not in b]
-    assert live == ["https://img.shields.io/pypi/v/kotidam?color=2167b8"]
+    # Only the build state and the published version are looked up live. Nothing may ask
+    # shields.io to fetch a file from the repository or to query the GitHub API.
+    live = sorted(b for b in badges if "/badge/" not in b)
+    assert live == [
+        "https://img.shields.io/circleci/build/github/kademoslabs/kotidam/main",
+        "https://img.shields.io/pypi/v/kotidam",
+    ]

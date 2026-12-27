@@ -2,7 +2,7 @@
 
 This page lists what Kotidam can do, where each capability has been tested, and its limits. It is updated with every release. Where something is untested, it says so.
 
-Version described: **0.9.0**, 27 December 2026.
+Version described: **1.0.0**, 27 December 2026.
 
 ## Systems
 
@@ -60,4 +60,4 @@ Browsers: automated tests drive Chromium, Firefox and WebKit (the engine of Safa
 
 - A capability is listed as tested only when a test for it runs on every change.
 - Kotidam's own security position, with every requirement not yet verified, is in [security/](../security/README.md).
-- No independent security review has taken place. Until one has, treat Kotidam as beta.
+- No independent security review has taken place. Version 1.0 promises stable data, commands and files ([ADR-031](adr/ADR-031-what-version-1-promises.md)); it does not promise that someone outside the project has checked the security.

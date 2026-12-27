@@ -48,7 +48,7 @@ A requirement without recorded evidence is never counted as met.
 - A result is recorded only where a named test, or a named document, demonstrably covers what the requirement says.
 - A test fails if any test named as evidence no longer exists.
 - No requirement is recorded as failing. That is a statement about what has been examined, not a finding that nothing fails.
-- Completing this assessment, with a second person, is part of the work before version 1.0.
+- Completing this assessment with a second person was planned before version 1.0. It has not happened; 1.0 was released without it ([ADR-031](../docs/adr/ADR-031-what-version-1-promises.md)) and it remains the first goal.
 
 **This is not a compliance claim.** Kotidam is not certified against any standard and is not affiliated with OWASP.
 

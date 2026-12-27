@@ -190,6 +190,7 @@ For example `kotidam doctor`.
 | `kotidam open` | A new sign-in link for the running server |
 | `kotidam stop` | Stop the server from another terminal (or press `Ctrl+C` where it runs) |
 | `kotidam doctor` | Check the installation and say how to fix what is wrong. The report stays on your computer |
+| `kotidam feedback` | Say where to send feedback and what is safe to include. Sends nothing |
 | `kotidam projects` | List projects |
 | `kotidam next "My project"` | Where a project stands and what to do next |
 | `kotidam learn` / `learn show ID` / `learn for "My project"` | List lessons, print one, or list those that fit a project |
@@ -248,6 +249,7 @@ ollama list                        # models you have installed
 kotidam ai enable --model NAME     # a name from that list
 kotidam ai status                  # is it on, which model file, how it has been doing
 kotidam ai check                   # test the model again
+kotidam ai report                  # how your model did, safe to share with the project
 kotidam ai disable                 # switch it off again
 ```
 

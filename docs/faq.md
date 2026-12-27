@@ -60,7 +60,10 @@ Yes. Export the assurance record on your workstation, commit it, and run `kotida
 No. Kotidam is for one person on one computer and refuses to listen on a network. Teams can share a project's state as an assurance record in their repository. See [ADR-026](adr/ADR-026-local-only-deployment.md).
 
 **Is Kotidam version 1.0?**
-No, it is 0.9.0, a beta. The features are built and tested, but nobody outside the project has reviewed its security, and no group of users has tried it yet. See [What works where](capabilities.md).
+Yes, 1.0.0. That is a promise that your data, the commands and the files Kotidam writes stay compatible through the 1.x series. It is not a claim that Kotidam has been audited: nobody outside the project has reviewed its security yet, and no group of users has tried it. See [What works where](capabilities.md) and [ADR-031](adr/ADR-031-what-version-1-promises.md).
+
+**How do I tell you what I think?**
+Run `kotidam feedback` for the address and a line that is safe to paste, or [open the feedback form](https://github.com/kademoslabs/kotidam/issues/new/choose). Kotidam sends nothing by itself, so we only know what you tell us.
 
 **How do I install it?**
 `pip install kotidam`, or download the self-contained package for your system if you do not have Python. See the [install guide](install.md).
