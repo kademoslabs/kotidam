@@ -112,6 +112,7 @@ def test_ui_files_are_self_contained_and_never_build_html_from_text() -> None:
         text = file.read_text(encoding="utf-8")
         # The SVG namespace is a name the browser recognises; it is never fetched.
         text = text.replace('createElementNS("http://www.w3.org/2000/svg", tag)', "")
+        text = text.replace('<svg xmlns="http://www.w3.org/2000/svg"', "<svg")
         assert not re.search(r"https?://", text), f"{file.name} refers to an external address"
         for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
             assert unsafe not in text, f"{file.name} uses {unsafe}"

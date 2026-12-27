@@ -14,7 +14,7 @@ uv sync
 uv run kotidam start
 ```
 
-`uv sync` downloads Kotidam's dependencies once. After that, nothing needs the internet.
+`uv sync` downloads Kotidam's dependencies once. After that, nothing needs the internet. For a computer with no connection at all, see [Installing without internet](upgrading.md#installing-without-internet). To update later, see [Updating](upgrading.md).
 
 Works on Linux (including WSL2), macOS and Windows. Running scanners is Linux-only; on macOS and Windows, import their results instead. On Windows, keep Kotidam's data in its default place inside your user folder.
 
@@ -29,7 +29,7 @@ Works on Linux (including WSL2), macOS and Windows. Running scanners is Linux-on
 
 The bar at the top has three places: **Projects**, **Learn** and **Help**. At the top right, **Light** and **Dark** choose the colours; until you choose, Kotidam follows your computer's setting. Your choice is remembered in that browser.
 
-A project has four pages, linked under its name:
+A project has five pages, linked under its name:
 
 | Page | What it is for |
 |---|---|
@@ -37,6 +37,7 @@ A project has four pages, linked under its name:
 | **Requirements** | The security requirements that fit your application |
 | **Design and threats** | A drawing of how the application fits together, and what could go wrong |
 | **Checks on your code** | What security scanners report, and your decisions about it |
+| **Review** | Whether anything in the record stands in the way of a release, and one file that holds the whole record |
 
 You can do the stages in any order. From a terminal, `uv run kotidam next "My project"` shows the same four stages.
 
@@ -158,6 +159,20 @@ uv run kotidam learn for "My project"
 
 There is no AI tutor. One was built and tested, and it did not meet the bar for release; see [ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md).
 
+### Review
+
+**Review** checks the project's record against a fixed set of rules and gives one of three answers:
+
+- **Nothing in this record blocks a release.**
+- **Something blocks a release**, for example a serious finding with no settled decision, or an accepted risk past its end date.
+- **Kotidam cannot say yet**, because something is undecided, has not been scanned, or is out of date. Missing information is never treated as a pass.
+
+Each item that needs attention is listed with what to do about it. Nothing an AI model wrote is read.
+
+**Download the record** saves one file with the project's scope, the standards used, every decision with its reason and date, the scans, the findings and everything still open, with a checksum so that damage can be detected. A readable Markdown copy is also offered.
+
+The same check runs in a terminal and in a build pipeline; see [Using the release check](ci.md). It checks what you recorded. It does not prove the code is secure and is not a statement of compliance.
+
 ### Help
 
 **Help** explains, offline, what stays private, how the optional AI assistant works, answers to common questions, how to take your data out or delete it, and how to use Kotidam from the keyboard. The same answers are in the [FAQ](faq.md) and the [privacy notes](privacy.md).
@@ -177,6 +192,8 @@ Run these from the `kotidam` folder with `uv run` in front, for example `uv run 
 | `kotidam projects` | List projects |
 | `kotidam next "My project"` | Where a project stands and what to do next |
 | `kotidam learn` / `learn show ID` / `learn for "My project"` | List lessons, print one, or list those that fit a project |
+| `kotidam gate "My project"` | The release check. Exit code 0 passes, 1 blocked, 3 cannot say yet. See [Using the release check](ci.md) |
+| `kotidam evidence export "My project" -o record.json` / `evidence verify FILE` | Write the assurance record, or check one |
 | `kotidam export "My project" -o requirements.md` | Export as Markdown; add `--format json` for a file Kotidam can import again |
 | `kotidam import requirements.json` | Create a project from an exported JSON file |
 | `kotidam backup` | Save a copy of all your data |

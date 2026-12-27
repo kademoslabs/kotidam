@@ -25,16 +25,21 @@ uv run python -m kotidam.controls
 
 The check fails if the standards files have changed, if a section has no decision, if an identifier does not exist or has been removed upstream, if an exclusion has no reason, or if a pass has no evidence. It runs in CI.
 
-## Current position (26 December 2026)
+## Current position (27 December 2026)
 
 Scope: the local single-user profile. Status: **proposed, not yet reviewed by a second person.**
 
 | Standard | Level 2 requirements | Applicable | Not applicable | Unknown | Verified |
 |---|---:|---:|---:|---:|---:|
-| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 12 |
-| AISVS 1.01 | 167 | 83 | 77 | 7 | 3 |
+| ASVS 5.0.0 | 253 | 155 | 92 | 6 | 27 |
+| AISVS 1.01 | 167 | 83 | 77 | 7 | 5 |
 
-Few requirements are verified yet. Milestone M1 verified the first ones that its code and tests can prove; each milestone moves more from `not_assessed` to `pass` with evidence. A requirement without recorded evidence is never counted as met.
+**Most applicable requirements are not yet verified**: 128 of 155 for ASVS and 78 of 83 for AISVS have no recorded result. That does not mean they are unmet; many are covered by controls described in the threat model. It means nobody has yet recorded evidence against the requirement's exact text, and a requirement without recorded evidence is never counted as met.
+
+- A result is recorded only where a named test, or a named document, demonstrably covers what the requirement says.
+- A test fails if any test named as evidence no longer exists.
+- No requirement is recorded as failing. That is a statement about what has been examined, not a finding that nothing fails.
+- Completing this assessment, with a second person, is part of the work before version 1.0.
 
 **This is not a compliance claim.** Kotidam is not certified against any standard and is not affiliated with OWASP.
 

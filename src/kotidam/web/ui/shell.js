@@ -24,9 +24,10 @@ export const PROJECT_TABS = [
   ["requirements", "Requirements", "/requirements"],
   ["design", "Design and threats", "/design"],
   ["checks", "Checks on your code", "/checks"],
+  ["review", "Review", "/review"],
 ];
 
-// The top of every page inside a project: where you are, and the project's four areas.
+// The top of every page inside a project: where you are, and the project's five areas.
 export function projectFrame(project, active, extra) {
   setNav("projects");
   const here = PROJECT_TABS.find(([id]) => id === active);

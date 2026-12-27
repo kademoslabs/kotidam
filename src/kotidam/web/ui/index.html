@@ -8,6 +8,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
 <title>Kotidam</title>
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
 <script src="/ui/theme.js"></script>
 <link rel="stylesheet" href="/ui/app.css">
 <script type="module" src="/ui/app.js"></script>
@@ -16,11 +17,26 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="appbar">
   <a class="brand" href="#/">
-    <svg class="mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-      <path d="M12 2.5 4 5.6v5.9c0 4.7 3.2 8.4 8 10 4.8-1.6 8-5.3 8-10V5.6L12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="m8.4 12.2 2.5 2.5 4.8-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- The Kotidam shield and wordmark, from assets/branding. Colours come from the theme. -->
+    <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+      <path class="brand-a" d="M16 2 4 7V16Q4 23 16 30V27Q6.5 21.3 6.5 16V8.7L16 4.75Z"/>
+      <path class="brand-b" d="M16 2 28 7V16Q28 23 16 30V27Q25.5 21.3 25.5 16V8.7L16 4.75Z"/>
+      <path class="brand-a" d="M9 9H13V15L19 9H24L13 20V22H9Z"/>
+      <path class="brand-b" d="M15 20 18 17 24 23 21 26Z"/>
     </svg>
-    <span>Kotidam</span>
+    <svg class="wordmark" viewBox="0 -2 812 102" width="104" height="13" aria-hidden="true" focusable="false">
+      <g fill="currentColor" fill-rule="evenodd">
+        <path d="M0 0H25V41L63 0H94L55 42L96 98H65L38 60L25 74V98H0Z"/>
+        <path d="M164 -2C195 -2 218 20 218 49S195 100 164 100S110 78 110 49S133 -2 164 -2ZM164 21C148 21 136 33 136 49S148 77 164 77S192 65 192 49S180 21 164 21Z"/>
+        <path d="M238 0H326V22H295V98H269V22H238Z"/>
+        <path d="M355 0H381V98H355Z"/>
+        <path d="M417 0H458C492 0 513 20 513 49S492 98 458 98H417ZM443 22V76H457C476 76 487 66 487 49S476 22 457 22Z"/>
+        <path d="M528 98L569 0H596L637 98H610L603 80H561L554 98ZM569 59H595L582 25Z"/>
+        <path d="M660 98V0H686L712 41L738 0H764V98H739V39L713 79H711L685 39V98Z"/>
+      </g>
+      <circle class="brand-a" cx="798" cy="86" r="13"/>
+    </svg>
+    <span class="visually-hidden">Kotidam</span>
   </a>
   <nav id="nav" class="mainnav" aria-label="Main" hidden>
     <a href="#/" data-nav="projects">Projects</a>

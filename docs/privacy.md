@@ -40,5 +40,7 @@ Kotidam never does any of these for you.
 ## Limits you should know
 
 - Anyone who can use your user account on this computer can read the private folder. Kotidam does not encrypt it; use your system's disk encryption.
-- Exports and backups are ordinary files. Once you save one, where it goes is up to you.
+- Exports, backups and assurance records are ordinary files. Once you save one, where it goes is up to you.
+- An assurance record holds your decisions, reasons, file names from findings and the names of owners. Text that looks like a secret is removed from what was typed, but that is a safety net: read a record before sharing it or committing it to a repository other people can see.
+- The release check in a build pipeline reads a record file. Kotidam sends nothing there; you put the file there.
 - These protections have been tested by the project. They have not had an independent security review.

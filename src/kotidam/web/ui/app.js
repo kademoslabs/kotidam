@@ -1,3 +1,4 @@
+import { reviewPage } from "/ui/review.js";
 import { api, hasSession, signInFromLink, signOut } from "/ui/api.js";
 import { checksPage, closeChecks } from "/ui/checks.js";
 import { closeDesign, designPage, designsPanel, leaveDesign } from "/ui/design.js";
@@ -13,6 +14,7 @@ function signedOutPage(message) {
   document.getElementById("nav").hidden = true;
   setTitle("Sign in");
   show(
+    h("img", { class: "signin-mark", src: "/ui/favicon.svg", alt: "", width: "56", height: "56" }),
     h("h1", {}, "Open Kotidam from your terminal"),
     message ? h("p", { class: "error", role: "alert" }, message) : null,
     h("p", { class: "lead" }, "For your protection, this page only opens through a one-time link."),
@@ -444,6 +446,7 @@ async function route() {
     else if ((found = match("/checks"))) await checksPage(found[1]);
     else if ((found = match("/requirements"))) await requirementsPage(found[1]);
     else if ((found = match("/design"))) await designTab(found[1]);
+    else if ((found = match("/review"))) await reviewPage(found[1]);
     else if ((found = match(""))) await overviewPage(found[1]);
     else await homePage();
   } catch (error) {

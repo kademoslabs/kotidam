@@ -1,0 +1,11 @@
+# People asked to review changes. See MAINTAINERS.md.
+*                       @kademos-admin
+
+# Changes here affect the promises Kotidam makes; they need the closest look.
+/src/kotidam/web/       @kademos-admin
+/src/kotidam/runner/    @kademos-admin
+/src/kotidam/core/gate.py @kademos-admin
+/security/              @kademos-admin
+/standards/             @kademos-admin
+/.circleci/             @kademos-admin
+/scripts/release.py     @kademos-admin

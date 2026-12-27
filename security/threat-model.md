@@ -139,6 +139,23 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | T-68 | The theme choice becomes a way to store or leak data in the browser | I | Local storage holds only the word `light` or `dark`; session token stays in tab memory | — | Built (M5); tested in a real browser |
 | T-69 | Other software recolours the page until warnings or states cannot be read | T | Own light and dark themes with measured contrast; `darkreader-lock`; colour scheme declared to the browser; states carry words, not colour alone | — | Built (M5); contrast tested. **Not verified with a recolouring extension installed** |
 
+### Release check, records and releases
+
+| ID | Threat | STRIDE | Control | Requirements | Status |
+|---|---|---|---|---|---|
+| T-70 | Missing information is read as "nothing wrong", and an unscanned or undecided project passes | T, R | Three outcomes; anything absent, unfinished or out of date is "incomplete" with its own exit code, never a pass ([ADR-023](../docs/adr/ADR-023-release-gate.md)) | — | Built (M6); tested against a table of situations |
+| T-71 | A mistyped or hostile policy file quietly weakens the check, or harms the program reading it | T, D | Safe YAML loader, 64 KiB limit, strict shape; unknown settings, wrong types and unknown check names are refused and the check does not run | `asvs:5.0.0:V2.2.1` | Built (M6); tested |
+| T-72 | An exception becomes a permanent, invisible waiver | R, E | Each exception needs a reason, an owner and an end date at most a year ahead; it is shown as "excepted" with what it hides, never as a pass; it stops applying after its date | — | Built (M6); tested |
+| T-73 | Text from a model, a scanner message or source code changes the result of the check | T, E | The check reads only decisions made by people and records of scans; it does not import the AI code or read the tables holding model output | `aisvs:1.01:C9.2.1` | Built (M6); tested by planting a model's verdict beside an open finding |
+| T-74 | A requirement is excluded from a project to get past a policy that requires it | T | A required requirement that is excluded fails the check, by name | — | Built (M6); tested |
+| T-75 | An assurance record is edited, or damaged, and then relied on | T | SHA-256 checksum over a canonical form; a file that does not match is refused. **This detects accident, not intent**: whoever can edit the file can recompute the checksum. In a pipeline the control is review of the commit that adds the record | — | Built (M6); tested. **No signature** |
+| T-76 | An old record is used to pass a check on newer code | T, R | Records carry their date; the policy sets a maximum age (30 days by default), after which the result is "incomplete"; dates are judged on the day of the check. **The check cannot tell whether code changed since the export** | — | Built (M6); tested. Residual risk accepted and documented |
+| T-77 | A record shared outside the team carries a secret someone typed into a reason or note | I | Free text passes through the secret patterns before export; the record says how many pieces were removed; source code and AI text are never included | — | Built (M6); tested. Patterns catch common shapes only |
+| T-78 | A release file is swapped for another | T | Repeatable builds, so anyone can rebuild a commit and compare; `SHA256SUMS` and `release.json`; verification refuses unlisted files and paths outside the folder. **Checksums do not show who made a release** | `asvs:5.0.0:V15.1.2` | Built (M6); tested. **Releases are not signed; none is published** |
+| T-79 | An offline bundle installs something other than the locked dependencies, or needs the network after all | T | The bundle installs with `--no-index --require-hashes` from its own folder; tested inside an empty network namespace, followed by the whole first-use journey | — | Built (M6); tested on Linux x86-64 only |
+| T-80 | An update damages data, or an older program corrupts newer data | T, D | Forward-only, checksummed data changes; a copy is kept before each; an older program refuses newer data without writing | — | Built (M1, M3); upgrade and going back tested in M6 |
+| T-81 | Someone makes Kotidam a team server by making it listen on the network | S, I, E | No such setting exists; any address that is not loopback is refused ([ADR-026](../docs/adr/ADR-026-local-only-deployment.md)) | `asvs:5.0.0:V13.4.5` | Built (M1); tested |
+
 ### Accountability
 
 | ID | Threat | STRIDE | Control | Requirements | Status |
@@ -181,6 +198,13 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 | Lesson recommendations never read source code; the tutor is unreachable | `tests/test_lessons.py` |
 | Lessons, quiz and guided path work with no network at all | `tests/test_cli.py` (journey inside an empty network namespace) |
 | Text contrast in both themes; theme choice, keyboard focus and page titles | `tests/test_web.py`, `tests/test_browser.py` |
+| The release check never passes on missing, unfinished or out-of-date information; exceptions expire and stay visible; AI output cannot move it | `tests/test_gate.py` |
+| Hostile and mistyped policy files are refused | `tests/test_gate.py` |
+| An edited, damaged, oversized or wrong-format assurance record is refused; secrets are removed from its free text; it is identical after backup and restore | `tests/test_gate.py` |
+| Release checksums catch a changed, missing or extra file; builds and the list of parts are repeatable | `tests/test_release.py`, and two builds compared in CI |
+| The offline bundle installs and runs with no network | `scripts/release.py check-offline`, in CI |
+| An update keeps a restorable copy; an older program refuses newer data | `tests/test_release.py` |
+| Every test named as evidence in the control matrices exists | `tests/test_controls.py` |
 
 ## Open questions
 
@@ -190,4 +214,6 @@ Status: **Spiked** = shown to work in an M0 research spike with tests; **Built**
 4. Whether to encrypt data at rest, or rely on the operating system, is undecided.
 5. Windows and macOS have each been tried on one machine (test suite and first start). On Windows the data folder's privacy rests on its being inside the user's profile folder; Kotidam does not inspect Windows access lists ([ADR-009](../docs/adr/ADR-009-supported-platforms.md)).
 6. The rules for decisions about findings (ADR-018) and the evidence view (ADR-019) have not been reviewed by a second person. "Owner" of an accepted risk is a typed name, not a verified identity. The labelled fixtures behind the duplicate and AI measurements were written by the author of the code.
+8. The release check's rules, the assurance record and the release tooling (ADR-023 to ADR-025) have not been reviewed by a second person. Releases are not signed. The offline bundle has been installed only inside a network namespace on Linux x86-64, not on a physically separate machine.
+9. **No independent security review of Kotidam has taken place.** This is the main reason the project is not at version 1.0.
 7. The lessons were written and checked by one person. The interface has not been checked with a screen reader, with a recolouring extension installed, or by anyone other than the author. The lesson tutor failed its release bar with the one model tried; other models were not tried.

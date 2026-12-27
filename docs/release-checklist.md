@@ -18,6 +18,18 @@ Record the results in a [milestone exit record](templates/milestone-exit.md).
 - [ ] A person who did not build the release has completed its main workflow from the documentation alone.
 - [ ] Maintainer review and security review are recorded, by different people.
 
+## Building and publishing
+
+- [ ] The version is the same in `pyproject.toml`, `src/kotidam/__init__.py`, `uv.lock` and the top entry of `CHANGELOG.md` (a test checks this).
+- [ ] The working tree is clean: `release.json` must not say `"dirty": true`.
+- [ ] `uv run python scripts/release.py build`, twice into different folders, gives identical `SHA256SUMS`.
+- [ ] `uv run python scripts/release.py verify <folder>` passes.
+- [ ] `uv run python scripts/release.py check-offline <folder>` passes with `"no_network": true`, for each Python version an offline bundle is published for.
+- [ ] [What works where](capabilities.md) and the changelog describe this release, including what was not tested.
+- [ ] The tag is made on the commit named in `release.json`, and the release folder's files are attached unchanged.
+
+Releases are checksummed, not signed ([ADR-025](adr/ADR-025-release-integrity-and-offline-install.md)). Say so in the release notes.
+
 ## Wording rules for release notes
 
 - Say what was tested and on which platforms. Do not claim support for anything untested.

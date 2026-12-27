@@ -1,0 +1,112 @@
+# Updating, going back, and installing without internet
+
+## Updating
+
+Kotidam never updates itself and never checks for updates. You update it, when you choose to.
+
+From a cloned folder:
+
+```bash
+uv run kotidam stop          # if it is running
+uv run kotidam backup        # optional: Kotidam also keeps its own copy, see below
+git pull
+uv sync
+uv run kotidam start
+```
+
+- Read the [changelog](../CHANGELOG.md) first.
+- When a new version needs to change how your data is stored, it does so the first time it starts, and **keeps a copy of your data as it was** beside the database, named `kotidam.sqlite3.before-schema-N.bak`. `kotidam doctor` shows where the data folder is.
+- Your projects, decisions and settings are kept. The pinned standards are part of the program and are updated with it; a published version of a standard is never rewritten in place.
+
+## Going back to an earlier version
+
+Data changes go forward only. An older Kotidam will not open data written by a newer one: it stops with a message and changes nothing. To go back, return both the program and the data:
+
+1. Stop Kotidam: `uv run kotidam stop`.
+2. Return the program to the earlier version: `git checkout <earlier commit or tag>` then `uv sync`.
+3. Give it the copy made before the update:
+
+   ```bash
+   uv run kotidam restore /path/to/kotidam.sqlite3.before-schema-N.bak
+   ```
+
+   Restoring keeps what it replaces, in the same folder, so this step can itself be undone.
+4. Start it: `uv run kotidam start`.
+
+Anything you recorded after the update is not in the earlier copy.
+
+## Checking that a release is the one that was built
+
+A release folder contains `SHA256SUMS` and `release.json`. Check every file against them:
+
+```bash
+sha256sum --check SHA256SUMS                         # Linux
+shasum -a 256 --check SHA256SUMS                     # macOS
+uv run python scripts/release.py verify <folder>     # anywhere, also checks release.json
+```
+
+`release.json` records the version, the commit it was built from, the tools used, the fingerprints of the bundled standards, and the size and checksum of every file.
+
+**Checksums are not signatures.** They show that a file matches the manifest beside it. They say nothing about who made the manifest. Fetch both from the project's own repository. Signed releases are planned, not done.
+
+Builds are repeatable: building the same commit twice gives identical files. You can therefore check a release by building it yourself and comparing checksums:
+
+```bash
+git checkout <commit from release.json>
+uv run python scripts/release.py build --out /tmp/mine
+diff /tmp/mine/SHA256SUMS <folder>/SHA256SUMS
+```
+
+The program, source, requirements, list of parts and notices are the same whichever Python builds them. The offline bundle matches only when built with the same Python version on the same kind of system, because it holds that version's dependencies.
+
+### What is in a release
+
+| File | What it is |
+|---|---|
+| `kotidam-<version>-py3-none-any.whl` | The program, with the standards, guidance and rules inside |
+| `kotidam-<version>.tar.gz` | The source |
+| `requirements.txt` | Every dependency at its locked version, with hashes |
+| `kotidam-<version>-offline-<python>-<system>.tar.gz` | Everything needed to install with no internet |
+| `kotidam-<version>.cdx.json` | A list of every shipped part (CycloneDX 1.5), including the bundled standards |
+| `THIRD-PARTY-NOTICES.txt` | The licence of every shipped dependency |
+| `release.json`, `SHA256SUMS` | The manifest and the checksums |
+
+Scanners, their vulnerability databases and AI models are **not** part of a release. They are separate programs with their own versions and their own update routes. Kotidam never installs or downloads them, and records the version of each scanner beside every scan.
+
+## Installing without internet
+
+Use this for a computer that has no connection, or must not have one.
+
+**What you need on that computer:** Python of the version named in the bundle's file name (for example `py313`), with its standard `venv` and `pip`, on the system named there. Nothing else.
+
+1. On a connected computer, get the release folder and check it as above.
+2. Move `kotidam-<version>-offline-….tar.gz` across.
+3. On the disconnected computer:
+
+   ```bash
+   tar -xzf kotidam-<version>-offline-*.tar.gz
+   cd kotidam-<version>-offline-*
+   sha256sum --check SHA256SUMS
+   python3 -m venv kotidam-env
+   kotidam-env/bin/pip install --no-index --find-links wheelhouse --require-hashes -r requirements.txt
+   kotidam-env/bin/pip install --no-index --no-deps kotidam-*.whl
+   kotidam-env/bin/kotidam start
+   ```
+
+   The same steps are in `INSTALL.txt` inside the bundle.
+
+**How this was tested.** `scripts/release.py check-offline` unpacks the bundle and runs these steps inside an empty network namespace, where no connection of any kind is possible, then creates a project, draws a design, runs a quiz, runs the release check and exports a record. It is a step of the CI pipeline for Python 3.12, 3.13 and 3.14 on Linux x86-64, and was last run by hand on all three on 27 December 2026.
+
+**What has not been tested.** A bundle for macOS or Windows; a physically separate machine; getting Python itself onto a disconnected machine. Until those are done, the claim is: **offline installation on Linux x86-64 given a matching Python; offline running everywhere.**
+
+To update a disconnected installation, repeat the steps with the newer bundle into a new folder. To go back, keep the old folder: each version is self-contained.
+
+## For maintainers: building a release
+
+```bash
+uv run python scripts/release.py build              # writes dist/release/
+uv run python scripts/release.py verify dist/release
+uv run python scripts/release.py check-offline dist/release
+```
+
+Building needs the internet once, to fetch the dependencies named in `uv.lock`; each is checked against its recorded hash. The script notes when the working tree has uncommitted changes; do not publish such a build. See the [release checklist](release-checklist.md).

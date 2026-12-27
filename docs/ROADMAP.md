@@ -1,6 +1,10 @@
 # Kotidam — development milestone plan
 
-**Version:** 0.1 | **Date:** 26 December 2026 | **Status:** Proposed, not implemented
+**Version:** 0.1 | **Date:** 26 December 2026 | **Status:** the plan as first written, kept for reference
+
+> **Where the project stands (27 December 2026, version 0.6.0).** Milestones M0 to M6 have been built for the local, single-person product. Some choices differ from this plan, each with a decision record: for example the interface is plain HTML and JavaScript, not React ([ADR-011](adr/ADR-011-ui-without-a-build-step.md)); the lesson tutor and editor extension were left out ([ADR-020](adr/ADR-020-lessons-recommendations-and-tutor.md), [ADR-022](adr/ADR-022-editor-integration-deferred.md)); team use and active scanning are deferred ([ADR-026](adr/ADR-026-local-only-deployment.md)).
+>
+> **Not yet done, and required before 1.0:** an independent security review, a second maintainer, a pilot with developers outside the project, and signed releases. See [MAINTAINERS.md](../MAINTAINERS.md) and [What works where](capabilities.md) for the current, tested state. Where this plan and those pages differ, those pages are right.
 
 ## Project identity and scope
 

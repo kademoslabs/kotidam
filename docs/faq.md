@@ -41,5 +41,20 @@ The page opens only through a one-time link, and signs you out after 30 minutes 
 **Something is not working.**
 Run `uv run kotidam doctor`. It checks the installation and suggests a fix for each problem. If that does not help, open an issue; please do not include project names, exports or anything confidential.
 
+**How do I know whether a project is ready for a release?**
+Open its **Review** page, or run `uv run kotidam gate "My project"`. The answer is one of three: nothing blocks, something blocks, or Kotidam cannot say yet because something is undecided, unscanned or out of date. It checks your record, not your code. See [Using the release check](ci.md).
+
+**Can I use Kotidam in CI?**
+Yes. Export the assurance record on your workstation, commit it, and run `kotidam gate --record FILE` in the pipeline. The pipeline needs none of your Kotidam data and makes no connection. See [Using the release check](ci.md).
+
+**Can my team share one Kotidam?**
+No. Kotidam is for one person on one computer and refuses to listen on a network. Teams can share a project's state as an assurance record in their repository. See [ADR-026](adr/ADR-026-local-only-deployment.md).
+
+**Is Kotidam version 1.0?**
+No, it is 0.6.0, a beta. The features are built and tested, but nobody outside the project has reviewed its security, and no group of users has tried it yet. See [What works where](capabilities.md).
+
+**How do I update, or install on a computer with no internet?**
+See [Updating, going back and installing without internet](upgrading.md).
+
 **How do I take my data out, or remove everything?**
 See [Getting started](getting-started.md): `kotidam export`, `kotidam backup`, and `kotidam uninstall` followed by removing the program.

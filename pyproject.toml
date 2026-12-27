@@ -1,6 +1,6 @@
 [project]
 name = "kotidam"
-version = "0.0.1"
+version = "0.6.0"
 description = "A private, local-first application security platform for everyday development."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,7 +50,7 @@ default-groups = ["dev"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests", "spikes"]
+src = ["src", "tests", "spikes", "scripts"]
 extend-exclude = ["fixtures", "standards"]
 
 [tool.ruff.lint]
@@ -63,7 +63,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "PTH", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests", "spikes"]
+files = ["src", "tests", "spikes", "scripts"]
 exclude = ["^fixtures/"]
 
 [tool.pytest.ini_options]

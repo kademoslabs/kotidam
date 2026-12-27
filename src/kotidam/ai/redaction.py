@@ -39,3 +39,40 @@ def redact(text: str) -> tuple[str, int]:
             text, count = pattern.subn("[removed]", text)
         total += count
     return text, total
+
+
+_NAME_PIECE = re.compile(r"[a-z0-9]{1,16}|[A-Z][a-z0-9]{1,15}|[A-Z]{1,8}")
+
+
+def _looks_like_name(token: str) -> bool:
+    """A file path or a test name: short ordinary words joined by ``/``, ``_`` or ``-``."""
+    pieces = [piece for piece in re.split(r"[/_-]", token) if piece]
+    return len(pieces) >= 2 and all(_NAME_PIECE.fullmatch(piece) for piece in pieces)
+
+
+def redact_record(text: str) -> tuple[str, int]:
+    """Like :func:`redact`, for text a person wrote as evidence.
+
+    Evidence usually points at files and tests, whose names are long. Those are
+    kept; every other pattern is removed as usual.
+    """
+    total = 0
+    for name, pattern in _PATTERNS:
+        if name in ("url-credentials", "assigned-secret"):
+            text, count = pattern.subn(lambda m: f"{m.group(1)}[removed]", text)
+        elif name == "long-token":
+            kept = 0
+
+            def swap(match: re.Match[str]) -> str:
+                nonlocal kept
+                if _looks_like_name(match.group(0)):
+                    kept += 1
+                    return match.group(0)
+                return "[removed]"
+
+            text, count = pattern.subn(swap, text)
+            count -= kept
+        else:
+            text, count = pattern.subn("[removed]", text)
+        total += count
+    return text, total

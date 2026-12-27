@@ -113,6 +113,25 @@ jobs:
             /tmp/installed/bin/python -c "from kotidam import paths; from kotidam.runner import sandbox; assert (paths.rules_root() / 'semgrep' / 'pack.json').is_file() and sandbox.BOOT.is_file()"
 
       - run:
+          # Builds the release files twice and compares them, checks every file against the
+          # manifest, then installs the offline bundle inside an empty network namespace and
+          # runs the first-use journey against that installed copy.
+          name: Build a release, check it is repeatable, and install it with no network
+          command: |
+            set -euo pipefail
+            uv run python scripts/release.py build --out /tmp/release-a
+            uv run python scripts/release.py build --out /tmp/release-b
+            diff /tmp/release-a/SHA256SUMS /tmp/release-b/SHA256SUMS
+            (cd /tmp/release-a && sha256sum --check --quiet SHA256SUMS)
+            uv run python scripts/release.py verify /tmp/release-a
+            uv run python scripts/release.py check-offline /tmp/release-a | tee /tmp/offline.json
+            grep -q '"no_network": true' /tmp/offline.json
+
+      - store_artifacts:
+          path: /tmp/release-a
+          destination: release
+
+      - run:
           name: Drive the real page in headless Chromium
           environment:
             KOTIDAM_REQUIRE_BROWSER: "1"

@@ -23,10 +23,11 @@
 
 :root, :root[data-theme="light"] {
   color-scheme: only light;
-  --bg: #f5f6f8; --surface: #ffffff; --sunken: #eef0f3;
-  --border: #dde1e7; --border-strong: #7f8996;
-  --text: #15181d; --muted: #4b5460;
-  --accent: #2b4bbd; --accent-strong: #213c9c; --accent-soft: #e7ecfb; --on-accent: #ffffff;
+  --bg: #f4f6f9; --surface: #ffffff; --sunken: #ebeff4;
+  --border: #d9e0e8; --border-strong: #77838f;
+  --text: #081521; --muted: #465463;
+  --accent: #2167b8; --accent-strong: #184f8f; --accent-soft: #e4eefa; --on-accent: #ffffff;
+  --brand-a: #087d6d; --brand-b: #2167b8;
   --good: #166a3a; --good-soft: #e2f3e8;
   --warn: #7d4b00; --warn-soft: #fcf0d6;
   --bad: #ad2217; --bad-soft: #fce8e6;
@@ -35,10 +36,11 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e1116; --surface: #161a21; --sunken: #1e232c;
-  --border: #2a313c; --border-strong: #6b778a;
-  --text: #e7eaee; --muted: #a7afbb;
-  --accent: #93a9ff; --accent-strong: #b0c0ff; --accent-soft: #1b2649; --on-accent: #0b1022;
+  --bg: #081521; --surface: #0e1e2e; --sunken: #15283b;
+  --border: #23384d; --border-strong: #6c8098;
+  --text: #f4f8ff; --muted: #a8b6c6;
+  --accent: #56e4c1; --accent-strong: #8aeed6; --accent-soft: #0d3a3a; --on-accent: #081521;
+  --brand-a: #56e4c1; --brand-b: #3786df;
   --good: #63d391; --good-soft: #11301f;
   --warn: #f1bb5d; --warn-soft: #36290e;
   --bad: #ff8d82; --bad-soft: #3c1714;
@@ -81,7 +83,10 @@ main:focus { outline: none; }
 .brand { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 700;
   font-size: 1.0625rem; letter-spacing: -.01em; color: var(--text); text-decoration: none; }
 .brand:hover { color: var(--text); }
-.brand .mark { color: var(--accent); }
+.brand .mark, .brand .wordmark { display: block; }
+.brand-a { fill: var(--brand-a); }
+.brand-b { fill: var(--brand-b); }
+.signin-mark { display: block; border-radius: 12px; margin-bottom: var(--s4); }
 .mainnav { display: flex; gap: var(--s1); align-self: stretch; }
 .mainnav a { display: flex; align-items: center; padding: 0 var(--s3); color: var(--muted);
   text-decoration: none; font-weight: 550; border-bottom: 2px solid transparent;
@@ -286,6 +291,34 @@ pre.code .hit { background: var(--warn-soft); color: var(--warn); font-weight: 6
 .stage p { margin: 2px 0 0; color: var(--muted); font-size: .9375rem; }
 @media (max-width: 600px) { .stage { grid-template-columns: 2rem 1fr; }
   .stage > :last-child { grid-column: 2; justify-self: start; } }
+
+/* Review: the release check */
+.gate-verdict { border-radius: var(--radius-lg); padding: var(--s4) var(--s5); margin: var(--s4) 0 var(--s5);
+  border: 1px solid var(--border-strong); background: var(--sunken); }
+.gate-verdict h2 { margin: 0 0 var(--s1); }
+.gate-verdict p { margin: 0; }
+.gate-verdict.pass { background: var(--good-soft); border-color: var(--good); }
+.gate-verdict.pass .eyebrow { color: var(--good); }
+.gate-verdict.fail { background: var(--bad-soft); border-color: var(--bad); }
+.gate-verdict.fail .eyebrow { color: var(--bad); }
+.gate-verdict.incomplete { background: var(--warn-soft); border-color: var(--warn); }
+.gate-verdict.incomplete .eyebrow { color: var(--warn); }
+.checks { list-style: none; padding: 0; margin: 0 0 var(--s4); }
+.check { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s3); align-items: start;
+  margin: 0; padding: var(--s3) var(--s4); background: var(--surface);
+  border: 1px solid var(--border); border-top-width: 0; }
+.check:first-child { border-top-width: 1px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.check:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.check:only-child { border-radius: var(--radius-lg); }
+.check p { margin: 2px 0 0; color: var(--muted); font-size: .9375rem; }
+.check .tag { margin-top: 2px; justify-self: start; }
+.check details { margin-top: var(--s2); font-size: .875rem; }
+.check ul.plain { list-style: none; padding: 0; margin: var(--s2) 0 0; font-family: var(--mono);
+  font-size: .8125rem; overflow-wrap: anywhere; }
+.tag.gate-pass { background: var(--good-soft); color: var(--good); }
+.tag.gate-fail { background: var(--bad-soft); color: var(--bad); }
+.tag.gate-incomplete, .tag.gate-excepted { background: var(--warn-soft); color: var(--warn); }
+@media (max-width: 600px) { .check { grid-template-columns: 1fr; } }
 
 /* Lessons */
 .lessons { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

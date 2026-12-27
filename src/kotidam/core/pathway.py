@@ -118,6 +118,6 @@ def pathway(connection: sqlite3.Connection, project_id: str) -> dict[str, Any]:
             if current
             else {"stage": "", "title": "Everything has a decision", "action": "Export the record",
                   "detail": "Every stage is complete for now. Export the record, and come back "
-                            "when the application changes.", "to": ""}
+                            "when the application changes.", "to": "review"}
         ),
     }  # fmt: skip

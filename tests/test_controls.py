@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -141,3 +142,19 @@ def test_unassessed_requirements_are_never_counted_as_passing(standards_root: Pa
     counts = summary["verification_of_applicable"]
     assert counts["pass"] == recorded, "only requirements with recorded evidence may count as met"
     assert counts["pass"] + counts["not_assessed"] == summary["applicability"]["applicable"]
+
+
+def test_every_test_named_as_evidence_still_exists() -> None:
+    """Evidence that points at a test is only worth something while the test exists."""
+    named = set()
+    for matrix in (REPO_ROOT / "security" / "controls").glob("*.yaml"):
+        for line in matrix.read_text(encoding="utf-8").splitlines():
+            file = ""
+            # "tests/a.py::test_x and ::test_y" names two tests in the same file.
+            for found in re.finditer(r"((?:tests|spikes)/[\w/]+\.py)?::(test_\w+)", line):
+                file = found.group(1) or file
+                named.add((file, found.group(2)))
+    assert len(named) >= 30
+    for file, test in sorted(named):
+        source = (REPO_ROOT / file).read_text(encoding="utf-8")
+        assert f"def {test}(" in source, f"{file}::{test} is cited as evidence but does not exist"

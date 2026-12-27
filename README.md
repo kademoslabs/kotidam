@@ -1,30 +1,73 @@
 <p align="center">
   <img src="assets/branding/kotidam-banner.png"
-       alt="Kotidam - Secure Software Engineering"
+       alt="Kotidam. Secure software engineering. Open source. Local-first. Secure by design."
        width="100%">
 </p>
 
-<h1 align="center">Kotidam</h1>
-
 <p align="center">
-  Kotidam (KOH-tee-dam) is a private, local-first application security platform for everyday development. Requirements, threat modelling, scanning, triage and developer education in one self-hosted platform.
+  <a href="https://dl.circleci.com/status-badge/redirect/gh/kademoslabs/kotidam/tree/main"><img alt="Build status on the main branch" src="https://dl.circleci.com/status-badge/img/gh/kademoslabs/kotidam/tree/main.svg?style=shield"></a>
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkademoslabs%2Fkotidam%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=2167b8"></a>
+  <a href="pyproject.toml"><img alt="Supported Python versions" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fkademoslabs%2Fkotidam%2Fmain%2Fpyproject.toml"></a>
+  <a href="LICENSE"><img alt="Code licence: Apache-2.0" src="https://img.shields.io/github/license/kademoslabs/kotidam?color=087d6d"></a>
+  <a href="LICENSES/CC-BY-SA-4.0.txt"><img alt="Guidance licence: CC BY-SA 4.0" src="https://img.shields.io/badge/guidance-CC%20BY--SA%204.0-087d6d"></a>
+  <a href="standards/README.md"><img alt="OWASP ASVS 5.0.0" src="https://img.shields.io/badge/OWASP%20ASVS-5.0.0-081521"></a>
+  <a href="standards/README.md"><img alt="OWASP AISVS 1.01" src="https://img.shields.io/badge/OWASP%20AISVS-1.01-081521"></a>
 </p>
 
+<p align="center">
+  <b>Kotidam</b> (KOH-tee-dam) is an application security workspace that runs entirely on your own computer.<br>
+  It takes a project from "which security requirements apply to us?" to "are we ready to release?" in one place.
+</p>
 
-## Project status
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/getting-started.md">Guide</a> ·
+  <a href="docs/faq.md">FAQ</a> ·
+  <a href="docs/capabilities.md">What works where</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
 
-**Early alpha (milestone M5).** You can create a project, answer a short questionnaire and get the list of OWASP security requirements that apply to it, track which ones you have met, and export the record. You can also draw how your application fits together, get a list of what could go wrong, decide what to do about each item, and link it to requirements and planned checks. You can import results from security scanners (SARIF and CycloneDX), or on Linux have Kotidam run Gitleaks, Semgrep or Trivy if you already have them, inside a sandbox with no network and no access to your other files. For each finding you can see the code, read a short note on how to fix that kind of problem, and record a decision with your reason: confirmed, fixed, false alarm, risk accepted until a date, or duplicate. Kotidam asks you to look again when a decision's basis changes, and never counts an accepted risk as fixed. The optional local AI can explain a finding; it cannot decide anything. Each project has an overview with one next step, and six short lessons and two exercises, with examples in Python and TypeScript, work offline without any AI. The pages have a light and a dark theme that you choose. It has had no independent security review; do not rely on it for anything important yet.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+    <img src="docs/images/overview-light.png" alt="A project's overview in Kotidam: one next step, and four stages with their state" width="860">
+  </picture>
+</p>
 
-What Kotidam is designed to be:
+## Why Kotidam
 
-- **Local.** It runs on your own computer. No account, no cloud service, no data leaving the machine.
-- **Guided.** One path: Start → Plan → Design → Check → Fix → Learn → Review.
-- **Grounded.** Built on OWASP ASVS 5.0.0 and OWASP AISVS 1.01, quoted exactly and never invented.
-- **AI-optional.** Everything works without an AI model. A model may explain; a person decides.
+- **Private by construction.** No account, no cloud service, no usage data. While it runs it makes no connection to the internet, and this is tested on a machine with no network at all.
+- **One guided path.** Every project shows a single next step. "Not sure" is always an accepted answer.
+- **Grounded in the standards.** Requirements come from OWASP ASVS 5.0.0 and OWASP AISVS 1.01, pinned, checksummed and quoted exactly.
+- **People decide.** Every decision needs a reason. Nothing is dismissed, merged or marked as fixed automatically.
+- **AI is optional.** Everything works without a model. A local model may explain; it can never decide, and it has no say in the release check.
+
+## What you can do with it
+
+| Step | What Kotidam does |
+|---|---|
+| **Plan** | Answer a short questionnaire and get the security requirements that apply to your application, each in plain language beside the standard's own text |
+| **Design** | Draw how the application fits together and get a list of what could go wrong; decide what to do about each item |
+| **Check** | Import results from any scanner (SARIF, CycloneDX), or on Linux let Kotidam run Gitleaks, Semgrep or Trivy in a sandbox with no network |
+| **Fix** | See the code, read how to fix that kind of problem, and record a decision: confirmed, fixed, false alarm, risk accepted until a date, or duplicate |
+| **Learn** | Six short lessons and two exercises, with examples in Python and TypeScript, suggested when your project gives a reason |
+| **Review** | Check the project against a release policy, in the browser or in a build pipeline, and export one checksummed record of where it stands |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/design.png" alt="Drawing a design and reviewing threats"></td>
+    <td width="50%"><img src="docs/images/review.png" alt="The Review page: what blocks a release and what is in order"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Design and threats</sub></td>
+    <td align="center"><sub>Review before a release</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings its own Python) and a web browser.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python, and a web browser.
 
 ```bash
 git clone https://github.com/kademoslabs/kotidam.git
@@ -33,27 +76,93 @@ uv sync
 uv run kotidam start
 ```
 
-Your browser opens on a page served from your own computer. Choose **Look at a sample project** to explore, or **Start a new project** and answer the questions. "Not sure" is always an acceptable answer.
+Your browser opens on a page served from your own computer. Choose **Look at a sample project** to explore, or **Start a new project** and answer the questions.
 
-Stop with `Ctrl+C`. If something looks wrong, run `uv run kotidam doctor`. More in [Getting started](docs/getting-started.md).
+- Stop with `Ctrl+C`.
+- If something looks wrong, run `uv run kotidam doctor`. It names each problem and how to fix it.
+- Everything Kotidam stores is in one private folder; `uv run kotidam uninstall` removes it.
+
+<details>
+<summary>Other ways to install</summary>
+
+**Just to look, without cloning.** This builds the latest code and resolves its dependencies afresh, so it does not use the reviewed, locked versions:
+
+```bash
+uvx --from git+https://github.com/kademoslabs/kotidam kotidam start
+```
+
+**On a computer with no internet.** A release includes an offline bundle with every dependency, and needs only Python. See [Installing without internet](docs/upgrading.md#installing-without-internet).
+
+**Without uv.** With Python 3.12 or newer: `python -m venv .venv`, then `.venv/bin/pip install .` from the cloned folder.
+
+</details>
+
+## Use it in a build pipeline
+
+The release check runs from a terminal and answers with an exit code. Your build server needs no Kotidam data: export the record on your workstation, commit it, and check the file.
+
+```bash
+kotidam evidence export "My project" -o kotidam-assurance.json   # on your workstation
+kotidam gate --record kotidam-assurance.json                     # in the pipeline
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Nothing in the record blocks a release |
+| `1` | Something blocks: for example a serious finding with no settled decision |
+| `3` | Kotidam cannot say yet: something is undecided, unchecked or out of date |
+| `2` | The check could not run |
+
+Missing information is never read as a pass. The rules live in a small policy file you can change; see [Using the release check](docs/ci.md).
+
+## Project status
+
+**Beta, version 0.6.0. Not yet 1.0.**
+
+Every feature in the table above is built and covered by automated tests on Linux with Python 3.12, 3.13 and 3.14. A stable 1.0 is waiting on things only other people can provide:
+
+- **No independent security review yet.** Kotidam applies OWASP ASVS and AISVS to itself and publishes the result, gaps included, in [security/](security/README.md). Nobody outside the project has checked it.
+- **No pilot users yet.** Ease of use has been tested by automated journeys and by the maintainers, not by a group of developers.
+- **One author.** Lessons, rules and decision records have not been reviewed by a second person.
+- **Releases are checksummed, not signed.**
+
+Kotidam does not certify anything. Its records and its release check describe what you recorded; they do not prove that an application is secure or that it complies with a standard.
+
+What is tested on which system is listed in [What works where](docs/capabilities.md). In short:
+
+| | Linux and WSL2 | macOS | Windows |
+|---|---|---|---|
+| Requirements, design, importing scan results, decisions, lessons, review | Tested on every change | Last run by a maintainer on an earlier version | Last run by a maintainer on an earlier version |
+| Running scanners inside Kotidam | Yes, sandboxed | No: import results instead | No: import results instead |
 
 ## Documentation
 
 | | |
 |---|---|
-| [Getting started](docs/getting-started.md) | Install, use, back up and remove |
-| [FAQ](docs/faq.md) and [privacy](docs/privacy.md) | Common questions; what stays on your computer |
-| [Roadmap](docs/ROADMAP.md) | Where the project is going |
-| [Architecture](docs/architecture.md) | How it is designed |
+| [Getting started](docs/getting-started.md) | Install, first use, every page and command |
+| [FAQ](docs/faq.md) | Short answers to common questions |
+| [Privacy](docs/privacy.md) | Exactly what stays on your computer, and what uses the internet and when |
+| [Using the release check](docs/ci.md) | Policies, exit codes and pipeline examples |
+| [Updating, going back and offline install](docs/upgrading.md) | Verify a release, update, roll back, install with no internet |
+| [What works where](docs/capabilities.md) | Each capability, the systems it is tested on, and its limits |
+| [Architecture](docs/architecture.md) and [decision records](docs/adr/README.md) | How it is built and why |
 | [Threat model](security/threat-model.md) and [security assurance](security/README.md) | How Kotidam applies the standards to itself |
-| [Decision records](docs/adr/README.md) | What was decided and why |
-| [Contributing](CONTRIBUTING.md) and [development setup](docs/development-setup.md) | How to work on it |
-| [Security policy](SECURITY.md) | How to report a vulnerability privately |
+| [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md) | Where it is going and what changed |
+
+## Contributing
+
+Corrections to the lessons and plain-language guidance are especially welcome, as are reports from macOS and Windows.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development setup](docs/development-setup.md). `uv sync` followed by `uv run pytest` is the whole setup.
+- Questions and ideas: see [SUPPORT.md](SUPPORT.md).
+- Found a vulnerability? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+- Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
-- Code is licensed under [Apache-2.0](LICENSE).
-- Kotidam's plain-language security guidance, which is derived from the OWASP standards, is licensed under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
-- OWASP ASVS and OWASP AISVS content under [`standards/`](standards/README.md) remains under its original CC BY-SA 4.0 licence.
+- Code: [Apache-2.0](LICENSE).
+- Kotidam's lessons and plain-language guidance, which derive from the OWASP standards: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt).
+- OWASP ASVS and OWASP AISVS under [`standards/`](standards/README.md) remain under their original CC BY-SA 4.0 licence.
+- The Kotidam name and logo under [`assets/branding/`](assets/branding/README.md) identify this project; see the note there before reusing them.
 
 See [NOTICE](NOTICE). Kotidam is not affiliated with or endorsed by OWASP.

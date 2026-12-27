@@ -2,7 +2,7 @@
 
 Every dependency needs a reason to exist. This register records what each one is for, its licence and whether it talks to the network. It is reviewed before each release against `uv.lock`.
 
-Last reviewed: 26 December 2026. `uv audit` reported no known vulnerabilities in the locked set.
+Last reviewed: 27 December 2026. `uv audit` reported no known vulnerabilities in the locked set.
 
 ## Dependency budget
 

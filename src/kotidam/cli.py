@@ -23,10 +23,12 @@ from typing import Any
 import kotidam
 from kotidam import paths, runtime
 from kotidam.core import (
+    assurance,
     design,
     design_exchange,
     exchange,
     findings,
+    gate,
     guidance,
     lessons,
     pathway,
@@ -612,6 +614,138 @@ def cmd_next(args: argparse.Namespace) -> int:
     return 0
 
 
+POLICY_TEMPLATE = """\
+# Kotidam release policy. Every setting is optional; these are the defaults.
+# Check a project:   kotidam gate "My project" --policy kotidam-policy.yaml
+# Exit codes:        0 passes, 1 blocked, 3 cannot say yet, 2 could not run
+format: kotidam-policy
+schema_version: 1
+
+findings:
+  # Findings rated this or worse block a release until they have a settled decision.
+  # One of: critical, high, medium, low, none. Unknown severity counts as serious.
+  block_severity: high
+  # A risk accepted by a named person until a date does not block. It is still listed.
+  allow_accepted_risk: true
+
+requirements:
+  # Requirements that must be recorded as met, with evidence. Write identifiers in full.
+  required: []
+  #  - asvs:5.0.0:V6.2.1
+  block_not_met: true
+  # Set to true to wait until every applicable requirement has been assessed.
+  require_all_assessed: false
+
+threats:
+  require_design: false
+
+scans:
+  # With no scan at all, the gate says "cannot say yet". It never says "pass".
+  require: true
+  max_age_days: 30
+
+record:
+  # When checking an exported record: how old it may be.
+  max_age_days: 30
+
+# A check may be excepted for a while. Each needs a reason, an owner and an end date
+# at most a year away. After that date the check counts again.
+exceptions: []
+#  - check: scans.current
+#    reason: The scanner licence is being renewed this week.
+#    owner: Ana
+#    expires: 2027-01-31
+"""
+
+
+def _policy(args: argparse.Namespace) -> gate.Policy:
+    if not args.policy:
+        return gate.default_policy()
+    return gate.load_policy(Path(args.policy).expanduser())
+
+
+def _read_record(name: str) -> bytes:
+    source = Path(name).expanduser()
+    if not source.is_file():
+        raise CliError(f"{source} is not a file.")
+    if source.stat().st_size > assurance.MAX_RECORD_BYTES:
+        raise CliError("That file is too large to be a Kotidam assurance record.")
+    return source.read_bytes()
+
+
+def _print_gate(result: dict[str, Any]) -> None:
+    marks = {"pass": "ok  ", "fail": "FAIL", "incomplete": "??  ", "excepted": "exc ",
+             "skipped": "-   "}  # fmt: skip
+    for check in result["checks"]:
+        if check["outcome"] == "skipped":
+            continue
+        _say(f"[{marks[check['outcome']]}] {check['title']}")
+        if check["outcome"] != "pass" or check["items"]:
+            _say(f"       {check['detail']}")
+        for item in check["items"][:10]:
+            _say(f"         - {item}")
+        if len(check["items"]) > 10:
+            _say(f"         ... and {len(check['items']) - 10} more")
+        if "exception" in check:
+            e = check["exception"]
+            _say(f"       Excepted until {e['expires']} by {e['owner']}: {e['reason']}")
+    _say(f"\n{result['outcome_word']}. {result['summary']}")
+    _say(result["notice"])
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    if args.print_policy:
+        sys.stdout.write(POLICY_TEMPLATE)
+        return 0
+    policy = _policy(args)
+    if args.record:
+        if args.project:
+            raise CliError("Give a project or --record, not both.")
+        # Checking a record needs no data folder, so a build server can run this as it is.
+        result = assurance.check(_read_record(args.record), policy)
+    else:
+        if not args.project:
+            raise CliError("Name a project, or check an exported record with --record FILE.")
+        _, connection = _prepared(args)
+        try:
+            result = gate.check_project(connection, _find_project(connection, args.project), policy)
+        finally:
+            connection.close()
+    if args.json:
+        import json
+
+        sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    else:
+        _print_gate(result)
+    return int(result["exit_code"])
+
+
+def cmd_evidence(args: argparse.Namespace) -> int:
+    if args.evidence_command == "verify":
+        content = assurance.verify(_read_record(args.file))
+        _say(f"The checksum matches. Project '{content['project']['name']}', written "
+             f"{content['generated_at']} by Kotidam {content['kotidam_version']}.")  # fmt: skip
+        _say("A checksum shows the file was not changed by accident. It is not a signature.")
+        return 0
+    policy = _policy(args)
+    _, connection = _prepared(args)
+    try:
+        record = assurance.build(connection, _find_project(connection, args.project), policy)
+    finally:
+        connection.close()
+    text = assurance.dumps(record) if args.format == "json" else assurance.markdown(record)
+    if args.output:
+        target = Path(args.output).expanduser()
+        if target.exists() and not args.force:
+            raise CliError(f"{target} already exists. Add --force to replace it.")
+        paths.write_private_file(target, text.encode("utf-8"))
+        _say(f"Wrote {target}")
+        _say(f"Release gate: {record['content']['gate']['outcome_word']}.")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def cmd_ai(args: argparse.Namespace) -> int:
     from kotidam.ai.ollama import OllamaAdapter, valid_model_name
     from kotidam.web.app import adapter_from_settings
@@ -771,6 +905,23 @@ def build_parser() -> argparse.ArgumentParser:
     learn_for.add_argument("project", help="project name or id")
     following = add("next", cmd_next, "Show where a project stands and what to do next")
     following.add_argument("project", help="project name or id")
+    gate_parser = add("gate", cmd_gate, "Check a project against a release policy")
+    gate_parser.add_argument("project", nargs="?", help="project name or id")
+    gate_parser.add_argument("--record", help="check an exported assurance record instead")
+    gate_parser.add_argument("--policy", help="policy file (default: the built-in policy)")
+    gate_parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    gate_parser.add_argument("--print-policy", action="store_true",
+                             help="print a policy file to start from")  # fmt: skip
+    evidence_parser = add("evidence", cmd_evidence, "Write or check a project's assurance record")
+    evidence_commands = evidence_parser.add_subparsers(dest="evidence_command", required=True)
+    evidence_export = evidence_commands.add_parser("export", help="write the assurance record")
+    evidence_export.add_argument("project", help="project name or id")
+    evidence_export.add_argument("--format", choices=["json", "markdown"], default="json")
+    evidence_export.add_argument("--policy", help="policy file (default: the built-in policy)")
+    evidence_export.add_argument("--output", "-o", help="file to write (default: print)")
+    evidence_export.add_argument("--force", action="store_true", help="replace an existing file")
+    evidence_verify = evidence_commands.add_parser("verify", help="check a record's checksum")
+    evidence_verify.add_argument("file")
     ai = add("ai", cmd_ai, "Switch the optional local AI assistant on or off")
     ai_commands = ai.add_subparsers(dest="ai_command", required=True)
     ai_commands.add_parser("status", help="show whether the assistant can be used")
@@ -795,6 +946,8 @@ _EXPECTED = (
     exchange.ImportRejected,
     guidance.PackError,
     lessons.LessonError,
+    gate.PolicyError,
+    assurance.RecordRejected,
     FileExistsError,
 )
 

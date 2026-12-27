@@ -11,7 +11,9 @@ Optional. Needs the ``browser`` dependency group and a Chromium build:
 
 from __future__ import annotations
 
+import hashlib
 import importlib
+import json
 import os
 import re
 import socket
@@ -25,6 +27,7 @@ import pytest
 
 pytestmark = pytest.mark.browser
 REQUIRED = os.environ.get("KOTIDAM_REQUIRE_BROWSER") == "1"
+RECORDED = Path(__file__).resolve().parent / "data" / "scans"
 
 
 def _unavailable(reason: str) -> None:
@@ -499,3 +502,55 @@ def test_themes_keyboard_lessons_and_help(session: Session) -> None:
 
     assert session.errors == [] and session.elsewhere == []
     assert session.refused == [], "the unanswered quiz is stopped in the page, not by the server"
+
+
+def test_review_page_brand_and_record_download(session: Session, tmp_path: Path) -> None:
+    page = session.page
+    # Signed out: the project's own mark, served from this computer, and its tab icon.
+    page.goto(session.origin + "/")
+    page.wait_for_selector("text=Open Kotidam from your terminal")
+    assert page.locator("link[rel=icon]").get_attribute("href") == "/ui/favicon.svg"
+    assert page.evaluate("document.querySelector('img.signin-mark').naturalWidth") > 0
+    assert page.locator("a.brand svg").count() == 2, "the shield and the wordmark"
+
+    page.goto("about:blank")  # the sign-in link differs only after the '#': load it afresh
+    session.sign_in()
+    page.get_by_role("button", name="Look at a sample project").click()
+    page.wait_for_selector("text=Where this project stands")
+    page.get_by_role("link", name="Review", exact=True).click()
+    page.wait_for_selector("h1:has-text('Review')")
+    assert page.title() == "Review · Sample: Notes app with an AI helper · Kotidam"
+    assert page.locator(".tabs a[aria-current=page]").inner_text() == "Review"
+
+    # With nothing scanned, the answer is "cannot say", in words and never as a pass.
+    assert page.inner_text(".gate-verdict h2") == "Kotidam cannot say yet"
+    waiting = page.locator("ul.checks").first
+    assert "The code has been scanned" in waiting.inner_text()
+    assert waiting.locator(".tag").first.inner_text() == "Cannot say yet"
+    assert "not a statement of compliance" in page.inner_text(".notice")
+
+    # A serious finding with no decision blocks, and is listed first.
+    page.get_by_role("link", name="Checks on your code", exact=True).click()
+    page.wait_for_selector("h1:has-text('Checks on your code')")
+    page.locator("input[type=file]").set_input_files(str(RECORDED / "semgrep.sarif"))
+    page.wait_for_selector("h2:has-text('Findings (4)')")
+    page.get_by_role("link", name="Review", exact=True).click()
+    page.wait_for_selector(".gate-verdict.fail")
+    assert page.inner_text(".gate-verdict h2") == "Something blocks a release"
+    first = page.locator("ul.checks").first.locator("li.check").first
+    assert first.locator(".tag").inner_text() == "Blocked"
+    first.locator("summary").click()
+    assert "high:" in first.inner_text()
+
+    # The record downloads, and its checksum holds.
+    with page.expect_download() as waiting_for:
+        page.get_by_role("button", name="Download the record (JSON)").click()
+    saved = tmp_path / "record.json"
+    waiting_for.value.save_as(saved)
+    record = json.loads(saved.read_text(encoding="utf-8"))
+    assert record["format"] == "kotidam-assurance"
+    assert record["content"]["gate"]["outcome"] == "fail"
+    canonical = json.dumps(record["content"], sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=False)  # fmt: skip
+    assert hashlib.sha256(canonical.encode()).hexdigest() == record["integrity"]["digest"]
+    assert session.errors == [] and session.elsewhere == []

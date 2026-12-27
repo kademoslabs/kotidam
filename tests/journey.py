@@ -146,6 +146,12 @@ def run(home: Path) -> dict[str, Any]:
         report["path_stages"] = path["total"]
         _, suggested = _call(port, "GET", f"{base_path}/lessons", token=token)
         report["lesson_suggested"] = bool(suggested)
+        # Review: the release gate and the assurance record, with its checksum.
+        _, gate_result = _call(port, "GET", f"{base_path}/gate", token=token)
+        report["gate"] = gate_result["outcome"]
+        _, record = _call(port, "GET", f"{base_path}/assurance?format=json", token=token)
+        report["record_gate"] = record["content"]["gate"]["outcome"]
+        report["record_has_checksum"] = len(record["integrity"]["digest"]) == 64
 
         opened = subprocess.run([*base, "open", "--no-browser"],  # noqa: S603
                                 capture_output=True, text=True, check=False)  # fmt: skip

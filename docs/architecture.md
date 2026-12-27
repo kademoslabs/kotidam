@@ -139,11 +139,11 @@ Rules that hold across all of them:
 
 ## What exists today
 
-Built in milestones M1 to M5, all inside one Python package (`src/kotidam`):
+Built in milestones M1 to M6, all inside one Python package (`src/kotidam`), plus one release script:
 
 | Part | Where | What it does |
 |---|---|---|
-| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `export`, `import`, `design`, `scan`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
+| Command line | `cli.py`, `runtime.py` | `start`, `open`, `stop`, `doctor`, `init`, `projects`, `next`, `learn`, `gate`, `evidence`, `export`, `import`, `design`, `scan`, `backup`, `restore`, `pack`, `ai`, `uninstall` |
 | Data folder | `paths.py` | One owner-only folder; refuses to use files other users can read |
 | Storage | `storage/` | SQLite with forward-only, checksummed migrations; backup and restore |
 | Standards | `standards/`, `core/catalogue_store.py` | Verifies the pinned files and imports them once; a published version is never rewritten |
@@ -164,3 +164,6 @@ Built in milestones M1 to M5, all inside one Python package (`src/kotidam`):
 | Interface | `web/ui/app.css`, `theme.js`, `shell.js`, `help.js` | One stylesheet on named colour tokens, light and dark themes chosen by the person, shared navigation, offline help |
 
 The React and TypeScript front end named in the technology baseline is deferred; see [ADR-011](adr/ADR-011-ui-without-a-build-step.md). Sessions use a header token rather than the cookie described earlier in this document; see [ADR-010](adr/ADR-010-sign-in-and-sessions.md).
+| Release check | `core/gate.py`, `web/ui/review.js` | Reads the project's facts and a policy and answers pass, fail or incomplete by fixed rules; reads no AI output; see [ADR-023](adr/ADR-023-release-gate.md) |
+| Assurance record | `core/assurance.py` | One checksummed file of scope, standards, decisions, scans, findings and open items, with secrets removed from free text; the gate can run from it with no database; see [ADR-024](adr/ADR-024-assurance-record.md) |
+| Release tooling | `scripts/release.py` | Repeatable build, checksums, list of parts, licence notices, offline bundle, and an install test with no network; see [ADR-025](adr/ADR-025-release-integrity-and-offline-install.md) |

@@ -30,5 +30,10 @@ Each significant decision about Kotidam is recorded here as a short, numbered do
 | [ADR-020](ADR-020-lessons-recommendations-and-tutor.md) | Lessons are fixed text chosen by fixed rules; the AI tutor was measured and is not shipped | Accepted |
 | [ADR-021](ADR-021-interface-and-themes.md) | One stylesheet built on named tokens, with a light and a dark theme the person chooses | Accepted |
 | [ADR-022](ADR-022-editor-integration-deferred.md) | No editor extension yet; the command line and standard file formats are the integration | Accepted |
+| [ADR-023](ADR-023-release-gate.md) | The release gate is a fixed set of rules with three outcomes, and reads no AI output | Accepted |
+| [ADR-024](ADR-024-assurance-record.md) | The assurance record is one checksummed file of facts, not a score and not a signature | Accepted |
+| [ADR-025](ADR-025-release-integrity-and-offline-install.md) | Releases are repeatable and checksummed, with a list of parts and an offline bundle; not yet signed | Accepted |
+| [ADR-026](ADR-026-local-only-deployment.md) | Kotidam stays a single-person, local tool; team use and active scanning are later work | Accepted |
+| [ADR-027](ADR-027-brand-in-the-interface.md) | The interface carries the project's own mark and colours (extends ADR-021) | Accepted |
 
 "Accepted" means accepted by the maintainer. Review by a second person is still pending for every record.

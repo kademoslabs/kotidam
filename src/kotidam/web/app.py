@@ -25,6 +25,7 @@ from kotidam.ai import assistant, finding_explainer, threat_review
 from kotidam.ai.adapter import ModelAdapter, NullAdapter
 from kotidam.ai.ollama import OllamaAdapter
 from kotidam.core import (
+    assurance,
     audit,
     catalogue_store,
     design,
@@ -32,6 +33,7 @@ from kotidam.core import (
     evidence,
     exchange,
     findings,
+    gate,
     guidance,
     lessons,
     pathway,
@@ -794,6 +796,27 @@ def create_app(config: AppConfig) -> FastAPI:
     @app.get("/api/projects/{project}/lessons")
     def project_lessons(connection: Db, pid: ProjectId) -> Any:
         return lessons.recommend(connection, pid)
+
+    # --- review: the release gate and the assurance record ---------------------------------
+
+    @app.get("/api/projects/{project}/gate")
+    def project_gate(connection: Db, pid: ProjectId) -> Any:
+        return gate.check_project(connection, pid)
+
+    @app.get("/api/projects/{project}/assurance")
+    def project_assurance(
+        connection: Db, pid: ProjectId, format: Literal["json", "markdown"]
+    ) -> Response:
+        record = assurance.build(connection, pid)
+        if format == "json":
+            body, media, name = assurance.dumps(record), "application/json", "json"
+        else:
+            body, media, name = assurance.markdown(record), "text/markdown; charset=utf-8", "md"
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="kotidam-assurance.{name}"'},
+        )
 
     @app.get("/api/projects/{project}/pathway")
     def project_pathway(connection: Db, pid: ProjectId) -> Any:

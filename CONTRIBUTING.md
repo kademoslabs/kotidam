@@ -1,6 +1,8 @@
 # Contributing to Kotidam
 
-Thank you for your interest. Kotidam is pre-alpha: the foundations are being laid and there is no usable product yet. The [roadmap](docs/ROADMAP.md) shows where it is going.
+Thank you for your interest. Kotidam is in beta: the planned features are built, and the project now most needs people to try it, report what is unclear, and review it. [What works where](docs/capabilities.md) shows the current state, and [MAINTAINERS.md](MAINTAINERS.md) what is needed before version 1.0.
+
+Good first contributions: a report from macOS or Windows, a correction to a lesson or to plain-language guidance, a missing FAQ answer.
 
 By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through the [security policy](SECURITY.md), never through public issues.
 
@@ -24,6 +26,10 @@ uv run mypy
 uv run python -m kotidam.controls
 uv run pytest
 ```
+
+CI runs on CircleCI ([`.circleci/config.yml`](.circleci/config.yml)); the project does not use GitHub Actions. Changes that touch the release script can be checked with `uv run python scripts/release.py build`.
+
+Record user-visible changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Ground rules
 
