@@ -569,8 +569,10 @@ def test_only_semgrep_and_what_it_needs_is_shown_not_every_installed_package(
     assert adapters._needed_by("not-installed", site) is None
 
     # A relative or empty entry in PATH would let the current folder supply the "scanner".
-    monkeypatch.setenv("PATH", f".{os.pathsep}{os.pathsep}bin{os.pathsep}/usr/bin")
-    assert adapters._search_path() == "/usr/bin"
+    # The full path is one of this system's own: "/usr/bin" is not a full path on Windows.
+    full = str(tmp_path.resolve())
+    monkeypatch.setenv("PATH", f".{os.pathsep}{os.pathsep}bin{os.pathsep}{full}")
+    assert adapters._search_path() == full
 
 
 @needs_copy
