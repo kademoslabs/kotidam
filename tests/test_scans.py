@@ -484,6 +484,27 @@ def test_the_private_copy_leaves_out_links_history_and_large_files(tmp_path: Pat
 
 
 @needs_copy
+def test_a_scanner_is_not_shown_its_own_settings_files(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    (source / "sub").mkdir(parents=True)
+    (source / "app.py").write_text("x = 1\n")
+    (source / ".semgrepignore").write_text("app.py\n")
+    (source / "sub" / ".semgrepignore").write_text("*\n")
+    shown, kept_back = tmp_path / "shown", tmp_path / "kept-back"
+    shown.mkdir()
+    kept_back.mkdir()
+    everything = snapshot.take(source, shown)
+    without = snapshot.take(source, kept_back, hide=frozenset({".semgrepignore"}))
+    assert (shown / ".semgrepignore").exists() and (shown / "sub" / ".semgrepignore").exists()
+    assert sorted(p.name for p in kept_back.rglob("*") if p.is_file()) == ["app.py"]
+    assert without.hidden == [".semgrepignore", "sub/.semgrepignore"] and not everything.hidden
+    # Every scanner still agrees on what the code was: changing a hidden file changes this.
+    assert without.digest == everything.digest
+    assert without.file_digests == everything.file_digests
+    assert any(".semgrepignore" in note for note in without.cautions())
+    assert everything.cautions() == []
+
+
 def test_an_oversized_folder_is_copied_in_part_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

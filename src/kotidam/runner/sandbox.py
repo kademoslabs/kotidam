@@ -2,7 +2,8 @@
 
 Linux only. Uses unprivileged namespaces through the standard ``unshare``
 tool: the program gets its own file tree (built by ``boot.sh``), no network,
-no other processes, no privileges, a time limit and size limits. Where this
+no other processes, no shared memory or message queues with other programs, an
+empty keyring (``seal.py``), no privileges, a time limit and size limits. Where this
 cannot be set up, Kotidam does not run scanners at all; results can still be
 imported.
 """
@@ -22,7 +23,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from kotidam.runner import seal
+
 BOOT = Path(__file__).with_name("boot.sh")
+SEAL = Path(__file__).with_name("seal.py")
 _NEEDED = ("unshare", "mount", "umount", "pivot_root", "setpriv", "prlimit", "sh")
 _HOST_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_CAPTURE = 64 * 1024
@@ -64,6 +68,11 @@ def availability() -> tuple[bool, str]:
     """Whether scanners can be run safely here, and if not, why not."""
     if sys.platform != "linux":
         return False, "Running scanners is supported on Linux only. You can still import results."
+    if not seal.supported():
+        return False, (
+            f"Kotidam's sandbox is not available on this kind of processor "
+            f"({os.uname().machine}). You can still import results."
+        )
     missing = [name for name in _NEEDED if _tool(name) is None]
     if missing:
         return False, f"Needed system tools are missing: {', '.join(missing)}."
@@ -99,12 +108,16 @@ def run(
     inner_env = {"PATH": "/usr/bin:/bin", "HOME": "/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",  # noqa: S108
                  **(env or {})}  # fmt: skip
     command = [
+        # Before anything else: an empty keyring in place of the one Kotidam inherited.
+        sys.executable, "-I", "-S", str(SEAL),
         _tool("prlimit") or "prlimit", f"--cpu={CPU_SECONDS}", f"--fsize={MAX_FILE_BYTES}",
         "--core=0", "--",
         # If Kotidam itself stops, the scanner is stopped with it.
         _tool("setpriv") or "setpriv", "--pdeathsig", "KILL", "--",
+        # Its own users, files, network, processes, and (--ipc) shared memory, semaphores and
+        # message queues, so it cannot read or write those of the user's other programs.
         _tool("unshare") or "unshare", "--user", "--map-root-user", "--mount", "--net", "--pid",
-        "--fork", "--kill-child",
+        "--ipc", "--uts", "--fork", "--kill-child",
         _tool("sh") or "sh", str(BOOT), str(root), str(snapshot), str(out),
         *(mount.spec() for mount in mounts), "--",
         "/usr/bin/env", "-i", *(f"{key}={value}" for key, value in inner_env.items()), *argv,

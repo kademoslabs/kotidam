@@ -33,16 +33,20 @@ Fixes from a structured review of 1.0.0: four reviewers, each given one area and
 - A character that cannot be stored (half of a pair) in scanner output crashed the import and left a scan "running", which blocked further scans of the project. Such characters are removed, and a result that cannot be stored ends the scan as failed.
 - A finding pointing at `.` made its page fail. A scanner can no longer leave unreadable folders behind in Kotidam's scratch area.
 
+### Fixed: the scanner sandbox
+
+- **A scanned project could switch the scanners off.** Semgrep, Trivy and Gitleaks read their own settings and ignore files from the folder they scan (`.semgrepignore`, `trivy.yaml`, `.trivyignore`, `.gitleaks.toml`, `.gitleaksignore`) and obey comments such as `# nosemgrep` and `gitleaks:allow`. One such file in a repository gave a scan recorded as finished with nothing found, and marked earlier findings as gone. A scanner is no longer shown its own settings files from the project, the skip comments are not honoured, and the scan says when such a file was set aside. **If your project uses these files or comments, scans run by Kotidam will now report what they hid.** Record a decision for each in Kotidam instead. Results you import from your own scanner runs are unchanged.
+- **The sandbox shared the computer's inter-process memory and the login session's keyring with the scanner.** A scanner could read and write memory shared between your other programs, and read keys kept by the session. The sandbox now has its own inter-process memory, semaphores and message queues, an empty keyring, and its own machine name. Where the keyring cannot be replaced, scanners are not run.
+
 ### Added
 
 - `scripts/demo.py` and [a demonstration page](docs/demo.md): the sample Notes API taken from requirements through threats, scanning and decisions to the release check, in one command.
 
 ### Still open
 
-Found by the same review and not fixed in this version. The first two are in the [threat model](security/threat-model.md) as T-105 and T-106.
+Found by the same review and not fixed in this version.
 
-- **A scanned repository can silence the scanners.** Semgrep, Trivy and (not confirmed) Gitleaks read their own ignore and settings files from the folder being scanned. A scan silenced this way is recorded as finished with nothing found.
-- **The scanner sandbox shares more than it should**: the host's inter-process shared memory and session keyring, Trivy's database folder (writable), and, depending on how Semgrep was installed, parts of the home folder read-only. No limit on total disk written or on process count.
+- **The scanner sandbox still shares more than it should**: Trivy's database folder is writable, and, depending on how Semgrep was installed, parts of the home folder are shown read-only. There is no limit on total disk written or on process count.
 - **Imported scan results count as scans** in the release check, though Kotidam cannot tell what was scanned or when. An empty imported file satisfies "the code has been scanned".
 - **The release check notices changed code only when another scan is run.** It does not look at the folder itself.
 - **Deleting a scan** deletes the findings only it reported, with their decisions and history; the audit entry does not say how many.

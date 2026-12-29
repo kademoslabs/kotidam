@@ -182,8 +182,13 @@ def _field(message: str, label: str) -> str:
     return found.group(1).strip()[:80] if found else ""
 
 
-def parse_sarif(raw: bytes) -> ParsedScan:
-    """Read a SARIF 2.1.0 file. Several runs must come from one tool."""
+def parse_sarif(raw: bytes, *, keep_suppressed: bool = False) -> ParsedScan:
+    """Read a SARIF 2.1.0 file. Several runs must come from one tool.
+
+    A result the tool marked as suppressed (by a comment in the code, say) is left out and
+    counted, because whoever ran the tool chose that. For scans Kotidam runs itself,
+    ``keep_suppressed`` reports them: the project being checked does not get to choose.
+    """
     document = _load(raw)
     if document.get("version") != "2.1.0" or not isinstance(document.get("runs"), list):
         raise ScanRejected("not a SARIF 2.1.0 file")
@@ -229,7 +234,8 @@ def parse_sarif(raw: bytes) -> ParsedScan:
             if result.get("kind") in ("pass", "notApplicable", "informational"):
                 counts["passing"] = counts.get("passing", 0) + 1
                 continue
-            if isinstance(result.get("suppressions"), list) and result["suppressions"]:
+            suppressed = isinstance(result.get("suppressions"), list) and result["suppressions"]
+            if suppressed and not keep_suppressed:
                 counts["suppressed"] = counts.get("suppressed", 0) + 1
                 continue
             rule_id = _plain(result.get("ruleId") or _get(result, "rule", "id"), 200)
@@ -380,11 +386,11 @@ def parse_cyclonedx(raw: bytes) -> ParsedScan:
     return parsed
 
 
-def parse(raw: bytes) -> ParsedScan:
+def parse(raw: bytes, *, keep_suppressed: bool = False) -> ParsedScan:
     """Work out which supported format a file is, from its content, and read it."""
     document = _load(raw)
     if document.get("bomFormat") == "CycloneDX":
         return parse_cyclonedx(raw)
     if "runs" in document and "version" in document:
-        return parse_sarif(raw)
+        return parse_sarif(raw, keep_suppressed=keep_suppressed)
     raise ScanRejected("not a SARIF 2.1.0 or CycloneDX JSON file")

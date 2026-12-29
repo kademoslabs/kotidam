@@ -85,7 +85,7 @@ The **Checks on your code** page collects what security scanners say about your 
 | List of third-party parts | Trivy | Needs no database |
 | Known vulnerabilities in third-party parts | Trivy and its database | Get the database yourself with `trivy fs --download-db-only` |
 
-Kotidam does not install scanners or download their data. The scanner runs in a sandbox: it can read the copy and nothing else of yours, and it has no network. If your system does not allow this sandbox, the page says why and you can still import results.
+Kotidam does not install scanners or download their data. The scanner runs in a sandbox: it can read the copy and nothing else of yours, and it has no network. It is not shown its own settings or ignore files from your project (such as `.semgrepignore`, `trivy.yaml` or `.gitleaksignore`), and comments such as `# nosemgrep` do not hide a result, so the project being checked cannot switch a check off. Set things aside in Kotidam instead, with a reason. If your system does not allow this sandbox, the page says why and you can still import results.
 
 **Reading the results.**
 

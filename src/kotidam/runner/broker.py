@@ -146,7 +146,7 @@ def _execute(
             f"{tool.tested_version}; results may differ."
         )  # fmt: skip
 
-    taken = snapshot.take(folder, dirs["snap"])
+    taken = snapshot.take(folder, dirs["snap"], hide=tool.hide)
     common: dict[str, Any] = {
         "tool_version": version, "snapshot_digest": taken.digest, "scope": taken.scope(),
         "data_version": plan.data_version,
@@ -176,7 +176,8 @@ def _execute(
     try:
         with output.open("rb") as handle:
             raw = handle.read(MAX_SCAN_BYTES + 1)
-        parsed = parse(raw)
+        # A comment in the scanned code saying "skip this line" does not hide the result.
+        parsed = parse(raw, keep_suppressed=True)
     except (OSError, ScanRejected) as exc:
         return {**common, "status": "failed", "cautions": cautions,
                 "detail": f"The scanner's result could not be read safely: {exc}."}  # fmt: skip

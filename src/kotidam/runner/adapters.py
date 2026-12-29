@@ -4,6 +4,12 @@ This list is fixed in code. Nothing a user, a project file or an AI model
 supplies can add a program or change an argument: each adapter builds its own
 argument list from constants and from paths Kotidam itself created.
 
+Nor can the project being scanned change what a scanner looks for. Scanners read
+their own settings and ignore files from the folder they scan, and honour comments
+in the code that tell them to skip a line. Each adapter names those files (``hide``),
+which are then left out of the scanner's copy of the project, and switches the
+comments off. What a team wants to set aside is decided in Kotidam, with a reason.
+
 Kotidam never downloads a scanner, a rule set or a vulnerability database. It
 uses what is already installed, says which version it found, and says so when
 that is not the version it was tested with.
@@ -54,6 +60,7 @@ class Tool:
     install_hint: str
     plan: Callable[[], Plan | str]
     reports_findings: bool = True
+    hide: frozenset[str] = frozenset()  # this scanner's settings files, by name, anywhere
 
 
 def _find(program: str) -> Path | None:
@@ -74,7 +81,9 @@ def _gitleaks() -> Plan | str:
     tool = "/tool/gitleaks"
     return Plan(
         argv=[tool, "dir", "/work", "--report-format", "sarif", "--report-path",
-              "/out/result.json", "--redact", "--no-banner", "--no-color", "--exit-code", "0"],
+              "/out/result.json", "--redact", "--no-banner", "--no-color", "--exit-code", "0",
+              # No "gitleaks:allow" comments, and an ignore list from an empty folder only.
+              "--ignore-gitleaks-allow", "--gitleaks-ignore-path", "/home"],
         mounts=(Mount(program, tool),),
         version_argv=[tool, "version"],
         data_version="rules built into Gitleaks",
@@ -114,7 +123,8 @@ def _semgrep() -> Plan | str:
         mounts.append(Mount(CA_FILE, str(CA_FILE)))
     return Plan(
         argv=[str(real), "scan", "--config", "/rules", "--metrics=off", "--disable-version-check",
-              "--sarif", "--output", "/out/result.json", "--no-git-ignore", "--quiet", "/work"],
+              "--sarif", "--output", "/out/result.json", "--no-git-ignore", "--disable-nosem",
+              "--quiet", "/work"],
         mounts=tuple(mounts),
         version_argv=[str(real), "--version"],
         env=env,
@@ -137,8 +147,14 @@ def trivy_database() -> Path | None:
     return None
 
 
+# Trivy looks for "trivy.yaml" and ".trivyignore" in the folder it is started in, which is the
+# project. Both are pointed at names that cannot exist, as well as being left out of the copy.
 _TRIVY_COMMON = ["--offline-scan", "--skip-db-update", "--skip-java-db-update",
-                 "--skip-check-update", "--cache-dir", "/tmp/trivy", "--quiet"]  # noqa: S108  # fmt: skip
+                 "--skip-check-update", "--cache-dir", "/tmp/trivy", "--quiet",  # noqa: S108
+                 "--config", "/home/no-settings.yaml",
+                 "--ignorefile", "/home/no-ignore-list"]  # fmt: skip
+_TRIVY_HIDE = frozenset({"trivy.yaml", "trivy.yml", ".trivyignore", ".trivyignore.yaml",
+                         ".trivyignore.yml"})  # fmt: skip
 
 
 def _trivy_inventory() -> Plan | str:
@@ -204,19 +220,19 @@ TOOLS: dict[str, Tool] = {
         Tool("gitleaks", "gitleaks", "Secrets left in files",
              "Looks for passwords, keys and tokens written into your files (Gitleaks).",
              "8.30.1", 300, "Install Gitleaks from its releases page or your package manager.",
-             _gitleaks),
+             _gitleaks, hide=frozenset({".gitleaks.toml", ".gitleaksignore"})),
         Tool("semgrep", "semgrep", "Common coding mistakes",
              "Looks for a few well-known dangerous patterns in Python code (Semgrep).",
              "1.166.0", 600, "Install Semgrep, for example with 'pipx install semgrep'.",
-             _semgrep),
+             _semgrep, hide=frozenset({".semgrepignore"})),
         Tool("trivy-inventory", "trivy", "List of third-party parts",
              "Lists the libraries your project depends on (Trivy).",
              "0.52.2", 300, "Install Trivy from its releases page or your package manager.",
-             _trivy_inventory, reports_findings=False),
+             _trivy_inventory, reports_findings=False, hide=_TRIVY_HIDE),
         Tool("trivy-vulnerabilities", "trivy", "Known vulnerabilities in third-party parts",
              "Checks your dependencies against a database of known vulnerabilities (Trivy).",
              "0.52.2", 300, "Install Trivy from its releases page or your package manager.",
-             _trivy_vulnerabilities),
+             _trivy_vulnerabilities, hide=_TRIVY_HIDE),
     )
 }  # fmt: skip
 

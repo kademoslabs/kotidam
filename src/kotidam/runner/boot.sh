@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the scanner's whole world and then becomes the scanner.
 #
-# Runs as the first process of new user, mount, network and process namespaces
+# Runs as the first process of new user, mount, network, process, IPC and host-name namespaces
 # (started by `unshare`). Everything the scanner can see is assembled here:
 #   /work  the private copy of the project, read-only
 #   /out   one empty folder for results
@@ -15,6 +15,9 @@
 #   +SOURCE=TARGET  show SOURCE writable at TARGET (a tool's own data folder only)
 set -eu
 ROOT=$1; SNAP=$2; OUT=$3; shift 3
+
+# Its own name for the machine, so the computer's real name is not shown.
+hostname sandbox 2>/dev/null || true
 
 mount -t tmpfs -o size=512m,mode=755,nosuid,nodev tmpfs "$ROOT"
 cd "$ROOT"

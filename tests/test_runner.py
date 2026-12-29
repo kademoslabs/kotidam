@@ -146,6 +146,62 @@ def test_a_scanner_has_no_network(box: dict[str, Path]) -> None:
     assert "connected" not in outcome.values(), "not even this computer's own services"
 
 
+def test_a_scanner_cannot_reach_your_keys_or_other_programs_shared_memory(
+    box: dict[str, Path],
+) -> None:
+    """Keys kept by the login session, and memory shared between the user's programs, are
+    outside the files the sandbox hides. Both are cut off as well (T-106)."""
+    import ctypes
+    import subprocess
+
+    numbers = {"x86_64": (248, 249, 250), "aarch64": (217, 218, 219), "riscv64": (217, 218, 219)}
+    add_key, request_key, keyctl = numbers[os.uname().machine]
+    libc = ctypes.CDLL(None, use_errno=True)
+    key = libc.syscall(add_key, b"user", b"kotidam-test-key", b"KEY-CANARY", 10, -3)
+    if key < 0:
+        pytest.skip("this system has no session keyring to test with")
+    made = subprocess.run(["ipcmk", "-M", "4096", "-p", "600"], capture_output=True, text=True)  # noqa: S607
+    segment = made.stdout.split()[-1] if made.returncode == 0 else ""
+    try:
+        result = _go(box, f"""
+            import ctypes, json, os
+            libc = ctypes.CDLL(None, use_errno=True)
+            libc.shmat.restype = ctypes.c_void_p
+            found = libc.syscall({request_key}, b"user",
+                                 b"kotidam-test-key", None, 0)
+            buffer = ctypes.create_string_buffer(64)
+            read = libc.syscall({keyctl}, 11, {key}, buffer, 64)
+            attached = libc.shmat({segment or -1}, None, 0)
+            print(json.dumps({{
+                "key_found": found >= 0, "key_read": read >= 0, "key_text": buffer.value.decode(),
+                "memory_attached": attached not in (None, 2**64 - 1),
+                "machine_name": os.uname().nodename,
+            }}))
+        """)  # fmt: skip
+    finally:
+        libc.syscall(keyctl, 3, key)  # revoke the test key
+        if segment:
+            subprocess.run(["ipcrm", "-m", segment], check=False)  # noqa: S603, S607
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert not report["key_found"] and not report["key_read"] and report["key_text"] == ""
+    assert not report["memory_attached"]
+    assert report["machine_name"] == "sandbox", "the computer's own name is not shown"
+
+
+def test_the_sandbox_does_not_start_if_the_keyring_cannot_be_replaced(
+    box: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kotidam.runner import seal
+
+    assert seal.main(["seal.py"]) == seal.CANNOT_SEAL, "nothing to run"
+    monkeypatch.setattr(seal, "KEYCTL", {})
+    assert seal.main(["seal.py", "/usr/bin/true"]) == seal.CANNOT_SEAL
+    monkeypatch.setattr(seal, "supported", lambda: False)
+    ready, reason = sandbox.availability.__wrapped__()
+    assert not ready and "import results" in reason
+
+
 def test_arguments_are_never_interpreted_by_a_shell(box: dict[str, Path]) -> None:
     hostile = ["; touch /out/pwned", "$(touch /out/pwned2)", "`id`", "a b", "--", "*"]
     result = _go(box, "import json, sys; print(json.dumps(sys.argv[1:]))", args=hostile)
@@ -459,6 +515,85 @@ def test_real_scanners_find_what_is_planted_in_the_demo_project(
     )
     assert planted not in stored, "the secret's value is never stored"
     assert _leftovers(home) == []
+
+
+def _ignore_file(name: str, text: str) -> Any:
+    def change(demo: Path) -> None:
+        (demo / name).write_text(text)
+
+    return change
+
+
+def _comment(marker: str, comment: str) -> Any:
+    def change(demo: Path) -> None:
+        source = demo / "notes_api" / "app.py"
+        lines = source.read_text(encoding="utf-8").splitlines()
+        source.write_text(
+            "\n".join(f"{line}  # {comment}" if marker in line and not line.lstrip().startswith("#")
+                      else line for line in lines) + "\n", encoding="utf-8",
+        )  # fmt: skip
+
+    return change
+
+
+@pytest.mark.scanners
+@pytest.mark.parametrize(
+    ("tool_id", "silence", "hidden"),
+    [
+        ("semgrep", _ignore_file(".semgrepignore", "notes_api/\n"), ".semgrepignore"),
+        ("semgrep", _comment("FIXTURE:", "nosemgrep"), ""),
+        ("trivy-vulnerabilities",
+         _ignore_file(".trivyignore", "CVE-2020-14343\nCVE-2020-1747\n"), ".trivyignore"),
+        ("trivy-vulnerabilities",
+         _ignore_file("trivy.yaml", "scan:\n  skip-files:\n    - requirements.txt\n"),
+         "trivy.yaml"),
+        ("trivy-vulnerabilities", _ignore_file("trivy.yaml", "severity:\n  - UNKNOWN\n"),
+         "trivy.yaml"),
+        ("trivy-inventory",
+         _ignore_file("trivy.yaml", "scan:\n  skip-files:\n    - requirements.txt\n"),
+         "trivy.yaml"),
+        ("gitleaks", _ignore_file(".gitleaks.toml", 'title = "none"\n'), ".gitleaks.toml"),
+        ("gitleaks", _ignore_file(".gitleaksignore", "notes_api/app.py:generic-api-key:13\n"),
+         ".gitleaksignore"),
+        ("gitleaks", _comment("EXPORT_API_KEY =", "gitleaks:allow"), ""),
+    ],
+    ids=["semgrepignore", "nosemgrep", "trivyignore", "trivy-skip-files", "trivy-severity",
+         "inventory-skip-files", "gitleaks-settings", "gitleaksignore", "gitleaks-allow"],
+)  # fmt: skip
+def test_the_project_being_scanned_cannot_switch_a_scanner_off(
+    setup: Any, tmp_path: Path, tool_id: str, silence: Any, hidden: str
+) -> None:
+    """Scanners read their own settings from the folder they scan, and obey comments that say
+    "skip this line". A scan silenced that way used to be recorded as clean (T-105)."""
+    connection, home, pid, _, _ = setup
+    plan = adapters.TOOLS[tool_id].plan()
+    if isinstance(plan, str):
+        if os.environ.get("KOTIDAM_REQUIRE_SCANNERS") == "1":
+            pytest.fail(plan)
+        pytest.skip(plan)
+
+    def scan(name: str, change: Any = None) -> dict[str, Any]:
+        demo = tmp_path / name
+        shutil.copytree(REPO / "fixtures" / "demo-project", demo)
+        shutil.copy(demo / "requirements.fixture.txt", demo / "requirements.txt")
+        if change:
+            change(demo)
+        sources.set_source(connection, pid, str(demo), home.root)
+        return broker.run_now(connection, home.root, pid, tool_id)
+
+    plain = scan("plain")
+    silenced = scan("silenced", silence)
+    assert plain["status"] == silenced["status"] == "success"
+    assert plain["findings_count"] + plain["components_count"] > 0
+    assert (silenced["findings_count"], silenced["components_count"]) == (
+        plain["findings_count"], plain["components_count"]), "nothing was switched off"  # fmt: skip
+    states = {f["state"] for f in findings.list_findings(connection, pid)}
+    assert states <= {"present"}, "and no earlier finding was marked as gone"
+    said = [c for c in silenced["cautions"] if "settings for this scanner" in c]
+    if hidden:
+        assert len(said) == 1 and hidden in said[0], "the user is told the file was set aside"
+    else:
+        assert said == []
 
 
 @pytest.mark.scanners
