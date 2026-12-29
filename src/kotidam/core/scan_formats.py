@@ -182,14 +182,16 @@ def _field(message: str, label: str) -> str:
     return found.group(1).strip()[:80] if found else ""
 
 
-def parse_sarif(raw: bytes, *, keep_suppressed: bool = False) -> ParsedScan:
+def parse_sarif(
+    raw: bytes, *, keep_suppressed: bool = False, document: dict[str, Any] | None = None
+) -> ParsedScan:
     """Read a SARIF 2.1.0 file. Several runs must come from one tool.
 
     A result the tool marked as suppressed (by a comment in the code, say) is left out and
     counted, because whoever ran the tool chose that. For scans Kotidam runs itself,
     ``keep_suppressed`` reports them: the project being checked does not get to choose.
     """
-    document = _load(raw)
+    document = _load(raw) if document is None else document
     if document.get("version") != "2.1.0" or not isinstance(document.get("runs"), list):
         raise ScanRejected("not a SARIF 2.1.0 file")
     runs = document["runs"]
@@ -303,9 +305,9 @@ def _notes(parsed: ParsedScan, counts: dict[str, int]) -> None:
     parsed.notes += [texts[key].format(n=n) for key, n in sorted(counts.items()) if key in texts]
 
 
-def parse_cyclonedx(raw: bytes) -> ParsedScan:
+def parse_cyclonedx(raw: bytes, document: dict[str, Any] | None = None) -> ParsedScan:
     """Read a CycloneDX JSON inventory, and any vulnerabilities listed in it."""
-    document = _load(raw)
+    document = _load(raw) if document is None else document
     if document.get("bomFormat") != "CycloneDX":
         raise ScanRejected("not a CycloneDX JSON file")
     version = _plain(document.get("specVersion"), 10)
@@ -390,7 +392,7 @@ def parse(raw: bytes, *, keep_suppressed: bool = False) -> ParsedScan:
     """Work out which supported format a file is, from its content, and read it."""
     document = _load(raw)
     if document.get("bomFormat") == "CycloneDX":
-        return parse_cyclonedx(raw)
+        return parse_cyclonedx(raw, document)  # read once: a large file is costly to hold twice
     if "runs" in document and "version" in document:
-        return parse_sarif(raw, keep_suppressed=keep_suppressed)
+        return parse_sarif(raw, keep_suppressed=keep_suppressed, document=document)
     raise ScanRejected("not a SARIF 2.1.0 or CycloneDX JSON file")

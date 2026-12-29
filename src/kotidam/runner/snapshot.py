@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,6 +27,8 @@ SKIP_DIRS = frozenset({
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_FILES = 20_000
 MAX_TOTAL_BYTES = 300 * 1024 * 1024
+MAX_ENTRIES = 200_000  # files, folders and links looked at, whether copied or not
+_FOLDER = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
 @dataclass
@@ -35,6 +38,7 @@ class Snapshot:
     bytes: int = 0
     skipped: dict[str, int] = field(default_factory=dict)
     truncated: bool = False
+    cancelled: bool = False
     file_digests: dict[str, str] = field(default_factory=dict)  # path in the project -> SHA-256
     hidden: list[str] = field(default_factory=list)  # the scanner's own settings files
 
@@ -64,45 +68,73 @@ class Snapshot:
             )
         if self.truncated:
             notes.append(
-                f"The folder is larger than Kotidam copies ({MAX_FILES} files or 300 MB). "
+                f"The folder is larger than Kotidam copies ({MAX_FILES} files, 300 MB or "
+                f"{MAX_ENTRIES} entries in all). "
                 "Only part of it was scanned."
             )
         return notes
 
 
-def take(source: Path, destination: Path, hide: frozenset[str] = frozenset()) -> Snapshot:
+def take(
+    source: Path,
+    destination: Path,
+    hide: frozenset[str] = frozenset(),
+    cancel: threading.Event | None = None,
+) -> Snapshot:
     """Copy ``source`` into the empty private folder ``destination`` and fingerprint it.
 
     Files named in ``hide`` are read and counted in the fingerprint like any other, so that
     every scanner agrees on what the code was, but they are not written to the copy.
+
+    Every folder and file is opened through the folder it was listed in, and never by its
+    full name. Something that swaps a folder for a link while the copy is being made can
+    therefore not lead the copy outside the project.
     """
     snapshot = Snapshot()
     entries: list[tuple[str, str]] = []
+    seen = 0
 
     def skip(reason: str) -> None:
         snapshot.skipped[reason] = snapshot.skipped.get(reason, 0) + 1
 
-    def walk(folder: Path, target: Path) -> None:
+    def walk(folder: int, inside: str, target: Path) -> None:
+        nonlocal seen
         try:
-            listing = sorted(os.scandir(folder), key=lambda e: e.name)
+            with os.scandir(folder) as listed:
+                listing = sorted(listed, key=lambda e: e.name)
         except OSError:
             skip("unreadable")
             return
+        seen += len(listing)
+        if seen > MAX_ENTRIES:
+            snapshot.truncated = True
+            return
         for entry in listing:
-            if snapshot.truncated:
+            if snapshot.truncated or snapshot.cancelled:
                 return
+            if cancel is not None and cancel.is_set():
+                snapshot.cancelled = True
+                return
+            relative = f"{inside}{entry.name}"
             if entry.is_symlink():
                 skip("links")
             elif entry.is_dir(follow_symlinks=False):
                 if entry.name in SKIP_DIRS:
                     skip("skipped_folders")
                     continue
-                child = target / entry.name
-                child.mkdir(mode=0o700)
-                walk(Path(entry.path), child)
+                try:
+                    child = os.open(entry.name, _FOLDER, dir_fd=folder)
+                except OSError:  # gone, unreadable, or replaced by a link since it was listed
+                    skip("unreadable")
+                    continue
+                try:
+                    (target / entry.name).mkdir(mode=0o700)
+                    walk(child, f"{relative}/", target / entry.name)
+                finally:
+                    os.close(child)
             elif entry.is_file(follow_symlinks=False):
                 try:
-                    size = entry.stat(follow_symlinks=False).st_size
+                    size = os.stat(entry.name, dir_fd=folder, follow_symlinks=False).st_size
                 except OSError:
                     skip("unreadable")
                     continue
@@ -113,35 +145,44 @@ def take(source: Path, destination: Path, hide: frozenset[str] = frozenset()) ->
                     snapshot.truncated = True
                     return
                 hidden = entry.name in hide
-                digest = _copy(Path(entry.path), None if hidden else target / entry.name)
+                digest = _copy(folder, entry.name, None if hidden else target / entry.name)
                 if digest is None:
                     skip("unreadable")
                     continue
                 if hidden:
-                    snapshot.hidden.append(Path(os.path.relpath(entry.path, source)).as_posix())
+                    snapshot.hidden.append(relative)
                 snapshot.files += 1
                 snapshot.bytes += size
-                entries.append((os.path.relpath(entry.path, source), digest))
+                entries.append((relative, digest))
             else:
                 skip("special_files")
 
-    walk(source, destination)
+    try:
+        top = os.open(source, _FOLDER & ~os.O_NOFOLLOW)  # the folder the user chose, as given
+    except OSError:
+        skip("unreadable")
+        top = -1
+    if top >= 0:
+        try:
+            walk(top, "", destination)
+        finally:
+            os.close(top)
     overall = hashlib.sha256()
     for relative, digest in sorted(entries):
         overall.update(f"{relative}\0{digest}\n".encode("utf-8", "surrogateescape"))
     snapshot.digest = overall.hexdigest()
-    snapshot.file_digests = {Path(relative).as_posix(): digest for relative, digest in entries}
+    snapshot.file_digests = dict(entries)
     return snapshot
 
 
-def _copy(source: Path, target: Path | None) -> str | None:
-    """Copy one regular file without following a link swapped in meanwhile.
+def _copy(folder: int, name: str, target: Path | None) -> str | None:
+    """Copy one regular file, opened through its folder and never through a link.
 
     With no target, the file is only read and fingerprinted.
     """
     digest = hashlib.sha256()
     try:
-        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
     except OSError:
         return None
     try:

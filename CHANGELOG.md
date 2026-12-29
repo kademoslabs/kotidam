@@ -38,6 +38,12 @@ Fixes from a structured review of 1.0.0: four reviewers, each given one area and
 - **A scanned project could switch the scanners off.** Semgrep, Trivy and Gitleaks read their own settings and ignore files from the folder they scan (`.semgrepignore`, `trivy.yaml`, `.trivyignore`, `.gitleaks.toml`, `.gitleaksignore`) and obey comments such as `# nosemgrep` and `gitleaks:allow`. One such file in a repository gave a scan recorded as finished with nothing found, and marked earlier findings as gone. A scanner is no longer shown its own settings files from the project, the skip comments are not honoured, and the scan says when such a file was set aside. **If your project uses these files or comments, scans run by Kotidam will now report what they hid.** Record a decision for each in Kotidam instead. Results you import from your own scanner runs are unchanged.
 - **The sandbox shared the computer's inter-process memory and the login session's keyring with the scanner.** A scanner could read and write memory shared between your other programs, and read keys kept by the session. The sandbox now has its own inter-process memory, semaphores and message queues, an empty keyring, and its own machine name. Where the keyring cannot be replaced, scanners are not run.
 
+- **Semgrep could be shown much more than Semgrep.** Installed among your other Python packages, it was shown all of them; in a virtual environment built on a Python inside the home folder, it could be shown that whole folder, including Kotidam's own data. It is now shown only Semgrep, the packages it needs and the Python it runs on. Whatever an adapter works out, a scan that would show the home folder or Kotidam's data folder does not start.
+- **A scanner could rewrite its own vulnerability database unnoticed**, by keeping the file's size and putting its time back. Every byte of the database folder is now fingerprinted around a scan. A result from a run that changed it is not used, and a scan that grows the folder is stopped.
+- **The copy of your project could be led outside the project** by something swapping a folder for a link while the copy was made. Folders and files are now opened through the folder they were listed in.
+- **Limits that were missing.** A scanner may have at most 1024 processes and threads, and write at most 512 MB of results in total (before: no process limit, and 256 MB per file with no total). The copy stops at 200,000 entries of any kind, and a cancel is honoured while copying.
+- **Hardening.** Every file system mounted under `/usr` is made read-only, not only the top one, and the sandbox no longer starts if that fails. Scanners are looked for only in absolute folders of `PATH`. A large result file is read into memory once, not twice.
+
 ### Added
 
 - `scripts/demo.py` and [a demonstration page](docs/demo.md): the sample Notes API taken from requirements through threats, scanning and decisions to the release check, in one command.
@@ -46,7 +52,7 @@ Fixes from a structured review of 1.0.0: four reviewers, each given one area and
 
 Found by the same review and not fixed in this version.
 
-- **The scanner sandbox still shares more than it should**: Trivy's database folder is writable, and, depending on how Semgrep was installed, parts of the home folder are shown read-only. There is no limit on total disk written or on process count.
+- **What the scanner sandbox still does not do**: limit how much memory a scanner uses; hide the list of mounts, which shows folder names from this computer (including the user name); filter system calls. Trivy's database folder stays writable because Trivy will not open it otherwise: a change to it is now always detected and the result discarded, but it is not prevented.
 - **Imported scan results count as scans** in the release check, though Kotidam cannot tell what was scanned or when. An empty imported file satisfies "the code has been scanned".
 - **The release check notices changed code only when another scan is run.** It does not look at the folder itself.
 - **Deleting a scan** deletes the findings only it reported, with their decisions and history; the audit entry does not say how many.

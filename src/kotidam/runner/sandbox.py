@@ -32,6 +32,8 @@ _HOST_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_CAPTURE = 64 * 1024
 CPU_SECONDS = 900
 MAX_FILE_BYTES = 256 * 1024 * 1024
+MAX_OUT_BYTES = 512 * 1024 * 1024  # everything a scanner writes to its results folder
+CHECK_SPACE_EVERY = 0.5  # seconds
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,21 @@ class Result:
     stdout: str
     stderr: str
     seconds: float
+    over_limit: bool = False  # stopped for writing more than it is allowed to
+
+
+def folder_bytes(path: Path) -> int:
+    """How much a file or folder holds, without following links."""
+    if not path.is_dir() or path.is_symlink():
+        with contextlib.suppress(OSError):
+            return path.lstat().st_size
+        return 0
+    total = 0
+    for folder, _names, files in os.walk(path, onerror=lambda _error: None):
+        for name in files:
+            with contextlib.suppress(OSError):
+                total += os.lstat(os.path.join(folder, name)).st_size  # noqa: PTH118
+    return total
 
 
 def _tool(name: str) -> str | None:
@@ -103,8 +120,15 @@ def run(
     env: dict[str, str] | None = None,
     timeout: float = 300,
     cancel: threading.Event | None = None,
+    limits: tuple[tuple[Path, int], ...] = (),
 ) -> Result:
-    """Run ``argv`` in the sandbox. ``argv`` is a list; no shell ever interprets it."""
+    """Run ``argv`` in the sandbox. ``argv`` is a list; no shell ever interprets it.
+
+    The size of one file is limited by the kernel. The total a scanner writes is watched from
+    outside: the results folder, and each folder in ``limits`` with the most it may hold.
+    A scanner that goes over is stopped.
+    """
+    limits = ((out, MAX_OUT_BYTES), *limits)
     inner_env = {"PATH": "/usr/bin:/bin", "HOME": "/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",  # noqa: S108
                  **(env or {})}  # fmt: skip
     command = [
@@ -123,7 +147,8 @@ def run(
         "/usr/bin/env", "-i", *(f"{key}={value}" for key, value in inner_env.items()), *argv,
     ]  # fmt: skip
     started = time.monotonic()
-    timed_out = cancelled = False
+    timed_out = cancelled = over_limit = False
+    checked = started
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         process = subprocess.Popen(  # noqa: S603
             command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
@@ -135,7 +160,10 @@ def run(
                     cancelled = True
                 elif time.monotonic() - started > timeout:
                     timed_out = True
-                if cancelled or timed_out:
+                elif time.monotonic() - checked > CHECK_SPACE_EVERY:
+                    checked = time.monotonic()
+                    over_limit = any(folder_bytes(path) > most for path, most in limits)
+                if cancelled or timed_out or over_limit:
                     _kill(process)
                     break
                 time.sleep(0.05)
@@ -148,7 +176,7 @@ def run(
             stream.seek(0)
             captured.append(stream.read(MAX_CAPTURE).decode("utf-8", "replace"))
     return Result(process.returncode, timed_out, cancelled, captured[0], captured[1],
-                  time.monotonic() - started)  # fmt: skip
+                  time.monotonic() - started, over_limit)  # fmt: skip
 
 
 def _kill(process: subprocess.Popen[bytes]) -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -484,6 +485,93 @@ def test_the_private_copy_leaves_out_links_history_and_large_files(tmp_path: Pat
 
 
 @needs_copy
+def test_a_folder_swapped_for_a_link_while_copying_leads_nowhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Between listing a folder and opening it, something replaces it with a link to a folder
+    outside the project. The copy must not follow it."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "id_key").write_text("PRIVATE")
+    source = tmp_path / "src"
+    (source / "inner").mkdir(parents=True)
+    (source / "inner" / "ok.txt").write_text("fine")
+    real_open = os.open
+    swapped: list[bool] = []
+
+    def swap_then_open(name: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+        if name == "inner" and not swapped:  # listed and seen to be a folder; now it is opened
+            swapped.append(True)
+            (source / "inner").rename(tmp_path / "moved-away")
+            (source / "inner").symlink_to(outside)
+        return real_open(name, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", swap_then_open)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    taken = snapshot.take(source, copy)
+    assert swapped and list(copy.rglob("id_key")) == []
+    assert taken.files == 0 and taken.skipped == {"unreadable": 1}
+
+
+def test_the_copy_stops_at_a_total_number_of_entries_and_when_cancelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "src"
+    source.mkdir()
+    for n in range(5):
+        (source / f"empty-{n}").mkdir()  # folders and links count too, not only files
+    (source / "z.py").write_text("x = 1\n")
+    monkeypatch.setattr(snapshot, "MAX_ENTRIES", 5)
+    first = tmp_path / "first"
+    first.mkdir()
+    assert snapshot.take(source, first).truncated
+
+    monkeypatch.setattr(snapshot, "MAX_ENTRIES", 200_000)
+    cancel = threading.Event()
+    cancel.set()
+    second = tmp_path / "second"
+    second.mkdir()
+    taken = snapshot.take(source, second, cancel=cancel)
+    assert taken.cancelled and taken.files == 0
+
+
+def test_only_semgrep_and_what_it_needs_is_shown_not_every_installed_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kotidam.runner import adapters
+
+    site = tmp_path / "site-packages"
+
+    def package(name: str, needs: list[str], files: list[str]) -> None:
+        info = site / f"{name}-1.0.dist-info"
+        info.mkdir(parents=True)
+        requires = "".join(f"Requires-Dist: {need}\n" for need in needs)
+        (info / "METADATA").write_text(
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n{requires}"
+        )
+        for file in files:
+            (site / file).parent.mkdir(parents=True, exist_ok=True)
+            (site / file).write_text("")
+        (info / "RECORD").write_text("".join(f"{f},,\n" for f in [*files, f"{info.name}/METADATA"]))
+
+    package("semgrep", ["Needed.Lib>=1", "optional-thing; extra == 'x'"], ["semgrep/__init__.py"])
+    package("needed_lib", ["deeper"], ["needed_lib/__init__.py"])
+    package("deeper", [], ["deeper.py"])
+    package("optional-thing", [], ["optional_thing/__init__.py"])
+    package("my-private-tool", [], ["my_private_tool/secrets.py"])
+    shown = adapters._needed_by("semgrep", site)
+    assert shown is not None
+    assert sorted(p.name for p in shown) == [
+        "deeper-1.0.dist-info", "deeper.py", "needed_lib", "needed_lib-1.0.dist-info",
+        "semgrep", "semgrep-1.0.dist-info"]  # fmt: skip
+    assert adapters._needed_by("not-installed", site) is None
+
+    # A relative or empty entry in PATH would let the current folder supply the "scanner".
+    monkeypatch.setenv("PATH", f".{os.pathsep}{os.pathsep}bin{os.pathsep}/usr/bin")
+    assert adapters._search_path() == "/usr/bin"
+
+
 def test_a_scanner_is_not_shown_its_own_settings_files(tmp_path: Path) -> None:
     source = tmp_path / "src"
     (source / "sub").mkdir(parents=True)

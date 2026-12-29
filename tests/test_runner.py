@@ -202,6 +202,37 @@ def test_the_sandbox_does_not_start_if_the_keyring_cannot_be_replaced(
     assert not ready and "import results" in reason
 
 
+def test_a_scanner_cannot_start_processes_without_end_or_write_to_the_system(
+    box: dict[str, Path],
+) -> None:
+    result = _go(box, """
+        import json, subprocess
+        started, running = 0, []
+        try:
+            for _ in range(1500):
+                running.append(subprocess.Popen(["/usr/bin/sleep", "20"]))
+                started += 1
+        except OSError:
+            pass
+        for process in running:
+            process.kill()
+        writable = []
+        for line in open("/proc/self/mountinfo"):
+            fields = line.split()
+            place, options = fields[4], fields[5].split(",")
+            if "rw" in options:
+                writable.append(place)
+        print(json.dumps({"started": started, "writable": sorted(writable)}))
+    """, timeout=60)  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["started"] < 1100, "a limit on how many processes it may have at once"
+    # Only its own empty tree, the results folder and the kernel's process list can be
+    # written to. Nothing under /usr or /etc, including other file systems mounted there.
+    assert set(report["writable"]) <= {"/", "/out", "/proc", "/dev/null", "/dev/zero",
+                                       "/dev/urandom"}, report["writable"]  # fmt: skip
+
+
 def test_arguments_are_never_interpreted_by_a_shell(box: dict[str, Path]) -> None:
     hostile = ["; touch /out/pwned", "$(touch /out/pwned2)", "`id`", "a b", "--", "*"]
     result = _go(box, "import json, sys; print(json.dumps(sys.argv[1:]))", args=hostile)
@@ -285,7 +316,8 @@ def setup(home: runtime.Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     tool_dir.mkdir()
 
     def install(body: str = GOOD, *, timeout: int = 30, version: str = "1.2.3",
-                watch: Path | None = None, missing: str = "") -> None:  # fmt: skip
+                watch: Path | None = None, missing: str = "",
+                extra: tuple[Mount, ...] = ()) -> None:  # fmt: skip
         script = tool_dir / "standin.py"
         script.write_text(textwrap.dedent(body))
 
@@ -294,7 +326,7 @@ def setup(home: runtime.Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 return missing
             return adapters.Plan(
                 argv=[PYTHON, "/tool/standin.py"],
-                mounts=(Mount(script, "/tool/standin.py"),),
+                mounts=(Mount(script, "/tool/standin.py"), *extra),
                 version_argv=[PYTHON, "/tool/standin.py", "--version"],
                 data_version="test rules 1", cautions=["Stand-in caution."], watch=watch,
             )  # fmt: skip
@@ -423,25 +455,60 @@ def test_missing_scanner_wrong_version_and_changed_database_are_all_visible(
     assert other_version["status"] == "success"
     assert "version 1.2.3 of the scanner. Kotidam was tested with 9.9.9" in other_version["detail"]
 
-    database = tmp_path / "db.bin"
-    database.write_text("v1")
-    body = GOOD + "\n    open('/data/db.bin', 'w').write('tampered-and-longer')\n"
-    script_mounts = Mount(database.parent, "/data", writable=True)
-    install(body, watch=database)
-    tool = adapters.TOOLS["standin"]
-    original = tool.plan
-
-    def with_data() -> adapters.Plan | str:
-        plan = original()
-        assert isinstance(plan, adapters.Plan)
-        plan.mounts = (*plan.mounts, script_mounts)
-        return plan
-
-    adapters.TOOLS["standin"] = adapters.Tool(tool.id, tool.program, tool.title, tool.what,
-                                              tool.tested_version, tool.timeout,
-                                              tool.install_hint, with_data)  # fmt: skip
+    # The scanner rewrites its own data, keeping the size and putting the time back, which
+    # the earlier size-and-time check could not see. The result is not used.
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "db.bin").write_text("version-1")
+    (data / "metadata.json").write_text("{}")
+    body = (
+        GOOD
+        + """
+    import os
+    before = os.stat('/data/db.bin')
+    open('/data/db.bin', 'w').write('poisoned!')
+    os.utime('/data/db.bin', ns=(before.st_atime_ns, before.st_mtime_ns))
+"""
+    )
+    install(body, watch=data, extra=(Mount(data, "/data", writable=True),))
     changed = _scan(setup)
+    assert changed["status"] == "failed" and changed["findings_count"] == 0
     assert "changed its own database" in changed["detail"]
+    assert "result is not used" in changed["detail"]
+
+    # A scanner that leaves its data alone is fine, and its data is not read in full twice.
+    install(watch=data, extra=(Mount(data, "/data", writable=True),))
+    assert _scan(setup)["status"] == "success"
+
+
+def test_a_scanner_that_writes_too_much_is_stopped(
+    setup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One file is limited by the kernel; the total is watched from outside."""
+    monkeypatch.setattr(sandbox, "MAX_OUT_BYTES", 3 * 1024 * 1024)
+    monkeypatch.setattr(sandbox, "CHECK_SPACE_EVERY", 0.1)
+    _connection, home, _pid, _, install = setup
+    install("""
+        import sys, time
+        if sys.argv[1:] == ["--version"]:
+            print("stand-in 1.2.3"); raise SystemExit(0)
+        for n in range(200):
+            open(f"/out/fill-{n}", "wb").write(b"x" * 1024 * 1024)
+            time.sleep(0.05)
+    """)
+    scan = _scan(setup)
+    assert scan["status"] == "failed" and "wrote more data" in scan["detail"]
+    assert _leftovers(home) == []
+
+
+def test_a_scanner_is_never_shown_the_home_folder_or_kotidams_data(setup: Any) -> None:
+    """Whatever an adapter works out from how a scanner is installed, this is refused."""
+    _connection, home, _pid, _, install = setup
+    for too_much in (Path.home(), Path.home().parent, home.root, home.root.parent):
+        install(extra=(Mount(too_much, "/shown"),))
+        scan = _scan(setup)
+        assert scan["status"] == "failed", too_much
+        assert "without showing your other files" in scan["detail"]
 
 
 def test_a_scan_cannot_start_without_a_folder_or_while_another_runs(setup: Any) -> None:

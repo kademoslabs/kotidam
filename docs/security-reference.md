@@ -51,7 +51,7 @@ A request must state its size before it is read. One that is too large is refuse
 
 | Operation | Limit | Runs |
 |---|---|---|
-| Scan | one running per project, enforced by the database; CPU time, output size and file size limits in the sandbox; can be cancelled | in the background |
+| Scan | one running per project, enforced by the database; CPU time, file size (256 MB), total results (512 MB) and process count (1024) limits in the sandbox; can be cancelled, also while the project is being copied | in the background |
 | Copying source for a scan | the size limits above | in the background, with the scan |
 | Model call | 2 at once across the whole program (a third is told to try again, status 429); 120 seconds; prompt at most 12,288 characters (a longer one is refused, not shortened); reply at most 4,096 tokens, which includes any reasoning the model does first, and 1 MiB; context set to 8,192 tokens | in the request |
 | Model check | 9 model calls, when the assistant is switched on or `kotidam ai check` is run | in the terminal |
