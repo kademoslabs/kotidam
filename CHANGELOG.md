@@ -44,6 +44,18 @@ Fixes from a structured review of 1.0.0: four reviewers, each given one area and
 - **Limits that were missing.** A scanner may have at most 1024 processes and threads, and write at most 512 MB of results in total (before: no process limit, and 256 MB per file with no total). The copy stops at 200,000 entries of any kind, and a cancel is honoured while copying.
 - **Hardening.** Every file system mounted under `/usr` is made read-only, not only the top one, and the sandbox no longer starts if that fails. Scanners are looked for only in absolute folders of `PATH`. A large result file is read into memory once, not twice.
 
+### Fixed: the release check and the record, second round
+
+- **Deleting a scan erased decisions.** Findings that only that scan reported were deleted with the decisions people had made about them and their history, and the audit entry did not say so. A scan whose findings carry decisions can no longer be removed: scan again so that a newer scan carries them, or reopen them first. The audit entry now says how many findings went.
+- **Code changed after a scan was noticed only when another scan ran.** `kotidam gate PROJECT`, the release page and an export now read the project's folder and compare it with what each scan looked at. Changed code gives "cannot say yet". This reads every file in the folder, so the check takes longer on a large project. Linux and macOS only.
+- **Imported results are pointed out.** A result file made elsewhere still counts as a scan, because on macOS and Windows it is the only kind there is, but the check now says for each one that Kotidam cannot tell which code it looked at, or when. A new policy setting, `scans.accept_imported: false`, makes such a scan "cannot say yet". A scan dated in the future no longer counts as fresh.
+- **Pointing a project at a different folder** and scanning made earlier findings disappear, with an empty audit entry. The audit entry now names the old and new folder, and for as long as scans count as current the release check says that the folder was changed and when.
+- **An edited project export could claim that Kotidam's rules made its decisions.** On import, "decided by a rule" is kept only where the rules give that same answer for the project; anything else is stored as a person's decision. Times that cannot be read, have no time zone or lie in the future are refused. A project to which no requirement applies gives "cannot say yet" instead of passing.
+- **The assurance record.** `kotidam verify` and `kotidam gate --record` now refuse a record with anything outside what the checksum covers, with extra text in the checksum section, with a name written twice, or with `NaN`. They also refuse a record whose readable part (requirements, findings, the written result) disagrees with the facts the check reads. A record in the wrong shape gives one sentence instead of a traceback. Records written by 1.0.0 still verify.
+- **The policy file.** A setting written twice was accepted and the last one won, so a second `findings:` further down could replace a strict one. It is now refused. `expires: 2027-01-31` without quotes, as the guide and `--print-policy` show it, was refused; it is now accepted.
+- **The Markdown record** printed a "checksum of the JSON record" for a JSON file that was never written. It now says the checksum belongs to that export alone.
+- **Release tooling.** Each self-contained package gets a checksum file where it is built and tried out, and `collect` refuses a package that differs from it or has none. `verify` no longer accepts an empty folder, a manifest that lists no files, or a manifest and checksum file that name different files; a malformed manifest gives a message.
+
 ### Added
 
 - `scripts/demo.py` and [a demonstration page](docs/demo.md): the sample Notes API taken from requirements through threats, scanning and decisions to the release check, in one command.
@@ -53,12 +65,9 @@ Fixes from a structured review of 1.0.0: four reviewers, each given one area and
 Found by the same review and not fixed in this version.
 
 - **What the scanner sandbox still does not do**: limit how much memory a scanner uses; hide the list of mounts, which shows folder names from this computer (including the user name); filter system calls. Trivy's database folder stays writable because Trivy will not open it otherwise: a change to it is now always detected and the result discarded, but it is not prevented.
-- **Imported scan results count as scans** in the release check, though Kotidam cannot tell what was scanned or when. An empty imported file satisfies "the code has been scanned".
-- **The release check notices changed code only when another scan is run.** It does not look at the folder itself.
-- **Deleting a scan** deletes the findings only it reported, with their decisions and history; the audit entry does not say how many.
-- **An edited project export** is imported as it stands, including who is said to have decided what.
-- **The assurance record's checksum** does not cover fields outside `content`, and a file with a repeated key is accepted.
-- **Release tooling**: packages built on other machines are checksummed when collected, not when built.
+- **What the release check still cannot know.** Imported results count unless your policy sets `scans.accept_imported: false`. Changed code is noticed only on Linux and macOS, only for a project with a source folder, and only when the project itself is checked: a record says what was true when it was exported. Pointing a project at another folder is shown and written down, not refused.
+- **The assurance record is checksummed, not signed.** Someone who edits the facts and the readable part to agree, and works the checksum out again, is not caught by Kotidam. Review of the change that adds the record is the protection.
+- **Release tooling**: the build-time checksum of a package travels with the package inside one CI run. It catches a package that was damaged or mixed up, not a build machine that was taken over.
 
 ## [1.0.0] - 2026-12-27
 

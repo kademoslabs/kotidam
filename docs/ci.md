@@ -47,7 +47,7 @@ The same result is on the project's **Review** page. Add `--json` for a result a
 | Threats are decided | | A threat has no decision, or its decision needs another look after a design change |
 | The code has been scanned | | There is no scan at all |
 | Scans finished | | The latest scan by a scanner failed, was cancelled or is incomplete |
-| Scans are current | | The code changed after the scan, or the scan is older than the policy allows |
+| Scans are current | | The code changed after the scan, the scan is older than the policy allows or dated in the future, or it was imported and the policy does not accept imports |
 | Serious findings | A finding at or above the chosen severity has no settled decision. Unknown severity counts as serious | |
 | Accepted risks | An acceptance has passed its end date | |
 | Fixes are confirmed | | A serious finding is marked fixed but a later scan has not yet confirmed it |
@@ -84,6 +84,7 @@ threats:
 scans:
   require: true
   max_age_days: 30
+  accept_imported: true       # false: only scans Kotidam ran itself count (Linux)
 
 record:
   max_age_days: 30            # how old an exported record may be
@@ -95,7 +96,10 @@ exceptions:
     expires: 2027-01-31
 ```
 
-- Every setting is optional. A setting Kotidam does not know is refused, so a typing mistake cannot quietly weaken the policy.
+- Every setting is optional. A setting Kotidam does not know is refused, and so is a setting written twice, so a typing mistake or a second block further down cannot quietly weaken the policy.
+- **How the check knows the code changed.** When you check a project (not a record), Kotidam reads the project's source folder and compares it with what each scan looked at. Any difference gives "cannot say yet" until you scan again. This works on Linux and macOS, for scans Kotidam ran itself. It reads every file, so allow for that on a large project.
+- **Imported results.** A result file made elsewhere counts as a scan, and the check says for each one that Kotidam cannot tell which code it looked at, or when; its age is counted from the day of import. Set `scans.accept_imported: false` if only scans run by Kotidam should count.
+- **A changed source folder.** If the project was pointed at a different folder, the check says so and when, for as long as the scans count as current. Findings from the earlier folder stop being reported, which is not the same as fixed.
 - An **exception** switches one check off until a date. It needs a reason and an owner, the date may be at most a year away, and the result always shows it. After the date the check counts again.
 - Excluding a requirement from a project does not get round a policy that requires it.
 - The result includes a fingerprint of the policy, so you can tell which rules produced it.
@@ -121,12 +125,12 @@ A build server usually has none of your Kotidam data, and should not need it. Us
 
 This step reads two files and nothing else. It creates no data folder, starts no server and makes no network connection.
 
-- The record carries a checksum. If the file was damaged, or edited without recomputing the checksum, the check refuses it (exit code 2).
+- The record carries a checksum. If the file was damaged, or edited without recomputing the checksum, the check refuses it (exit code 2). It also refuses a record with anything added outside what the checksum covers, with a name written twice, or whose readable part disagrees with the facts the check reads.
 - Exit code 1 always means "blocked". Anything that stops the check from running, including an unexpected error, is exit code 2. Piping the output to a program that stops reading early (`| head -1`) does not change the exit code.
 - A record older than `record.max_age_days` gives "cannot say yet": export it again.
 - Rules that depend on dates are worked out on the day of the check. An acceptance that ran out after the export blocks.
 
-**What the checksum does and does not show.** It shows the file was not changed by accident. It is not a signature: someone who can edit the file can also recompute the checksum. The protection against a doctored record is the same as for any file in your repository: review of the change that adds it.
+**What the checksum does and does not show.** It shows the file was not changed by accident. It is not a signature: someone who can edit the file can also recompute the checksum, and if they change the facts and the readable part to agree, Kotidam does not catch it. The protection against a doctored record is the same as for any file in your repository: review of the change that adds it.
 
 **What the pipeline cannot know.** It cannot tell whether the code changed after the record was written. Keep `record.max_age_days` short, and export the record as part of preparing a release.
 

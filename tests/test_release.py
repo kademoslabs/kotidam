@@ -72,10 +72,7 @@ def test_checksums_use_the_standard_format_and_catch_every_kind_of_change(tmp_pa
 
 
 def test_the_manifest_is_checked_as_well_as_the_checksum_file(tmp_path: Path) -> None:
-    folder = _folder(tmp_path / "release")
-    manifest = {"files": [{"name": "a.whl", "sha256": release.sha256(folder / "a.whl")}]}
-    (folder / "release.json").write_text(json.dumps(manifest), encoding="utf-8")
-    release.write_sums(folder)
+    folder = _release_folder(tmp_path / "release")
     assert release.verify(folder) == []
     # Someone replaces a file and rewrites SHA256SUMS, but not the manifest.
     (folder / "a.whl").write_bytes(b"another wheel")
@@ -290,17 +287,38 @@ def test_packages_are_named_for_the_system_they_run_on() -> None:
     assert machine in {"x86_64", "arm64"}
 
 
-def test_collecting_packages_lists_them_and_refuses_strangers(tmp_path: Path) -> None:
-    folder = _folder(tmp_path / "release")
-    version = "1.2.3"
+def _release_folder(root: Path, version: str = "1.2.3") -> Path:
+    """A release folder as ``build`` leaves it: files, a manifest that lists them, checksums."""
+    folder = _folder(root)
+    listed = [
+        {"name": p.relative_to(folder).as_posix(), "bytes": p.stat().st_size,
+         "sha256": release.sha256(p)}
+        for p in release._files(folder)
+    ]  # fmt: skip
     (folder / release.MANIFEST).write_text(
-        json.dumps({"version": version, "files": []}), encoding="utf-8"
+        json.dumps({"version": version, "files": listed}), encoding="utf-8"
     )
     release.write_sums(folder)
-    good = tmp_path / f"kotidam-{version}-macos-arm64.tar.gz"
-    good.write_bytes(b"package")
-    manifest = release.collect(folder, [good])
+    return folder
+
+
+def _built(path: Path, content: bytes = b"package") -> Path:
+    """A package with the checksum that the system building it writes beside it."""
+    path.write_bytes(content)
+    Path(f"{path}{release.BUILT_SUM}").write_text(
+        f"{release.sha256(path)}  {path.name}\n", encoding="utf-8"
+    )
+    return path
+
+
+def test_collecting_packages_lists_them_and_refuses_strangers(tmp_path: Path) -> None:
+    folder = _release_folder(tmp_path / "release")
+    version = "1.2.3"
+    good = _built(tmp_path / f"kotidam-{version}-macos-arm64.tar.gz")
+    beside = Path(f"{good}{release.BUILT_SUM}")
+    manifest = release.collect(folder, [good, beside])
     assert good.name in {entry["name"] for entry in manifest["files"]}
+    assert not (folder / beside.name).exists(), "the build-time checksum is not a release file"
     assert release.verify(folder) == []
     for name in ("kotidam-9.9.9-macos-arm64.tar.gz", "evil.sh", f"kotidam-{version}.exe"):
         stranger = tmp_path / name
@@ -310,6 +328,53 @@ def test_collecting_packages_lists_them_and_refuses_strangers(tmp_path: Path) ->
     (folder / good.name).write_bytes(b"swapped")
     with pytest.raises(release.ReleaseError, match="does not match"):
         release.collect(folder, [good])
+
+
+def test_a_package_changed_between_building_and_collecting_is_refused(tmp_path: Path) -> None:
+    folder = _release_folder(tmp_path / "release")
+    package = _built(tmp_path / "kotidam-1.2.3-windows-x86_64.zip")
+    package.write_bytes(b"something else that arrived instead")
+    with pytest.raises(release.ReleaseError, match="not the file that was built"):
+        release.collect(folder, [package])
+    bare = tmp_path / "kotidam-1.2.3-linux-x86_64.tar.gz"
+    bare.write_bytes(b"package")
+    with pytest.raises(release.ReleaseError, match="no checksum from the system that built it"):
+        release.collect(folder, [bare])
+    with pytest.raises(release.ReleaseError, match="No packages"):
+        release.collect(folder, [])
+    assert sorted(p.name for p in folder.iterdir() if p.name.startswith("kotidam-")) == []
+
+
+def test_an_empty_release_does_not_verify(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    release.write_sums(empty)
+    assert any("lists no files" in problem for problem in release.verify(empty))
+
+    folder = _release_folder(tmp_path / "release")
+    assert release.verify(folder) == []
+    manifest = json.loads((folder / release.MANIFEST).read_text(encoding="utf-8"))
+
+    def problems_with(files: object) -> list[str]:
+        (folder / release.MANIFEST).write_text(
+            json.dumps({**manifest, "files": files}), encoding="utf-8"
+        )
+        release.write_sums(folder)
+        found: list[str] = release.verify(folder)
+        return found
+
+    assert any("lists no files" in p for p in problems_with([]))
+    assert any("in only one of" in p for p in problems_with(manifest["files"][:1]))
+    assert any("not a file and its checksum" in p for p in problems_with([{"nome": "a.whl"}, 7]))
+    outside = [*manifest["files"], {"name": "../outside.txt", "sha256": "0" * 64}]
+    (tmp_path / "outside.txt").write_text("x", encoding="utf-8")
+    assert any("points outside" in p for p in problems_with(outside))
+    assert problems_with(manifest["files"]) == []
+    (folder / release.MANIFEST).write_text("[]", encoding="utf-8")
+    release.write_sums(folder)
+    assert release.verify(folder) == [f"{release.MANIFEST} cannot be read"]
+    with pytest.raises(release.ReleaseError, match="cannot be read"):
+        release.collect(folder, [_built(tmp_path / "kotidam-1.2.3-macos-arm64.tar.gz")])
 
 
 def _build_hook() -> ModuleType:

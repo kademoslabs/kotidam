@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import copy
 import io
 import json
+import os
 import sqlite3
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from kotidam import cli, runtime
 from kotidam.ai.redaction import redact
-from kotidam.core import evidence, findings, gate, sample, sources, triage
+from kotidam.core import (
+    assurance,
+    evidence,
+    exchange,
+    findings,
+    gate,
+    sample,
+    sources,
+    triage,
+)
 from kotidam.storage import MigrationError, backup_database, connect, database, restore_database
 
-from .test_gate import _check, _not_passing
+from .test_gate import TODAY, _check, _not_passing
 from .test_gate import pid as pid
 from .test_triage import REASON, _one, _scan
 
@@ -331,3 +344,247 @@ def test_data_is_not_updated_underneath_a_running_server(
     with pytest.raises(MigrationError, match="kotidam stop"):
         runtime.prepare(home.root)
     assert home.database.read_bytes() == before
+
+
+# --- the release check and the record, second round ---------------------------------------------
+
+needs_dir_fd = pytest.mark.skipif(
+    os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"),
+    reason="folders are fingerprinted the way scans read them",
+)
+
+
+def _checks(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {c["id"]: c for c in result["checks"]}
+
+
+def test_a_setting_written_twice_in_a_policy_is_refused() -> None:
+    twice = b"findings:\n  block_severity: critical\nfindings:\n  block_severity: none\n"
+    with pytest.raises(gate.PolicyError, match="'findings' is written twice"):
+        gate.parse_policy(twice)
+    with pytest.raises(gate.PolicyError, match="written twice"):
+        gate.parse_policy(b"scans:\n  require: true\n  require: false\n")
+    with pytest.raises(gate.PolicyError, match="written twice"):
+        gate.parse_policy(b'{"scans": {"require": true, "require": false}}')
+
+
+def test_the_end_date_of_an_exception_can_be_written_as_the_guide_shows() -> None:
+    day = (TODAY + timedelta(days=20)).isoformat()
+    for written in (day, f'"{day}"'):
+        policy = gate.parse_policy(
+            "exceptions:\n  - check: scans.current\n    reason: The licence is being renewed.\n"
+            f"    owner: Ana\n    expires: {written}\n".encode()
+        )
+        assert policy.exceptions[0].expires == day
+    template = cli.POLICY_TEMPLATE.replace("exceptions: []", "exceptions:").replace("\n#  ", "\n  ")
+    assert gate.parse_policy(template.encode()).exceptions[0].owner == "Ana"
+    with pytest.raises(gate.PolicyError):
+        gate.parse_policy(b"exceptions:\n  - {check: scans.current, reason: long enough reason, "
+                          b"owner: Ana, expires: 2027-01-31 10:00:00}\n")  # fmt: skip
+
+
+def test_an_imported_result_is_pointed_out_and_a_policy_can_decline_it(
+    db: sqlite3.Connection, pid: str
+) -> None:
+    findings.import_scan(db, pid, _sarif("nothing much"))
+    current = _checks(_check(db, pid))["scans.current"]
+    assert current["outcome"] == "pass", "imports still count unless the policy says otherwise"
+    assert any("imported from a file" in item for item in current["items"])
+    strict = _check(db, pid, {"scans": {"accept_imported": False}})
+    assert _not_passing(strict)["scans.current"] == "incomplete"
+    assert strict["outcome"] != "pass"
+    _scan(db, pid, [], tool="semgrep")
+    kinds = {s["tool"]: s["kind"] for s in gate.facts(db, pid)["scans"]}
+    if set(kinds.values()) == {"run"}:  # the run replaced the import for the same scanner
+        assert "scans.current" not in _not_passing(
+            _check(db, pid, {"scans": {"accept_imported": False}})
+        )
+
+
+def test_a_scan_dated_in_the_future_is_not_fresh(db: sqlite3.Connection, pid: str) -> None:
+    scan = _scan(db, pid, [])
+    ahead = (datetime.now(UTC) + timedelta(days=400)).isoformat(timespec="seconds")
+    db.execute("UPDATE scan SET started_at = ? WHERE id = ?", (ahead, scan["id"]))
+    current = _checks(_check(db, pid))["scans.current"]
+    assert current["outcome"] == "incomplete" and "future" in current["items"][0]
+
+
+@needs_dir_fd
+def test_code_changed_after_a_scan_is_noticed_without_scanning_again(
+    db: sqlite3.Connection, pid: str, home: runtime.Home, tmp_path: Path
+) -> None:
+    from kotidam.runner import snapshot
+
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "app.py").write_text("print('one')\n", encoding="utf-8")
+    sources.set_source(db, pid, str(code), home.root)
+    (tmp_path / "copy").mkdir()
+    looked_at = snapshot.take(code, tmp_path / "copy").digest
+    assert (tmp_path / "copy" / "app.py").is_file()
+    assert snapshot.fingerprint(code) == looked_at, "the same answer with or without a copy"
+    _scan(db, pid, [], digest=looked_at)
+    assert "scans.current" not in _not_passing(_check(db, pid))
+
+    (code / "app.py").write_text("print('two')\n", encoding="utf-8")
+    current = _checks(_check(db, pid))["scans.current"]
+    assert current["outcome"] == "incomplete"
+    assert "the code changed after this scan" in current["items"][0]
+
+    (code / "app.py").write_text("print('one')\n", encoding="utf-8")
+    assert "scans.current" not in _not_passing(_check(db, pid)), "changed back is not changed"
+
+
+def test_pointing_a_project_at_another_folder_is_written_down_and_shown(
+    db: sqlite3.Connection, pid: str, home: runtime.Home, tmp_path: Path
+) -> None:
+    first, second = tmp_path / "real-app", tmp_path / "empty"
+    first.mkdir()
+    second.mkdir()
+
+    def events() -> list[dict[str, Any]]:
+        return [json.loads(row[0]) for row in db.execute(
+            "SELECT detail FROM audit_event WHERE action = 'source.set' ORDER BY id")]  # fmt: skip
+
+    sources.set_source(db, pid, str(first), home.root)
+    assert sources.changed_at(db, pid) == "", "choosing a folder for the first time is no change"
+    sources.set_source(db, pid, str(first), home.root)
+    assert len(events()) == 1, "saving the same folder again records nothing"
+    sources.set_source(db, pid, str(second), home.root)
+    assert events()[-1] == {"changed": True, "folder": "empty", "was": "real-app"}
+    assert sources.changed_at(db, pid)
+
+    _scan(db, pid, [], digest="")
+    current = _checks(_check(db, pid))["scans.current"]
+    assert current["outcome"] == "pass"
+    assert any("pointed at a different folder" in item for item in current["items"])
+
+
+def _exported(db: sqlite3.Connection, pid: str) -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(exchange.dumps(exchange.export_json(db, pid)))
+    document["project"]["name"] = "copy"
+    return document
+
+
+def test_an_import_cannot_pass_its_own_changes_off_as_the_rules(
+    db: sqlite3.Connection, pid: str
+) -> None:
+    document = _exported(db, pid)
+    by_rule = [d for d in document["decisions"]
+               if d["decided_by"] == "rule" and d["applicability"] == "applicable"]  # fmt: skip
+    assert len(by_rule) > 2
+    flipped, kept = by_rule[0], by_rule[1]
+    flipped["applicability"] = "not_applicable"
+    flipped["rationale"] = "Edited by hand to look like a rule decided it."
+    made = exchange.import_json(db, json.dumps(document).encode())
+    rows = {r["requirement_id"]: r for r in db.execute(
+        "SELECT requirement_id, decided_by, rule_id FROM applicability_decision "
+        "WHERE project_id = ?", (made["id"],))}  # fmt: skip
+    assert (
+        rows[flipped["requirement"]]["decided_by"],
+        rows[flipped["requirement"]]["rule_id"],
+    ) == ("user", None), "shown as a person's decision, which it is"
+    assert rows[kept["requirement"]]["decided_by"] == "rule"
+
+
+@pytest.mark.parametrize("when", ["yesterday", "2999-01-01T00:00:00+00:00", "2026-01-01T00:00:00"])
+def test_an_import_with_a_time_that_cannot_be_right_is_refused(
+    db: sqlite3.Connection, pid: str, when: str
+) -> None:
+    document = _exported(db, pid)
+    document["decisions"][0]["decided_at"] = when
+    with pytest.raises(exchange.ImportRejected):
+        exchange.import_json(db, json.dumps(document).encode())
+    assert db.execute("SELECT count(*) FROM project WHERE name = 'copy'").fetchone()[0] == 0
+
+
+def test_a_project_to_which_nothing_applies_does_not_pass(db: sqlite3.Connection, pid: str) -> None:
+    db.execute(
+        "UPDATE applicability_decision SET applicability = 'not_applicable', "
+        "rationale = 'Set aside in bulk by editing an export.' WHERE project_id = ?", (pid,),
+    )  # fmt: skip
+    _scan(db, pid, [])
+    result = _check(db, pid)
+    assert result["outcome"] == "incomplete"
+    assert _not_passing(result) == {"requirements.decided": "incomplete"}
+
+
+def _sealed(content: dict[str, Any], **extra: Any) -> bytes:
+    """A record whose checksum is right for ``content``, as somebody editing one would make."""
+    return json.dumps({
+        "format": assurance.FORMAT, "schema_version": assurance.SCHEMA_VERSION,
+        "integrity": assurance._integrity(content), "content": content, **extra,
+    }).encode()  # fmt: skip
+
+
+@pytest.fixture
+def record(db: sqlite3.Connection, pid: str) -> dict[str, Any]:
+    _scan(db, pid, [("A", 1)], severity="high")
+    return assurance.build(db, pid)
+
+
+def test_a_record_is_what_kotidam_wrote_and_nothing_more(record: dict[str, Any]) -> None:
+    good = assurance.dumps(record).encode()
+    assert assurance.verify(good)["project"]["name"] == "p"
+    content = record["content"]
+
+    with pytest.raises(assurance.RecordRejected, match="outside what its checksum covers"):
+        assurance.verify(_sealed(content, approved_by="the security team"))
+    padded = {**record, "integrity": {**record["integrity"], "signed_by": "the security team"}}
+    with pytest.raises(assurance.RecordRejected, match="did not write"):
+        assurance.verify(json.dumps(padded).encode())
+    renamed = {**record, "integrity": {**record["integrity"], "note": "A signature."}}
+    with pytest.raises(assurance.RecordRejected, match="did not write"):
+        assurance.verify(json.dumps(renamed).encode())
+
+    twice = good.replace(b'"format":', b'"format": "something-else", "format":', 1)
+    assert twice != good
+    with pytest.raises(assurance.RecordRejected, match="twice"):
+        assurance.verify(twice)
+    with pytest.raises(assurance.RecordRejected, match="not a number"):
+        assurance.verify(good.replace(b'"schema_version": 1', b'"schema_version": NaN', 1))
+
+
+@pytest.mark.parametrize("damage", ["project", "version", "decisions"])
+def test_a_record_in_the_wrong_shape_is_refused_in_a_sentence(
+    record: dict[str, Any], damage: str
+) -> None:
+    content = copy.deepcopy(record["content"])
+    if damage == "project":
+        content["project"] = "p"
+    elif damage == "version":
+        del content["kotidam_version"]
+    else:
+        content["requirements"]["decisions"] = "all fine"
+    with pytest.raises(assurance.RecordRejected):
+        assurance.check(_sealed(content))
+
+
+def test_a_record_whose_readable_part_was_edited_is_refused(record: dict[str, Any]) -> None:
+    """Somebody who edits what people read, and works the checksum out again, is still caught
+    when the facts the check reads say something else."""
+    content = copy.deepcopy(record["content"])
+    assert content["gate"]["outcome"] == "fail"
+    for finding in content["findings"]:
+        finding["state"] = "not_seen"
+    content["unresolved"] = assurance._unresolved(content)
+    with pytest.raises(assurance.RecordRejected, match="do not match the facts"):
+        assurance.verify(_sealed(content))
+
+    content = copy.deepcopy(record["content"])
+    content["gate"]["outcome"] = "pass"
+    with pytest.raises(assurance.RecordRejected, match="do not match the facts"):
+        assurance.verify(_sealed(content))
+
+    content = copy.deepcopy(record["content"])
+    content["requirements"]["decisions"][0]["verification"] = "pass"
+    with pytest.raises(assurance.RecordRejected, match="do not match the facts"):
+        assurance.verify(_sealed(content))
+
+
+def test_the_readable_record_does_not_promise_a_file_that_was_never_written(
+    record: dict[str, Any],
+) -> None:
+    page = assurance.markdown(record)
+    assert "Checksum of the JSON record" not in page
+    assert "belongs to this export alone" in page and "export JSON" in page

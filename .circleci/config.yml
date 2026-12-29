@@ -263,6 +263,8 @@ jobs:
             export PATH="$HOME/.local/bin:$PATH"
             uv run python scripts/release.py portable --out dist/packages
             uv run python scripts/release.py portable --out dist/packages-again
+            # Each package has a small .sha256 file beside it, written when it was built.
+            # It is compared like the package, and travels with it to the release job.
             for built in dist/packages/kotidam-*; do
               cmp "$built" "dist/packages-again/$(basename "$built")"
             done
@@ -272,6 +274,7 @@ jobs:
             set -euo pipefail
             export PATH="$HOME/.local/bin:$PATH"
             for built in dist/packages/kotidam-*; do
+              case "$built" in *.sha256) continue ;; esac
               uv run python scripts/release.py check-portable "$built"
             done
       - store_artifacts:
@@ -311,6 +314,8 @@ jobs:
             uv run python scripts/release.py build --out /tmp/release
             grep -q '"uncommitted_changes": false' /tmp/release/release.json
             uv run python scripts/release.py check-offline /tmp/release
+            # collect compares each package with the checksum written on the system that
+            # built it, and refuses one that differs or has none.
             uv run python scripts/release.py collect /tmp/release /tmp/workspace/packages/kotidam-*
             uv run python scripts/release.py verify /tmp/release
             (cd /tmp/release && sha256sum --check --quiet SHA256SUMS)

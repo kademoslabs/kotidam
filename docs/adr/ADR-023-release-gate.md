@@ -57,6 +57,8 @@ Research item R6.1. Code: `src/kotidam/core/gate.py`, `src/kotidam/cli.py` (`gat
 
 **One policy for the page.** The Review page uses the built-in policy. A custom policy is a file given on the command line.
 
+- **Amended in 1.0.1.** The check was built on what Kotidam had stored, and three things it stored could be made to look better than they were. It now reads the source folder itself to see whether the code changed after a scan (Linux and macOS). An imported result is pointed out, and `scans.accept_imported: false` declines it; the default stays `true`, because a new default that turns passing checks into "cannot say yet" would break the 1.x promise. A project to which no requirement applies cannot pass. A policy that names a setting twice is refused. A project pointed at another folder is reported in the check, not blocked: folders do move, and Kotidam cannot tell a move from a swap.
+
 ## Consequences
 
 - The gate checks a record. It cannot know whether the record is true, whether a scanner missed something, or whether the code changed after the last scan was imported.

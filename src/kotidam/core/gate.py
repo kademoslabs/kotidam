@@ -26,7 +26,7 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from kotidam.core import design, findings, projects, threats, triage
+from kotidam.core import design, findings, projects, sources, threats, triage
 from kotidam.core.scan_formats import SEVERITIES
 from kotidam.standards import parse_requirement_id
 
@@ -91,6 +91,9 @@ class _Threats(_Strict):
 class _Scans(_Strict):
     require: bool = True
     max_age_days: Annotated[int, Field(ge=1, le=366)] = 30
+    # A result file made elsewhere says nothing Kotidam can check about which code was
+    # scanned, or when. It counts unless the policy says otherwise, and is always pointed out.
+    accept_imported: bool = True
 
 
 class _Record(_Strict):
@@ -122,11 +125,37 @@ def default_policy() -> Policy:
     return Policy()
 
 
+class _NoRepeats(yaml.SafeLoader):
+    """Reads YAML, refusing a setting written twice. YAML itself keeps the last one silently,
+    so a second "findings:" lower down could quietly replace a strict one above it."""
+
+
+def _mapping(loader: _NoRepeats, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+    seen: set[Any] = set()
+    for key_node, _value in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise yaml.YAMLError(f"'{key}' is written twice")
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep)
+
+
+_NoRepeats.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
+
+
 def _validated(document: object) -> Policy:
     if document is None:
         document = {}
     if not isinstance(document, dict):
         raise PolicyError("The policy must be a set of named settings.")
+    exceptions = document.get("exceptions")
+    if isinstance(exceptions, list):
+        # "expires: 2027-01-31" without quotes is read by YAML as a date, not as text.
+        document = {**document, "exceptions": [
+            {**item, "expires": item["expires"].isoformat()}
+            if isinstance(item, dict) and type(item.get("expires")) is date else item
+            for item in exceptions
+        ]}  # fmt: skip
     try:
         policy = Policy.model_validate(document)
     except ValidationError as exc:
@@ -156,9 +185,10 @@ def parse_policy(raw: bytes) -> Policy:
     if len(raw) > MAX_POLICY_BYTES:
         raise PolicyError("The policy file is larger than 64 KiB.")
     try:
-        document = yaml.safe_load(raw.decode("utf-8"))
-    except (UnicodeDecodeError, yaml.YAMLError):
-        raise PolicyError("The policy file is not readable YAML or JSON.") from None
+        document = yaml.load(raw.decode("utf-8"), Loader=_NoRepeats)  # noqa: S506 (a SafeLoader)
+    except (UnicodeDecodeError, yaml.YAMLError) as exc:
+        twice = f" ({exc})" if "written twice" in str(exc) else ""
+        raise PolicyError(f"The policy file is not readable YAML or JSON{twice}.") from None
     return _validated(document)
 
 
@@ -204,11 +234,18 @@ def facts(connection: sqlite3.Connection, project_id: str) -> dict[str, Any]:
         accepted += summary["by_disposition"]["accept"]
         unplanned += summary["mitigations_without_checks"]
     latest: dict[str, dict[str, Any]] = {}
+    # The code as it is on disk right now, where that can be read. Without this, a change
+    # made after the last scan went unnoticed until somebody happened to scan again.
+    now = sources.current_digest(connection, project_id)
     for scan in findings.list_scans(connection, project_id):
         what = "inventory" if scan["components_count"] else "findings"
+        changed = scan["stale"] or bool(
+            now and scan["kind"] == "run" and scan["snapshot_digest"]
+            and scan["snapshot_digest"] != now
+        )  # fmt: skip
         latest.setdefault(f"{scan['tool']}:{what}", {
             "tool": scan["tool"], "what": what, "kind": scan["kind"], "status": scan["status"],
-            "started_at": scan["started_at"], "code_changed_since": scan["stale"],
+            "started_at": scan["started_at"], "code_changed_since": changed,
         })  # fmt: skip
     present = []
     listed = triage.list_findings(connection, project_id)
@@ -241,6 +278,7 @@ def facts(connection: sqlite3.Connection, project_id: str) -> dict[str, Any]:
         },
         "scans": sorted(latest.values(), key=lambda s: (s["tool"], s["what"])),
         "findings": present,
+        "source_changed_at": sources.changed_at(connection, project_id),
     }
 
 
@@ -304,6 +342,11 @@ def _run_checks(
         put("requirements.decided", "incomplete",
             f"{_n(len(undecided), 'requirement is', 'requirements are')} still to be decided.",
             undecided)  # fmt: skip
+    elif not applicable:
+        # Every requirement set aside is a project with nothing to check. That is how an
+        # export edited by hand looks, not how a real application looks.
+        put("requirements.decided", "incomplete",
+            "No requirement applies to this project. Decide which ones do.")  # fmt: skip
     else:
         put("requirements.decided", "pass",
             f"{_n(len(applicable), 'requirement applies', 'requirements apply')}.")  # fmt: skip
@@ -425,7 +468,7 @@ def _run_checks(
             )
         else:
             put("scans.finished", "pass", "All finished.")
-        old = []
+        old, imported = [], []
         for scan in scans:
             age = _age_days(scan["started_at"], today)
             if scan["code_changed_since"]:
@@ -433,8 +476,29 @@ def _run_checks(
             elif age > policy.scans.max_age_days:
                 old.append(f"{scan['tool']}: {age} days old; the policy allows "
                            f"{policy.scans.max_age_days}")  # fmt: skip
+            elif age < -1:
+                old.append(f"{scan['tool']}: dated in the future")
+            elif scan.get("kind") == "import":
+                part = " (list of components)" if scan.get("what") == "inventory" else ""
+                imported.append(f"{scan['tool']}{part}: imported from a file. Kotidam cannot tell "
+                                "which code it looked at, or when")  # fmt: skip
+        moved = found.get("source_changed_at") or ""
+        notes = list(imported)
+        if moved and 0 <= _age_days(moved, today) <= policy.scans.max_age_days:
+            # Not a failure: folders do move. But a reader should know before trusting
+            # "nothing found", because findings from the earlier folder are no longer listed.
+            notes.append(f"The project was pointed at a different folder on {moved[:10]}. "
+                         "Findings from the earlier folder are no longer reported")  # fmt: skip
         if old:
             put("scans.current", "incomplete", "Scan again before relying on these.", old)
+        elif imported and not policy.scans.accept_imported:
+            put("scans.current", "incomplete",
+                "The policy does not accept results Kotidam did not produce itself.",
+                imported)  # fmt: skip
+        elif notes:
+            put("scans.current", "pass",
+                f"None older than {policy.scans.max_age_days} days (for an imported file, "
+                "counted from the day of import). Worth knowing:", notes)  # fmt: skip
         else:
             put("scans.current", "pass",
                 f"None older than {policy.scans.max_age_days} days.")  # fmt: skip

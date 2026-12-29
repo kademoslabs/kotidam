@@ -30,6 +30,7 @@ Research item R6.2. Code: `src/kotidam/core/assurance.py`, `src/kotidam/ai/redac
 - **Verification.** `kotidam evidence verify` recomputes the checksum and refuses a file that does not match, that is too large (32 MB), that is not this format, or that lacks the facts.
 - **Restore.** The same project gives an identical record after backup and restore, given the same timestamp; a test checks this.
 - Each export is written to the audit trail.
+- **Amended in 1.0.1.** Reading a record is stricter: nothing outside `content` except the format, version and a checksum section with exactly the text Kotidam writes; no repeated names; no `NaN`; and the readable part must say what the facts say. This catches padding and careless edits. It does not make the checksum a signature: an edit that keeps both parts in agreement and recomputes the checksum is still accepted. The Markdown version no longer describes its checksum as that of a JSON file.
 
 ## Consequences
 

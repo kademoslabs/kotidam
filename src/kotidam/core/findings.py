@@ -292,6 +292,24 @@ def delete_scan(connection: sqlite3.Connection, project_id: str, scan_id: str) -
         raise projects.Invalid("cancel the scan before removing it")
     connection.execute("BEGIN IMMEDIATE")
     try:
+        # Findings no other scan reported go with the scan. Decisions people made about
+        # them would go too, with their history, so that is refused instead of done quietly.
+        going = connection.execute(
+            "SELECT count(*) FROM finding WHERE first_scan_id = ? AND last_scan_id = ?",
+            (scan_id, scan_id),
+        ).fetchone()[0]
+        decided = connection.execute(
+            "SELECT count(*) FROM finding_review WHERE finding_id IN "
+            "(SELECT id FROM finding WHERE first_scan_id = ? AND last_scan_id = ?)",
+            (scan_id, scan_id),
+        ).fetchone()[0]
+        if decided:
+            raise projects.Invalid(
+                f"{decided} of the findings only this scan reported "
+                f"{'has a decision' if decided == 1 else 'have decisions'}. Removing the scan "
+                "would erase them. Scan again so that a newer scan carries them, or reopen "
+                "those findings first"
+            )
         # A finding seen first by this scan and again later belongs to the later scan now.
         connection.execute(
             "UPDATE finding SET first_scan_id = last_scan_id WHERE first_scan_id = ? "
@@ -302,7 +320,8 @@ def delete_scan(connection: sqlite3.Connection, project_id: str, scan_id: str) -
             "AND first_scan_id <> ?", (scan_id, scan_id),
         )  # fmt: skip
         connection.execute("DELETE FROM scan WHERE id = ?", (scan_id,))
-        audit.record(connection, "scan.deleted", project_id=project_id, scan=scan_id)
+        audit.record(connection, "scan.deleted", project_id=project_id, scan=scan_id,
+                     tool=scan["tool"], kind=scan["kind"], findings_removed=going)  # fmt: skip
         connection.execute("COMMIT")
     except Exception:
         connection.execute("ROLLBACK")

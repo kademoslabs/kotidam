@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -27,6 +28,18 @@ _MAX_ROWS = 5000
 
 class ImportRejected(Exception):
     """Raised when an import file cannot be accepted."""
+
+
+def _check_time(text: str) -> None:
+    """A time in an import must be a real one, with its zone, and not ahead of the clock."""
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError:
+        raise ImportRejected(f"'{text[:40]}' is not a date and time") from None
+    if when.tzinfo is None:
+        raise ImportRejected(f"'{text[:40]}' does not say which time zone it is in")
+    if when > datetime.now(UTC) + timedelta(days=1):
+        raise ImportRejected(f"'{text[:40]}' is in the future")
 
 
 class _Decision(BaseModel):
@@ -174,6 +187,10 @@ def import_json(connection: sqlite3.Connection, raw: bytes) -> dict[str, Any]:
             len(decision.rationale.strip()) < projects.MIN_EXCLUSION_RATIONALE
         ):
             raise ImportRejected(f"{decision.requirement} is excluded without a reason")
+    for when in [d.decided_at for d in document.decisions] + [
+        v.updated_at for v in document.verifications
+    ]:
+        _check_time(when)
 
     project = projects.create_project(
         connection,
@@ -183,9 +200,21 @@ def import_json(connection: sqlite3.Connection, raw: bytes) -> dict[str, Any]:
         target_level=document.project.target_level,
     )
     project_id = project["id"]
+    # What Kotidam's own rules decide for this profile. A file may say "a rule decided this"
+    # about anything; that is believed only where the rules really do give the same answer.
+    by_rule = {
+        row["requirement_id"]: (row["applicability"], row["rule_id"])
+        for row in connection.execute(
+            "SELECT requirement_id, applicability, rule_id FROM applicability_decision "
+            "WHERE project_id = ? AND decided_by = 'rule'", (project_id,),
+        )
+    }  # fmt: skip
     connection.execute("BEGIN IMMEDIATE")
     try:
         for decision in document.decisions:
+            from_rule = decision.decided_by == "rule" and by_rule.get(decision.requirement) == (
+                decision.applicability, decision.rule_id,
+            )  # fmt: skip
             connection.execute(
                 "UPDATE applicability_decision SET applicability = ?, rationale = ?, "
                 "decided_by = ?, rule_id = ?, decided_at = ? "
@@ -193,8 +222,8 @@ def import_json(connection: sqlite3.Connection, raw: bytes) -> dict[str, Any]:
                 (
                     decision.applicability,
                     decision.rationale,
-                    decision.decided_by,
-                    decision.rule_id if decision.decided_by == "rule" else None,
+                    "rule" if from_rule else "user",
+                    decision.rule_id if from_rule else None,
                     decision.decided_at,
                     project_id,
                     decision.requirement,

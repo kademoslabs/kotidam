@@ -28,7 +28,12 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_FILES = 20_000
 MAX_TOTAL_BYTES = 300 * 1024 * 1024
 MAX_ENTRIES = 200_000  # files, folders and links looked at, whether copied or not
-_FOLDER = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+# Windows has none of these three, nor a way to open a file through its folder. Scanners are
+# not run there, so no copy is ever made there; the module must still load.
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+_FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | _NOFOLLOW
+SUPPORTED = os.open in os.supports_dir_fd and bool(_NOFOLLOW)
 
 
 @dataclass
@@ -75,9 +80,19 @@ class Snapshot:
         return notes
 
 
+def fingerprint(source: Path) -> str:
+    """The fingerprint a copy of ``source`` would have now, without making the copy.
+
+    Empty when the folder cannot be read in full, so that nobody takes a partial answer for
+    "unchanged".
+    """
+    taken = take(source, None)
+    return "" if taken.truncated or taken.skipped.get("unreadable") else taken.digest
+
+
 def take(
     source: Path,
-    destination: Path,
+    destination: Path | None,
     hide: frozenset[str] = frozenset(),
     cancel: threading.Event | None = None,
 ) -> Snapshot:
@@ -97,7 +112,7 @@ def take(
     def skip(reason: str) -> None:
         snapshot.skipped[reason] = snapshot.skipped.get(reason, 0) + 1
 
-    def walk(folder: int, inside: str, target: Path) -> None:
+    def walk(folder: int, inside: str, target: Path | None) -> None:
         nonlocal seen
         try:
             with os.scandir(folder) as listed:
@@ -128,8 +143,10 @@ def take(
                     skip("unreadable")
                     continue
                 try:
-                    (target / entry.name).mkdir(mode=0o700)
-                    walk(child, f"{relative}/", target / entry.name)
+                    inner = None if target is None else target / entry.name
+                    if inner is not None:
+                        inner.mkdir(mode=0o700)
+                    walk(child, f"{relative}/", inner)
                 finally:
                     os.close(child)
             elif entry.is_file(follow_symlinks=False):
@@ -144,12 +161,12 @@ def take(
                 if snapshot.files >= MAX_FILES or snapshot.bytes + size > MAX_TOTAL_BYTES:
                     snapshot.truncated = True
                     return
-                hidden = entry.name in hide
-                digest = _copy(folder, entry.name, None if hidden else target / entry.name)
+                written = None if target is None or entry.name in hide else target / entry.name
+                digest = _copy(folder, entry.name, written)
                 if digest is None:
                     skip("unreadable")
                     continue
-                if hidden:
+                if entry.name in hide:
                     snapshot.hidden.append(relative)
                 snapshot.files += 1
                 snapshot.bytes += size
@@ -158,7 +175,7 @@ def take(
                 skip("special_files")
 
     try:
-        top = os.open(source, _FOLDER & ~os.O_NOFOLLOW)  # the folder the user chose, as given
+        top = os.open(source, _FOLDER & ~_NOFOLLOW)  # the folder the user chose, as given
     except OSError:
         skip("unreadable")
         top = -1
@@ -182,7 +199,7 @@ def _copy(folder: int, name: str, target: Path | None) -> str | None:
     """
     digest = hashlib.sha256()
     try:
-        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        descriptor = os.open(name, os.O_RDONLY | _NOFOLLOW | _NONBLOCK, dir_fd=folder)
     except OSError:
         return None
     try:

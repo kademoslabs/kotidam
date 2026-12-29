@@ -442,7 +442,7 @@ def test_only_a_sensible_project_folder_is_accepted(
 
 # The private copy is only made where scanners can run, which needs these system features.
 needs_copy = pytest.mark.skipif(
-    not hasattr(os, "O_NOFOLLOW"), reason="scanners are not run on this system"
+    not snapshot.SUPPORTED, reason="scanners are not run on this system"
 )
 
 
@@ -514,6 +514,7 @@ def test_a_folder_swapped_for_a_link_while_copying_leads_nowhere(
     assert taken.files == 0 and taken.skipped == {"unreadable": 1}
 
 
+@needs_copy
 def test_the_copy_stops_at_a_total_number_of_entries_and_when_cancelled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -572,6 +573,7 @@ def test_only_semgrep_and_what_it_needs_is_shown_not_every_installed_package(
     assert adapters._search_path() == "/usr/bin"
 
 
+@needs_copy
 def test_a_scanner_is_not_shown_its_own_settings_files(tmp_path: Path) -> None:
     source = tmp_path / "src"
     (source / "sub").mkdir(parents=True)
@@ -593,6 +595,7 @@ def test_a_scanner_is_not_shown_its_own_settings_files(tmp_path: Path) -> None:
     assert everything.cautions() == []
 
 
+@needs_copy
 def test_an_oversized_folder_is_copied_in_part_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -606,3 +609,22 @@ def test_an_oversized_folder_is_copied_in_part_and_says_so(
     taken = snapshot.take(source, copy)
     assert taken.truncated and taken.files == 3
     assert "Only part of it was scanned" in taken.cautions()[-1]
+
+
+def test_the_copying_code_loads_on_a_system_without_these_features(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Windows has no O_DIRECTORY, O_NOFOLLOW or O_NONBLOCK. Loading the module there used to
+    fail, and with it every command, because the server imports it."""
+    import importlib
+
+    for name in ("O_DIRECTORY", "O_NOFOLLOW", "O_NONBLOCK"):
+        monkeypatch.delattr(os, name, raising=False)
+    monkeypatch.setattr(os, "supports_dir_fd", set())
+    try:
+        reloaded = importlib.reload(snapshot)
+        assert reloaded.SUPPORTED is False
+    finally:
+        monkeypatch.undo()
+        importlib.reload(snapshot)
+    assert snapshot.SUPPORTED is (os.open in os.supports_dir_fd)

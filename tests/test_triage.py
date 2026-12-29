@@ -392,7 +392,17 @@ def test_deleting_scans_and_projects_takes_decisions_with_them(
     a, b = _one(db, pid, "A"), _one(db, pid, "B")
     triage.decide(db, pid, a["id"], "duplicate", REASON, duplicate_of=b["id"])
     triage.decide(db, pid, b["id"], "confirmed", REASON)
+    # Decisions are not erased as a side effect: the scan stays until they are withdrawn.
+    with pytest.raises(projects.Invalid, match="2 of the findings only this scan reported"):
+        findings.delete_scan(db, pid, first["id"])
+    assert db.execute("SELECT count(*) FROM finding_review").fetchone()[0] == 2
+    triage.reopen(db, pid, a["id"])
+    triage.reopen(db, pid, b["id"])
     findings.delete_scan(db, pid, first["id"])
+    removed = json.loads(
+        db.execute("SELECT detail FROM audit_event WHERE action = 'scan.deleted'").fetchone()[0]
+    )
+    assert removed["findings_removed"] == 2
     for table in ("finding", "finding_review", "finding_review_history", "finding_observation"):
         assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table  # noqa: S608
     _scan(db, pid, [("A", 1)])

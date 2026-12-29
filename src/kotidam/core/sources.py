@@ -52,12 +52,22 @@ def set_source(
     real = check_folder(text, kotidam_home)
     connection.execute("BEGIN IMMEDIATE")
     try:
+        before = connection.execute(
+            "SELECT path FROM project_source WHERE project_id = ?", (project_id,)
+        ).fetchone()
+        if before is not None and before["path"] == str(real):
+            connection.execute("COMMIT")
+            return {"path": str(real)}
         connection.execute(
             "INSERT INTO project_source VALUES (?, ?, ?) ON CONFLICT (project_id) "
             "DO UPDATE SET path = excluded.path, set_at = excluded.set_at",
             (project_id, str(real), utc_now()),
         )
-        audit.record(connection, "source.set", project_id=project_id)
+        # Scanning a different folder makes earlier findings stop being reported, which
+        # looks the same as fixing them. The change is written down so that it can be seen.
+        audit.record(connection, "source.set", project_id=project_id,
+                     changed=before is not None, folder=real.name,
+                     was=Path(before["path"]).name if before is not None else "")  # fmt: skip
         connection.execute("COMMIT")
     except Exception:
         connection.execute("ROLLBACK")
@@ -79,3 +89,30 @@ def clear_source(connection: sqlite3.Connection, project_id: str) -> None:
     projects.get_project(connection, project_id)
     connection.execute("DELETE FROM project_source WHERE project_id = ?", (project_id,))
     audit.record(connection, "source.cleared", project_id=project_id)
+
+
+def current_digest(connection: sqlite3.Connection, project_id: str) -> str:
+    """The fingerprint of the project's code as it is on disk now, to compare with what a
+    scan looked at. Empty when there is no folder, it cannot be read, or this system cannot
+    read it the way scans do (scans run on Linux only)."""
+    from kotidam.runner import snapshot  # here, so that this module stays light to import
+
+    if not snapshot.SUPPORTED:
+        return ""
+
+    row = connection.execute(
+        "SELECT path FROM project_source WHERE project_id = ?", (project_id,)
+    ).fetchone()
+    if row is None or not Path(row["path"]).is_dir():
+        return ""
+    return snapshot.fingerprint(Path(row["path"]))
+
+
+def changed_at(connection: sqlite3.Connection, project_id: str) -> str:
+    """When the project was last pointed at a different folder. Empty if it never was."""
+    row = connection.execute(
+        "SELECT at FROM audit_event WHERE project_id = ? AND action = 'source.set' "
+        "AND json_extract(detail, '$.changed') = 1 ORDER BY id DESC LIMIT 1",
+        (project_id,),
+    ).fetchone()
+    return str(row["at"]) if row else ""

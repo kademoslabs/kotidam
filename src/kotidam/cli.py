@@ -658,6 +658,9 @@ scans:
   # With no scan at all, the gate says "cannot say yet". It never says "pass".
   require: true
   max_age_days: 30
+  # Results imported from a file count, and are pointed out. Kotidam cannot tell which code
+  # they looked at. Set to false to accept only scans Kotidam ran itself (Linux).
+  accept_imported: true
 
 record:
   # When checking an exported record: how old it may be.

@@ -260,13 +260,17 @@ def build(
     return {
         "format": FORMAT,
         "schema_version": SCHEMA_VERSION,
-        "integrity": {
-            "algorithm": "sha256",
-            "of": "content",
-            "digest": _digest(content),
-            "note": "A checksum, not a signature.",
-        },
+        "integrity": _integrity(content),
         "content": content,
+    }
+
+
+def _integrity(content: dict[str, Any]) -> dict[str, str]:
+    return {
+        "algorithm": "sha256",
+        "of": "content",
+        "digest": _digest(content),
+        "note": "A checksum, not a signature.",
     }
 
 
@@ -280,11 +284,16 @@ def verify(raw: bytes) -> dict[str, Any]:
     if len(raw) > MAX_RECORD_BYTES:
         raise RecordRejected("The file is larger than 32 MB.")
     try:
-        record = json.loads(raw.decode("utf-8"))
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_repeats,
+                            parse_constant=_no_constants)  # fmt: skip
+    except RecordRejected:
+        raise
     except (UnicodeDecodeError, ValueError, RecursionError):
         raise RecordRejected("The file is not readable JSON.") from None
     if not isinstance(record, dict) or record.get("format") != FORMAT:
         raise RecordRejected("The file is not a Kotidam assurance record.")
+    if set(record) != {"format", "schema_version", "integrity", "content"}:
+        raise RecordRejected("The record has parts outside what its checksum covers.")
     if record.get("schema_version") != SCHEMA_VERSION:
         raise RecordRejected("The record was written by a version of Kotidam this one cannot read.")
     content, integrity = record.get("content"), record.get("integrity")
@@ -294,6 +303,8 @@ def verify(raw: bytes) -> dict[str, Any]:
         raise RecordRejected(
             "The checksum does not match: the record was changed or damaged after it was written."
         )
+    if integrity != _integrity(content):
+        raise RecordRejected("The record's checksum section has text Kotidam did not write.")
     facts, written = content.get("facts"), content.get("generated_at")
     if not isinstance(facts, dict) or not isinstance(written, str):
         raise RecordRejected("The record is missing the facts the gate needs.")
@@ -301,7 +312,60 @@ def verify(raw: bytes) -> dict[str, Any]:
         datetime.fromisoformat(written)
     except ValueError:
         raise RecordRejected("The record's date cannot be read.") from None
+    project = content.get("project")
+    if (
+        not isinstance(project, dict)
+        or not isinstance(project.get("name"), str)
+        or not isinstance(content.get("kotidam_version"), str)
+    ):
+        raise RecordRejected("The record does not say which project or version wrote it.")
+    try:
+        agrees = _agrees(content)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise RecordRejected("The record is not in the expected form.") from None
+    if not agrees:
+        raise RecordRejected(
+            "The parts of the record written for people do not match the facts the release "
+            "check reads, so it is not a record as Kotidam wrote it."
+        )
     return content
+
+
+def _agrees(content: dict[str, Any]) -> bool:
+    """Whether what a person reads in the record says the same as what the gate reads.
+
+    The two are written from the same data in one go, so they differ only if somebody
+    changed one of them afterwards and worked out the checksum again.
+    """
+    facts = content["facts"]
+    read = {
+        d["requirement"]: {"applicability": d["applicability"], "verification": d["verification"]}
+        for d in content["requirements"]["decisions"]
+    }
+    present = {f["id"]: f["severity"] for f in content["findings"] if f["state"] == "present"}
+    if (
+        read != facts["requirements"]
+        or present != {f["id"]: f["severity"] for f in facts["findings"]}
+        or content["unresolved"] != _unresolved(content)
+    ):
+        return False
+    if content["kotidam_version"] != kotidam.__version__:
+        return True  # another version may word or weigh a check differently
+    policy = gate.Policy.model_validate(content["policy"])
+    written = datetime.fromisoformat(content["generated_at"]).date()
+    return bool(gate.evaluate(facts, policy, written)["outcome"] == content["gate"]["outcome"])
+
+
+def _no_repeats(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """JSON lets a name appear twice, and readers disagree about which one counts."""
+    made = dict(pairs)
+    if len(made) != len(pairs):
+        raise RecordRejected("The record names the same thing twice.")
+    return made
+
+
+def _no_constants(name: str) -> Any:
+    raise RecordRejected(f"The record holds '{name}', which is not a number.")
 
 
 def check(
@@ -338,7 +402,9 @@ def markdown(record: dict[str, Any]) -> str:
         "",
         f"Written {c['generated_at']} by Kotidam {c['kotidam_version']}. "
         f"Target level {c['project']['target_level']}. "
-        f"Checksum of the JSON record: `{record['integrity']['digest']}`.",
+        f"Checksum of the record this page was made from: `{record['integrity']['digest']}`. "
+        "It belongs to this export alone: a JSON file exported separately is a new record "
+        "with its own checksum. To keep something that can be checked later, export JSON.",
         "",
         f"**{c['notice']}**",
         "",

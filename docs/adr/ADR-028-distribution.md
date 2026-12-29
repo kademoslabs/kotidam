@@ -48,6 +48,8 @@ Research item R7.1. Code: `scripts/release.py` (`portable`, `check-portable`, `c
 
 **Licence statement.** The package is declared `Apache-2.0 AND CC-BY-SA-4.0`, since it carries the standards and guidance as well as code.
 
+- **Amended in 1.0.1.** Each package gets a `.sha256` file on the machine that builds and tries it, and `collect` compares it before listing the package. Before, the first checksum of a package was taken after it had travelled, so the check that followed could only agree with itself. The checksum file travels in the same CI workspace as the package, so this covers damage and mix-ups, not a build machine that was taken over. `verify` refuses an empty release and a manifest that does not match the checksum file.
+
 ## Consequences
 
 - **Unsigned.** macOS refuses a downloaded, unsigned program until the user clears the download mark; Windows shows a SmartScreen warning. The install guide explains both and offers `pip` as the route without them. This is the main obstacle left to easy adoption on those systems, and it needs an Apple developer identity and a Windows certificate to remove.

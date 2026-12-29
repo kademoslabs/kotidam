@@ -45,6 +45,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 SUMS = "SHA256SUMS"
+BUILT_SUM = ".sha256"  # beside a package: its checksum, written where it was built
 MANIFEST = "release.json"
 INSTALL = """\
 Kotidam {version}: install with no internet
@@ -126,16 +127,36 @@ def verify(folder: Path) -> list[str]:
     for path in _files(folder):
         if path.relative_to(folder).as_posix() not in listed:
             problems.append(f"{path.relative_to(folder).as_posix()}: not listed in {SUMS}")
+    if not listed:
+        # An empty list "matches" an empty folder. That is no release, so it is said.
+        problems.append(f"{SUMS} lists no files")
     manifest = folder / MANIFEST
     if manifest.is_file():
         try:
             recorded = json.loads(manifest.read_text(encoding="utf-8"))["files"]
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, TypeError):
             return [*problems, f"{MANIFEST} cannot be read"]
+        if not isinstance(recorded, list) or not recorded:
+            return [*problems, f"{MANIFEST} lists no files"]
+        named = set()
         for entry in recorded:
-            target = folder / entry["name"]
+            if (
+                not isinstance(entry, dict)
+                or not isinstance(entry.get("name"), str)
+                or not isinstance(entry.get("sha256"), str)
+            ):
+                problems.append(f"{MANIFEST} has an entry that is not a file and its checksum")
+                continue
+            target = (folder / entry["name"]).resolve()
+            if folder.resolve() not in target.parents:
+                problems.append(f"{entry['name']}: points outside the release folder")
+                continue
+            named.add(entry["name"])
             if not target.is_file() or sha256(target) != entry["sha256"]:
                 problems.append(f"{entry['name']}: does not match {MANIFEST}")
+        # The two lists are written together, so each must name what the other names.
+        for name in sorted((listed - {MANIFEST}) ^ named):
+            problems.append(f"{name}: in only one of {SUMS} and {MANIFEST}")
     return problems
 
 
@@ -677,6 +698,11 @@ def portable(out: Path) -> Path:
                     )
         archive = out / (f"{name}.zip" if windows else f"{name}.tar.gz")
         (pack_zip if windows else pack)(root, archive, epoch)
+    # Written on the system that built the package, so that whoever gathers the packages
+    # later can tell the one that arrived from the one that was built.
+    Path(f"{archive}{BUILT_SUM}").write_text(
+        f"{sha256(archive)}  {archive.name}\n", encoding="utf-8"
+    )
     return archive
 
 
@@ -753,12 +779,30 @@ def collect(folder: Path, packages: list[Path]) -> dict[str, Any]:
     problems = verify(folder)
     if problems:
         raise ReleaseError("The release folder does not match its checksums: " + problems[0])
-    manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+    try:
+        manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+        version = manifest["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ReleaseError(f"{MANIFEST} is missing or cannot be read.") from None
+    packages = [p for p in packages if not p.name.endswith(BUILT_SUM)]
+    if not packages:
+        raise ReleaseError("No packages were given.")
     for package in packages:
-        if not re.fullmatch(rf"kotidam-{re.escape(manifest['version'])}-[a-z]+-[a-z0-9_]+"
+        if not re.fullmatch(rf"kotidam-{re.escape(str(version))}-[a-z]+-[a-z0-9_]+"
                             r"\.(tar\.gz|zip)", package.name):  # fmt: skip
-            raise ReleaseError(f"{package.name} is not a package of version "
-                               f"{manifest['version']}.")  # fmt: skip
+            raise ReleaseError(f"{package.name} is not a package of version {version}.")
+        # Taking a package's checksum here would only describe what arrived. It is compared
+        # with the one written where the package was built and tried out.
+        built = Path(f"{package}{BUILT_SUM}")
+        try:
+            expected = built.read_text(encoding="utf-8").split()[0]
+        except (OSError, IndexError, UnicodeDecodeError):
+            raise ReleaseError(
+                f"{package.name} has no checksum from the system that built it."
+            ) from None
+        if sha256(package) != expected:
+            raise ReleaseError(f"{package.name} is not the file that was built: its checksum "
+                               "differs from the one written at build time.")  # fmt: skip
         shutil.copy2(package, folder / package.name)
     manifest["files"] = [
         {"name": p.relative_to(folder).as_posix(), "bytes": p.stat().st_size, "sha256": sha256(p)}
