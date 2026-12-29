@@ -211,10 +211,17 @@ def facts(connection: sqlite3.Connection, project_id: str) -> dict[str, Any]:
             "started_at": scan["started_at"], "code_changed_since": scan["stale"],
         })  # fmt: skip
     present = []
-    for finding in triage.list_findings(connection, project_id):
+    listed = triage.list_findings(connection, project_id)
+    reviews = {finding["id"]: finding["review"] for finding in listed}
+    for finding in listed:
         if finding["state"] != "present":
             continue
         review = finding["review"]
+        if review["state"] == "duplicate":
+            # "The same as that one" settles nothing by itself: this finding stands exactly
+            # where the one it duplicates stands, and is undecided if that one is.
+            same = reviews.get(review.get("duplicate_of") or "")
+            review = {**(same or {"state": "open"}), "attention": review["attention"]}
         present.append({
             "id": finding["id"], "title": finding["title"], "severity": finding["severity"],
             "path": finding["path"], "line": finding["line"], "decision": review["state"],

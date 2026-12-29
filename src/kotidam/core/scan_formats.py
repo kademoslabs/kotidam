@@ -22,7 +22,9 @@ MAX_RESULTS = 20_000
 MAX_COMPONENTS = 20_000
 SEVERITIES = ("critical", "high", "medium", "low", "info", "unknown")
 
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# Control characters, and lone surrogates (which cannot be stored or sent as UTF-8).
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+_CUT_END = re.compile(r"[\w+/=-]{1,200}\Z")
 _CWE = re.compile(r"\bCWE-(\d{1,5})\b", re.I)
 _ADVISORY = re.compile(r"^(CVE-\d{4}-\d{4,}|GHSA(-[0-9a-z]{4}){3})$", re.I)
 _SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]{1,20}):")
@@ -81,7 +83,12 @@ def _text(value: object, limit: int) -> str:
     """Plain text of bounded length, with likely secrets and control characters removed."""
     if not isinstance(value, str):
         return ""
-    cleaned = redact(_CONTROL.sub(" ", value[: limit * 4]))[0]
+    piece = value[: limit * 4]
+    if len(value) > len(piece):
+        # Cut in the middle of something: drop the cut-off end, so that half a secret is not
+        # left looking like an ordinary short word.
+        piece = _CUT_END.sub("", piece)
+    cleaned = redact(_CONTROL.sub(" ", piece))[0]
     cleaned = " ".join(cleaned.split())
     return cleaned if len(cleaned) <= limit else cleaned[: limit - 1] + "…"
 

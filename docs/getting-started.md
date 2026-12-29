@@ -199,9 +199,9 @@ For example `kotidam doctor`.
 | `kotidam export "My project" -o requirements.md` | Export as Markdown; add `--format json` for a file Kotidam can import again |
 | `kotidam import requirements.json` | Create a project from an exported JSON file |
 | `kotidam backup` | Save a copy of all your data |
-| `kotidam restore FILE` | Replace your data with a backup. The data being replaced is kept beside it |
+| `kotidam restore FILE` | Replace your data with a backup. The data being replaced is kept beside it. The AI assistant stays off until you switch it on again |
 | `kotidam pack list` / `import FILE` / `remove ID` | Manage plain-language guidance packs |
-| `kotidam uninstall` | Delete all Kotidam data from this computer |
+| `kotidam uninstall` | Delete all Kotidam data from this computer. Files in the data folder that are not Kotidam's are left alone |
 
 Designs can also be handled from the terminal:
 

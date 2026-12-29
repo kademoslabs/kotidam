@@ -4,6 +4,52 @@ What changed in each version of Kotidam, newest first. The format follows [Keep 
 
 Version 0.7.0 is the first prepared for publication. Earlier entries describe milestones as they were merged; none was tagged.
 
+## [1.0.1] - 2026-12-29
+
+Fixes from a structured review of 1.0.0: four reviewers, each given one area and the code but not the author's reasoning, plus a full test run from a clean copy. It was organised by the project and done with AI assistance. **It is not an independent security review**, and it found more than is fixed here: see "Still open".
+
+### Fixed: the release check
+
+- A serious finding marked as a duplicate of another no longer counts as settled by that alone. It stands where the finding it duplicates stands, and is undecided if that one is.
+- `kotidam gate ... | head -1` returned exit code 0 for a blocked release, because the output pipe closed early. The check now runs to its end and returns its real code.
+- An unexpected error is exit code 2, never 1. For the release check, 1 means "blocked" and nothing else.
+- `kotidam gate PROJECT --print-policy` printed a policy, checked nothing and returned 0. The flag must now be used alone.
+- Which scan is the newest was decided by the computer's clock. With a clock set back, a fresh scan was called out of date and an old one could look current. Scans are now ordered by when they were recorded.
+- Findings that are present are listed before those no longer seen, so the list's limit of 5000 can never hide a present one from the check.
+
+### Fixed: your data
+
+- `kotidam restore` built the new data in place after removing the old. A restore that failed partway (a full disk) left an empty workspace that reported itself healthy. The new data is now copied whole beside the old and swapped in. Restoring the data file onto itself is refused instead of deleting it.
+- A copy named `before-schema-N.bak` left by an earlier upgrade stopped every later start. A second copy is now written beside it. A backup that fails leaves no empty file behind.
+- `kotidam restore` accepted a file with Kotidam's mark and nothing of Kotidam's in it, and a backup altered outside Kotidam: one with a trigger that silently dropped audit entries, or with settings that switched the AI assistant on as "approved". Restore now refuses a file whose tables, indexes and triggers are not exactly Kotidam's, never restores AI settings, and writes the restore to the audit trail.
+- `kotidam uninstall` deleted the whole data folder, including files that were not Kotidam's. It now deletes only what Kotidam made. `kotidam init --home FOLDER` refuses a folder that already holds other files.
+- A newer Kotidam no longer updates the data underneath an older one that is still running.
+- A locked, read-only or full disk gives a one-line message instead of a traceback.
+
+### Fixed: files from scanners
+
+- A result file with text built to make secret removal slow froze the server: a 2.4 MB file blocked every page for 28 seconds. The patterns are bounded; the same text now takes under a second.
+- Secret removal missed common shapes: names in quotes (`"password": "..."`), names with a prefix (`DB_PASS`, `client_secret`), tokens with a well-known prefix and no digit, and `Authorization: Bearer ...`, where it removed the word "Bearer" and kept the token. Text cut to length is no longer cut through the middle of a token.
+- A character that cannot be stored (half of a pair) in scanner output crashed the import and left a scan "running", which blocked further scans of the project. Such characters are removed, and a result that cannot be stored ends the scan as failed.
+- A finding pointing at `.` made its page fail. A scanner can no longer leave unreadable folders behind in Kotidam's scratch area.
+
+### Added
+
+- `scripts/demo.py` and [a demonstration page](docs/demo.md): the sample Notes API taken from requirements through threats, scanning and decisions to the release check, in one command.
+
+### Still open
+
+Found by the same review and not fixed in this version. The first two are in the [threat model](security/threat-model.md) as T-105 and T-106.
+
+- **A scanned repository can silence the scanners.** Semgrep, Trivy and (not confirmed) Gitleaks read their own ignore and settings files from the folder being scanned. A scan silenced this way is recorded as finished with nothing found.
+- **The scanner sandbox shares more than it should**: the host's inter-process shared memory and session keyring, Trivy's database folder (writable), and, depending on how Semgrep was installed, parts of the home folder read-only. No limit on total disk written or on process count.
+- **Imported scan results count as scans** in the release check, though Kotidam cannot tell what was scanned or when. An empty imported file satisfies "the code has been scanned".
+- **The release check notices changed code only when another scan is run.** It does not look at the folder itself.
+- **Deleting a scan** deletes the findings only it reported, with their decisions and history; the audit entry does not say how many.
+- **An edited project export** is imported as it stands, including who is said to have decided what.
+- **The assurance record's checksum** does not cover fields outside `content`, and a file with a repeated key is accepted.
+- **Release tooling**: packages built on other machines are checksummed when collected, not when built.
+
 ## [1.0.0] - 2026-12-27
 
 The first stable version. Kotidam is complete for one person on one computer, and from here your data, the commands and the files it writes stay compatible through the 1.x series.

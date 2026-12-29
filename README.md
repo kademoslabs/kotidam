@@ -146,6 +146,7 @@ What is tested on which system is listed in [What works where](docs/capabilities
 |---|---|
 | [Installing](docs/install.md) | pip, self-contained packages, offline, from source |
 | [Getting started](docs/getting-started.md) | First use, every page and command |
+| [Demonstration](docs/demo.md) | One small application taken from requirements to a release check, in one command |
 | [FAQ](docs/faq.md) | Short answers to common questions |
 | [Privacy](docs/privacy.md) | Exactly what stays on your computer, and what uses the internet and when |
 | [Using the release check](docs/ci.md) | Policies, exit codes and pipeline examples |

@@ -6,6 +6,7 @@ from kotidam.storage.database import (
     connect,
     migrate,
     open_database,
+    pending_migration,
     restore_database,
     schema_version,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "connect",
     "migrate",
     "open_database",
+    "pending_migration",
     "restore_database",
     "schema_version",
 ]

@@ -2,7 +2,7 @@
 
 This page lists what Kotidam can do, where each capability has been tested, and its limits. It is updated with every release. Where something is untested, it says so.
 
-Version described: **1.0.0**, 27 December 2026.
+Version described: **1.0.1**, 29 December 2026.
 
 ## Systems
 

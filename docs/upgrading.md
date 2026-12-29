@@ -14,7 +14,7 @@ First stop it if it is running (`kotidam stop`). Then, by how you installed it:
 | Source | `git pull`, then `uv sync` |
 
 - Read the [changelog](../CHANGELOG.md) first.
-- When a new version needs to change how your data is stored, it does so the first time it starts, and **keeps a copy of your data as it was** beside the database, named `kotidam.sqlite3.before-schema-N.bak`. `kotidam doctor` shows where the data folder is.
+- When a new version needs to change how your data is stored, it does so the first time it starts, and **keeps a copy of your data as it was** beside the database, named `kotidam.sqlite3.before-schema-N.bak` (with the date and time added to the name if a copy of that name is already there). If Kotidam is still running from the older version, stop it first (`kotidam stop`); the newer version will not change the data underneath it. `kotidam doctor` shows where the data folder is.
 - Your projects, decisions and settings are kept. The pinned standards are part of the program and are updated with it; a published version of a standard is never rewritten in place.
 
 ### Updating to 0.9 with the AI assistant switched on
@@ -33,7 +33,9 @@ Data changes go forward only. An older Kotidam will not open data written by a n
    kotidam restore /path/to/kotidam.sqlite3.before-schema-N.bak
    ```
 
-   Restoring keeps what it replaces, in the same folder, so this step can itself be undone.
+   Restoring keeps what it replaces, in the same folder, so this step can itself be undone. The new data is put in place only once it has been copied whole, so a restore that fails leaves your data as it was.
+
+   Restoring never switches the AI assistant on. If the backup had it switched on, run `kotidam ai enable --model NAME` again afterwards. A backup that was changed outside Kotidam (for example with added database triggers) is refused.
 4. Start it: `kotidam start`.
 
 Anything you recorded after the update is not in the earlier copy.

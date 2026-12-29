@@ -500,7 +500,19 @@ def cmd_restore(args: argparse.Namespace) -> int:
     for directory in (home.root, home.run_dir, home.backups):
         paths.ensure_private_dir(directory)
     previous = restore_database(source, home.database)
+    # Written into the restored data, so its own history shows that it was put back.
+    _, connection, _ = runtime.prepare(home.root)
+    try:
+        # A backup file must not be able to switch the AI assistant on or approve a model:
+        # that is always done on this computer, by the person using it.
+        had_ai = connection.execute("SELECT 1 FROM setting WHERE key LIKE 'ai.%'").fetchone()
+        connection.execute("DELETE FROM setting WHERE key LIKE 'ai.%'")
+        audit.record(connection, "data.restored", ai_switched_off=bool(had_ai))
+    finally:
+        connection.close()
     _say(f"Restored from {source}")
+    if had_ai:
+        _say("The AI assistant's settings were not restored. To use it: kotidam ai enable")
     if previous.exists():
         _say(f"The data that was replaced is kept at {previous}")
     return 0
@@ -698,6 +710,11 @@ def _print_gate(result: dict[str, Any]) -> None:
 
 def cmd_gate(args: argparse.Namespace) -> int:
     if args.print_policy:
+        if args.project or args.record or args.policy:
+            # Otherwise a pipeline line with this flag left in would "pass" having checked nothing.
+            raise CliError(
+                "--print-policy prints a starting policy and checks nothing. Use it alone."
+            )
         sys.stdout.write(POLICY_TEMPLATE)
         return 0
     policy = _policy(args)
@@ -945,9 +962,26 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         if input("Type 'delete' to continue: ").strip() != "delete":
             _say("Nothing was deleted.")
             return 1
-    shutil.rmtree(home.root)
+    # Only what Kotidam itself puts there is deleted, never a whole folder on trust.
+    for entry in sorted(home.root.iterdir()):
+        if entry.name.startswith(home.database.name) and not entry.is_dir():
+            entry.unlink()
+        elif entry in (home.run_dir, home.backups):
+            if entry.is_symlink():
+                entry.unlink()
+            else:
+                shutil.rmtree(entry)
+    left = [] if home.root.is_symlink() else sorted(e.name for e in home.root.iterdir())
+    if not left and not home.root.is_symlink():
+        home.root.rmdir()
+        _say(f"Deleted {home.root}.")
+    else:
+        _say(f"Deleted Kotidam's data in {home.root}.")
+        if left:
+            _say(f"The folder also holds files that are not Kotidam's ({', '.join(left[:5])}"
+                 f"{', ...' if len(left) > 5 else ''}). They were left alone.")  # fmt: skip
     _say(
-        f"Deleted {home.root}. To remove the program itself, use the tool that installed it, "
+        "To remove the program itself, use the tool that installed it, "
         "for example 'pip uninstall kotidam', or delete the unpacked package folder."
     )
     return 0
@@ -1142,15 +1176,65 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not getattr(args, "handler", None):
         parser.print_help()
         return 0
+    real_stdout = sys.stdout
+    sys.stdout = _UntilReaderLeaves(real_stdout)
     try:
-        return int(args.handler(args))
+        code = int(args.handler(args))
+        sys.stdout.flush()
+        return code
     except _EXPECTED as exc:
         sys.stderr.write(f"kotidam: {exc}\n")
         return 2
     except KeyboardInterrupt:
         return 130
-    except BrokenPipeError:
-        # The reader went away (for example "kotidam learn show x | head"). Stop quietly.
-        with contextlib.suppress(OSError, ValueError):
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        return 0
+    except (sqlite3.Error, OSError) as exc:
+        # A locked, read-only or full disk, and the like: say it plainly, without a traceback.
+        sys.stderr.write(f"kotidam: could not read or write its files: {exc}\n")
+        return 2
+    except Exception as exc:
+        # Never exit with 1 by accident: for the release check, 1 means "blocked".
+        if os.environ.get("KOTIDAM_DEBUG"):
+            raise
+        sys.stderr.write(
+            f"kotidam: something went wrong that Kotidam did not expect ({type(exc).__name__}: "
+            f"{exc}). Run again with KOTIDAM_DEBUG=1 for details, and please report it.\n"
+        )
+        return 2
+    finally:
+        sys.stdout = real_stdout
+
+
+class _UntilReaderLeaves:
+    """Standard output that goes quiet when whoever was reading it stops.
+
+    "kotidam gate ... | head -1" closes the pipe early. The command still runs to its end and
+    returns its real exit code, instead of stopping halfway with a code that means "passed".
+    """
+
+    def __init__(self, stream: Any) -> None:
+        self._stream = stream
+        self._gone = False
+
+    def _left(self) -> None:
+        self._gone = True
+        # Point the real descriptor somewhere harmless so the final flush at exit is quiet too.
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), self._stream.fileno())
+
+    def write(self, text: str) -> int:
+        if not self._gone:
+            try:
+                return int(self._stream.write(text))
+            except BrokenPipeError:
+                self._left()
+        return len(text)
+
+    def flush(self) -> None:
+        if not self._gone:
+            try:
+                self._stream.flush()
+            except BrokenPipeError:
+                self._left()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)

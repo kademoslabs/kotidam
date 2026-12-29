@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -12,19 +13,38 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S
         ),
     ),
-    ("url-credentials", re.compile(r"\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@")),
-    ("email", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")),
+    (
+        "url-credentials",
+        re.compile(r"\b([a-z][a-z0-9+.-]{0,20}://)[^\s/@:]{1,128}:[^\s/@]{1,256}@"),
+    ),
+    # Lengths are bounded so that a long run of look-alike text cannot make this slow.
+    ("email", re.compile(r"\b[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}\b")),
     ("jwt", re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{4,}\b")),
     ("aws-key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     (
         "assigned-secret",
         re.compile(
-            r"(?i)\b((?:password|passwd|pwd|secret|token|api[_-]?key|apikey|auth)\w*\s*[:=]\s*)"
+            # A name that says "secret" (also inside a longer name such as DB_PASSWORD or
+            # client_secret, and when written in quotes as in JSON), then ":" or "=".
+            r"(?i)(?<![A-Za-z0-9])((?:[A-Za-z0-9]{1,30}[_-]){0,3}"
+            r"(?:password|passwd|passphrase|pass(?![a-z])|pwd|pw(?![a-z])|secret|token"
+            r"|api[_-]?key|apikey|auth|credentials?|private[_-]?key)\w{0,30}[\"']?\s*[:=]\s*"
+            r"(?:(?:bearer|basic)\s+)?)"
             r"(\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s,;]{4,})"
         ),
     ),
-    ("long-token", re.compile(r"\b(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{24,}\b")),
+    (
+        "vendor-token",
+        re.compile(r"\b(?:gh[pousr]_|github_pat_|glpat-|sk[_-]live[_-]|xox[abprs]-)[\w-]{16,}"),
+    ),
+    # A long unbroken run. Whether it mixes letters and digits is checked in _is_token, not
+    # with look-aheads, which made this pattern slow on long runs of "a-a-a-".
+    ("long-token", re.compile(r"(?<![\w+/=-])[\w+/=-]{24,}")),
 )
+
+
+def _is_token(run: str) -> bool:
+    return any(c.isdigit() for c in run) and any(c.isascii() and c.isalpha() for c in run)
 
 
 # Markers that chat models read as "a new speaker starts here". Text from a project must
@@ -72,10 +92,28 @@ def redact(text: str) -> tuple[str, int]:
     for name, pattern in _PATTERNS:
         if name in ("url-credentials", "assigned-secret"):
             text, count = pattern.subn(lambda m: f"{m.group(1)}[removed]", text)
+        elif name == "long-token":
+            text, count = _swap_tokens(pattern, text, lambda run: False)
         else:
             text, count = pattern.subn("[removed]", text)
         total += count
     return text, total
+
+
+def _swap_tokens(
+    pattern: re.Pattern[str], text: str, keep: Callable[[str], bool]
+) -> tuple[str, int]:
+    removed = 0
+
+    def swap(match: re.Match[str]) -> str:
+        nonlocal removed
+        run = match.group(0)
+        if not _is_token(run) or keep(run):
+            return run
+        removed += 1
+        return "[removed]"
+
+    return pattern.sub(swap, text), removed
 
 
 _NAME_PIECE = re.compile(r"[a-z0-9]{1,16}|[A-Z][a-z0-9]{1,15}|[A-Z]{1,8}")
@@ -98,17 +136,7 @@ def redact_record(text: str) -> tuple[str, int]:
         if name in ("url-credentials", "assigned-secret"):
             text, count = pattern.subn(lambda m: f"{m.group(1)}[removed]", text)
         elif name == "long-token":
-            kept = 0
-
-            def swap(match: re.Match[str]) -> str:
-                nonlocal kept
-                if _looks_like_name(match.group(0)):
-                    kept += 1
-                    return match.group(0)
-                return "[removed]"
-
-            text, count = pattern.subn(swap, text)
-            count -= kept
+            text, count = _swap_tokens(pattern, text, _looks_like_name)
         else:
             text, count = pattern.subn("[removed]", text)
         total += count

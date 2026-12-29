@@ -41,7 +41,7 @@ Kotidam never unpacks an archive, never runs an imported file and never serves a
 | Lesson file | YAML, safe loader | 64 KiB | |
 | Release policy | YAML, safe loader | 64 KiB | exceptions at most 366 days |
 | Assurance record (to check) | JSON written by Kotidam | 32 MiB | |
-| Database backup (to restore) | a Kotidam SQLite file | none | must carry Kotidam's application mark and a known schema |
+| Database backup (to restore) | a Kotidam SQLite file | none | must carry Kotidam's application mark and a known schema, and hold exactly the tables, indexes and triggers Kotidam makes at that schema; AI settings in it are not restored |
 | Source code copied for a scan | any text | 5 MiB a file, 300 MiB and 20,000 files in all | links are not followed; `.git` and dependency folders are skipped |
 | Any other request body | JSON | 64 KiB | |
 

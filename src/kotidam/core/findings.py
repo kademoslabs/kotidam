@@ -202,11 +202,18 @@ def import_scan(connection: sqlite3.Connection, project_id: str, raw: bytes) -> 
     detail = "The tool reported problems while scanning; the results may be incomplete." * (
         status == "partial"
     )
-    return {
-        **finish_scan(connection, project_id, scan_id, status, parsed=parsed, detail=detail,
-                      cautions=cautions, source_digest=source_digest),
-        "already_imported": False,
-    }  # fmt: skip
+    try:
+        finished = finish_scan(
+            connection, project_id, scan_id, status, parsed=parsed, detail=detail,
+            cautions=cautions, source_digest=source_digest,
+        )  # fmt: skip
+    except Exception:
+        # Nothing was stored. Do not leave a scan that looks as if it were still running.
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")
+        connection.execute("DELETE FROM scan WHERE id = ?", (scan_id,))
+        raise
+    return {**finished, "already_imported": False}
 
 
 def abandon_running(connection: sqlite3.Connection) -> int:
@@ -247,9 +254,11 @@ def _scan(row: sqlite3.Row, latest_digest: str) -> dict[str, Any]:
 
 
 def _latest_digest(connection: sqlite3.Connection, project_id: str) -> str:
+    # Newest means recorded last, not the latest clock time: a clock that is set back must
+    # not make an old scan look like the current one.
     row = connection.execute(
         "SELECT snapshot_digest FROM scan WHERE project_id = ? AND snapshot_digest <> '' "
-        "ORDER BY started_at DESC, rowid DESC LIMIT 1",
+        "ORDER BY rowid DESC LIMIT 1",
         (project_id,),
     ).fetchone()
     return str(row["snapshot_digest"]) if row else ""
@@ -260,7 +269,7 @@ def list_scans(connection: sqlite3.Connection, project_id: str) -> list[dict[str
     projects.get_project(connection, project_id)
     latest = _latest_digest(connection, project_id)
     rows = connection.execute(
-        "SELECT * FROM scan WHERE project_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 200",
+        "SELECT * FROM scan WHERE project_id = ? ORDER BY rowid DESC LIMIT 200",
         (project_id,),
     )
     return [_scan(row, latest) for row in rows]
@@ -344,7 +353,9 @@ def list_findings(
         f"SELECT f.*, s.status AS scan_status, s.started_at AS last_seen_at FROM finding f "  # noqa: S608
         f"JOIN scan s ON s.id = f.last_scan_id WHERE f.project_id = ? "
         f"{'' if include_not_seen else "AND f.state = 'present' "}"
-        f"ORDER BY f.state, CASE f.severity {order} END, f.tool, f.path, f.line, f.rule_id "
+        # What is there now comes first, so the limit can never cut it off.
+        f"ORDER BY f.state = 'present' DESC, CASE f.severity {order} END, "
+        "f.tool, f.path, f.line, f.rule_id "
         "LIMIT 5000",
         (project_id,),
     ).fetchall()
@@ -414,7 +425,7 @@ def inventory(connection: sqlite3.Connection, project_id: str) -> dict[str, Any]
     projects.get_project(connection, project_id)
     row = connection.execute(
         "SELECT * FROM scan WHERE project_id = ? AND components_count > 0 "
-        "ORDER BY started_at DESC, rowid DESC LIMIT 1",
+        "ORDER BY rowid DESC LIMIT 1",
         (project_id,),
     ).fetchone()
     if row is None:

@@ -47,7 +47,12 @@ def code_context(
             "Kotidam does not keep a copy of your code."
         )
     relative = PurePosixPath(finding["path"])
-    if relative.is_absolute() or ".." in relative.parts or ":" in relative.parts[0]:
+    if (
+        not relative.parts  # "." names the folder, not a file in it
+        or relative.is_absolute()
+        or ".." in relative.parts
+        or ":" in relative.parts[0]
+    ):
         return _unavailable("The place this finding points to is not inside the project.")
     try:
         root = Path(source).resolve(strict=True)

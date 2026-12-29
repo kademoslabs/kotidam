@@ -121,11 +121,12 @@ A build server usually has none of your Kotidam data, and should not need it. Us
 
 This step reads two files and nothing else. It creates no data folder, starts no server and makes no network connection.
 
-- The record carries a checksum. If the file was edited or damaged, the check refuses it (exit code 2).
+- The record carries a checksum. If the file was damaged, or edited without recomputing the checksum, the check refuses it (exit code 2).
+- Exit code 1 always means "blocked". Anything that stops the check from running, including an unexpected error, is exit code 2. Piping the output to a program that stops reading early (`| head -1`) does not change the exit code.
 - A record older than `record.max_age_days` gives "cannot say yet": export it again.
 - Rules that depend on dates are worked out on the day of the check. An acceptance that ran out after the export blocks.
 
-**What the checksum does and does not show.** It shows the file is as Kotidam wrote it. It is not a signature: someone who can edit the file can also recompute the checksum. The protection against a doctored record is the same as for any file in your repository: review of the change that adds it.
+**What the checksum does and does not show.** It shows the file was not changed by accident. It is not a signature: someone who can edit the file can also recompute the checksum. The protection against a doctored record is the same as for any file in your repository: review of the change that adds it.
 
 **What the pipeline cannot know.** It cannot tell whether the code changed after the record was written. Keep `record.max_age_days` short, and export the record as part of preparing a release.
 

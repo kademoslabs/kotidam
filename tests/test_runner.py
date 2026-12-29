@@ -283,6 +283,16 @@ def test_a_scan_records_what_was_scanned_and_cleans_up(setup: Any) -> None:
     by_id = {s["id"]: s for s in findings.list_scans(connection, pid)}
     assert by_id[scan["id"]]["stale"] and not by_id[again["id"]]["stale"]
 
+    # The computer's clock was set back between the two scans: the later scan carries the
+    # earlier time. The scan recorded last is still the current one.
+    connection.execute(
+        "UPDATE scan SET started_at = '2001-01-01T00:00:00+00:00' WHERE id = ?", (again["id"],)
+    )
+    listed_scans = findings.list_scans(connection, pid)
+    assert listed_scans[0]["id"] == again["id"], "newest first means recorded last"
+    by_id = {s["id"]: s for s in listed_scans}
+    assert by_id[scan["id"]]["stale"] and not by_id[again["id"]]["stale"]
+
 
 @pytest.mark.parametrize(
     ("body", "status", "detail"),

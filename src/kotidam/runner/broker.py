@@ -8,6 +8,7 @@ is recorded as failed, cancelled or incomplete, and never as a clean result.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import sqlite3
 import threading
@@ -75,13 +76,32 @@ def execute(
         }
     except BaseException:
         # Interrupted from the keyboard or by shutdown: record that, then let it carry on up.
-        shutil.rmtree(work, ignore_errors=True)
+        _remove(work)
         interrupted = "The scan was interrupted. It says nothing about your code."
         findings.finish_scan(connection, project_id, scan_id, "cancelled", detail=interrupted)
         raise
     finally:
-        shutil.rmtree(work, ignore_errors=True)
-    return findings.finish_scan(connection, project_id, scan_id, **outcome)
+        _remove(work)
+    try:
+        return findings.finish_scan(connection, project_id, scan_id, **outcome)
+    except Exception as exc:  # the result could not be stored: say so, never stay "running"
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")
+        detail = f"Kotidam could not store the scan's result ({type(exc).__name__})."
+        return findings.finish_scan(connection, project_id, scan_id, "failed", detail=detail)
+
+
+def _remove(work: Path) -> None:
+    """Delete a scan's scratch folder, including anything the scanner made unreadable."""
+
+    def unlock(function: Any, path: str, _error: object) -> None:
+        with contextlib.suppress(OSError):
+            Path(path).parent.chmod(0o700)
+            Path(path).chmod(0o700)
+            function(path)
+
+    if work.exists():
+        shutil.rmtree(work, onexc=unlock)
 
 
 def _execute(

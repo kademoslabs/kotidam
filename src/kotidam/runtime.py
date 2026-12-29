@@ -17,7 +17,7 @@ import kotidam
 from kotidam import paths
 from kotidam.core import catalogue_store, guidance
 from kotidam.standards import ManifestError, verify_manifest
-from kotidam.storage import MigrationError, open_database, schema_version
+from kotidam.storage import MigrationError, open_database, pending_migration, schema_version
 from kotidam.web import security
 from kotidam.web.sessions import BOOTSTRAP_FILE, issue_bootstrap_code
 
@@ -55,6 +55,26 @@ def prepare(root: Path | None = None) -> tuple[Home, sqlite3.Connection, list[st
     notes: list[str] = []
     if not home.root.exists():
         notes.append(f"Created the data folder {home.root}")
+    elif not home.database.exists():
+        ours = {home.run_dir.name, home.backups.name}
+        others = sorted(e.name for e in home.root.iterdir() if e.name not in ours)
+        if others:
+            # Kotidam makes its folder private and can later delete what it put there.
+            # It must not move into a folder that holds somebody's other files.
+            raise paths.InsecurePermissions(
+                f"{home.root} already holds other files ({', '.join(others[:3])}"
+                f"{', ...' if len(others) > 3 else ''}). Choose a new or empty folder."
+            )
+    for directory in (home.run_dir, home.backups):
+        if directory.is_symlink():
+            raise paths.InsecurePermissions(
+                f"{directory} is a link to somewhere else. Remove it; Kotidam makes its own."
+            )
+    if pending_migration(home.database) and running_server(home):
+        raise MigrationError(
+            "This data needs updating for this version, and Kotidam is still running on it. "
+            "Stop it first: kotidam stop"
+        )
     for directory in (home.root, home.run_dir, home.backups):
         paths.ensure_private_dir(directory)
         paths.check_private(directory)
